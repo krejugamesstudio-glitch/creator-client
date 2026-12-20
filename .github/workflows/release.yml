@@ -1,0 +1,33 @@
+# Builds the Windows installer and publishes it as a GitHub Release when a version tag (v0.15.23, ...) is pushed.
+# The launcher checks these releases and updates itself (electron-updater).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Config with the keys (from the CONFIG_JSON secret)
+        shell: bash
+        env:
+          CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
+        run: |
+          if [ -n "$CONFIG_JSON" ]; then printf '%s' "$CONFIG_JSON" > resources/config.json
+          else cp resources/config.example.json resources/config.json; echo "::warning::CONFIG_JSON secret is missing: built without keys"; fi
+      - run: npm run build:ui
+      - name: Build the installer and publish the release
+        run: npx electron-builder --win nsis --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

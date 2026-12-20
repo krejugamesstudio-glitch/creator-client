@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; style-src 'self'; script-src 'self'; font-src 'self'">
+  <title>Creator Launcher - nagrywarka</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="preview-body">
+  <header class="titlebar">
+    <div class="brand"><img src="img/icon.png" alt=""><span id="pv-title"></span></div>
+    <div class="drag"></div>
+    <div class="winbtns">
+      <button id="pv-min" class="winbtn" aria-label="minimize">—</button>
+      <button id="pv-close" class="winbtn close" aria-label="close">✕</button>
+    </div>
+  </header>
+  <main class="pv-main">
+    <div class="pv-screen panel">
+      <video id="pv-video" autoplay muted playsinline></video>
+      <div class="pv-rec" id="pv-rec" hidden><i></i><span id="pv-rec-text"></span></div>
+      <div class="pv-info small" id="pv-info"></div>
+      <div class="pv-empty" id="pv-empty">
+        <p id="pv-empty-text"></p>
+        <button class="btn-primary" id="pv-arm"><span id="pv-arm-text"></span></button>
+      </div>
+    </div>
+    <div class="pv-side">
+      <div class="panel pv-controls">
+        <button class="btn-primary" id="pv-toggle"><span></span></button>
+        <button class="btn" id="pv-replay"></button>
+        <div class="pv-row">
+          <button class="btn" id="pv-folder"></button>
+          <button class="btn danger" id="pv-off"></button>
+        </div>
+      </div>
+      <div class="panel pv-settings">
+        <h3 id="pv-settings-title"></h3>
+        <label class="pv-field"><span id="pv-l-source"></span><select id="pv-source"></select></label>
+        <label class="pv-field"><span id="pv-l-res"></span><select id="pv-res"></select></label>
+        <div class="pv-two">
+          <label class="pv-field"><span id="pv-l-fps"></span><select id="pv-fps"><option value="30">30</option><option value="60">60</option></select></label>
+          <label class="pv-field"><span id="pv-l-quality"></span><select id="pv-quality"></select></label>
+        </div>
+      </div>
+      <div class="panel pv-mixer">
+        <h3 id="pv-mixer-title"></h3>
+        <div class="mix-ch" id="ch-game">
+          <div class="mix-head"><b id="pv-l-game"></b><span class="db" id="db-game"></span><button class="btn mute" id="mute-game"></button></div>
+          <div class="meter"><span id="meter-game"></span></div>
+          <input type="range" min="-30" max="10" step="1" id="vol-game">
+          <p class="muted small" id="pv-game-note" hidden></p>
+        </div>
+        <div class="mix-ch" id="ch-mic">
+          <div class="mix-head"><label class="check"><input type="checkbox" id="mic-on"><b id="pv-l-mic"></b></label><span class="db" id="db-mic"></span><button class="btn mute" id="mute-mic"></button></div>
+          <select id="mic-device"></select>
+          <div class="meter"><span id="meter-mic"></span></div>
+          <input type="range" min="-30" max="10" step="1" id="vol-mic">
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="preview.bundle.js"></script>
+</body>
+</html>

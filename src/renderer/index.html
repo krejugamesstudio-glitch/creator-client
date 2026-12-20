@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://cdn.modrinth.com; style-src 'self'; script-src 'self'; font-src 'self'">
+  <title>Creator Launcher</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="boot" aria-label="Creator Client"><canvas id="boot-cv"></canvas></div>
+  <div id="update-bar" hidden>
+    <span id="update-text"></span>
+    <button id="update-btn" type="button" hidden>Uruchom ponownie</button>
+  </div>
+  <div id="app">
+    <header class="titlebar">
+      <div class="brand"><img src="img/icon.png" alt=""><span>Creator Launcher</span></div>
+      <div class="drag"></div>
+      <div class="winbtns">
+        <button id="btn-min" class="winbtn" aria-label="minimize">—</button>
+        <button id="btn-close" class="winbtn close" aria-label="close">✕</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="sidebar" id="sidebar">
+        <div class="side-brand"><img src="img/icon.png" alt=""><span>Creator<br>Client</span></div>
+        <div class="nav-main">
+        <button class="navbtn active" data-view="home" data-icon="play"><span data-i18n="nav.play"></span></button>
+        <button class="navbtn" data-view="skin" data-icon="shirt"><span data-i18n="nav.skin"></span></button>
+        <button class="navbtn" id="nav-profiles" data-icon="mods"><span data-i18n="nav.profiles"></span></button>
+        <div class="profile-nav" id="profile-nav" hidden></div>
+        <button class="navbtn" data-view="recorder" data-icon="camera"><span data-i18n="nav.recorder"></span><i class="rec-dot" id="nav-rec-dot" hidden></i></button>
+        <button class="navbtn" data-view="board" data-icon="board"><span data-i18n="nav.board"></span></button>
+        </div>
+        <div class="grow"></div>
+        <div class="nav-bottom">
+          <button class="navbtn" data-view="news" data-icon="news"><span data-i18n="nav.news"></span></button>
+          <button class="navbtn" data-view="settings" data-icon="gear"><span data-i18n="nav.settings"></span></button>
+          <button class="navbtn" id="nav-info" data-icon="info"><span data-i18n="nav.info"></span></button>
+        </div>
+        <div class="side-version" id="side-version"></div>
+      </nav>
+
+      <main>
+        <div class="home-head" id="home-head">
+          <div class="home-tabs-wrap">
+            <div class="home-tabs">
+              <button class="htab on" data-htab="home" data-i18n="tabs.play"></button>
+              <button class="htab" data-htab="news" data-i18n="tabs.news"></button>
+              <button class="htab" data-htab="help" data-i18n="tabs.help"></button>
+            </div>
+          </div>
+          <div class="channel-links">
+            <button class="soc-btn" id="btn-discord" data-i18n-title="discord.tooltip"><img src="img/social/discord-tile.png" alt="Discord"></button>
+            <button class="soc-btn" id="btn-yt" data-channel="youtube" title="YouTube"><img src="img/social/youtube-tile.png" alt="YouTube"></button>
+            <button class="soc-btn" id="btn-tt" data-channel="tiktok" title="TikTok"><img src="img/social/tiktok-tile.png" alt="TikTok"></button>
+          </div>
+
+        </div>
+
+        <!-- Home -->
+        <section class="view" id="view-home">
+          <div class="hero" id="hero">
+            <div class="hero-bg" id="hero-bg-a"></div>
+            <div class="hero-bg" id="hero-bg-b"></div>
+            <canvas class="hero-fx" id="hero-fx"></canvas>
+            <div class="account-select" id="account-select">
+              <button class="acc-btn" id="acc-btn">
+                <canvas id="acc-head" width="8" height="8"></canvas>
+                <img id="acc-ms" src="img/ui/ms-logo.png" alt="" hidden>
+                <span class="acc-text"><b id="acc-name"></b><small id="acc-sub"></small></span>
+                <span class="chev">▾</span>
+              </button>
+              <div class="acc-menu" id="acc-menu" hidden>
+                <div class="acc-list" id="acc-list"></div>
+                <button id="acc-login" data-i18n="account.add"></button>
+                <button id="acc-logout" data-i18n="settings.logout"></button>
+              </div>
+            </div>
+            <button class="bg-switch" id="bg-switch" data-i18n-title="home.changeBg" aria-label="background"></button>
+            <div class="stage">
+                            <canvas id="skin"></canvas>
+              </div>
+            <button class="hero-balance" id="btn-shop" aria-label="shop">
+              <img src="img/shop/dollar.png" alt=""><b class="coin-balance">0</b><i>+</i>
+            </button>
+          </div>
+
+          <div class="playbar">
+            <div class="field">
+              <select id="profile-select" aria-label="profile"></select>
+              <div class="hint small" id="badge-hint"></div>
+            </div>
+            <div class="play-wrap">
+              <button class="play" id="btn-play" aria-label="play">
+                <img class="pb-img" id="play-img" alt="">
+                <span class="shine" id="play-shine"><i></i></span>
+                <span class="dots" id="play-dots" hidden><i></i><i></i><i></i></span>
+              </button>
+            </div>
+            <div class="nameplate">
+              <div class="nameplate-row">
+                <img src="img/social/youtube.png" class="badge" alt="" id="name-badge">
+                <span id="player-name"></span>
+                <span class="badge-label" id="badge-label" data-i18n="home.badge" hidden></span>
+              </div>
+              <span class="play-sub small" id="play-sub"></span>
+            </div>
+          </div>
+
+          <div class="news-strip" id="news-strip"></div>
+
+          <footer class="infobar">
+            <span>Creator Launcher <b class="ver" id="foot-version"></b></span>
+          </footer>
+          <div class="status" id="status" hidden></div>
+        </section>
+
+        <!-- Board: posts from the client's author -->
+        <section class="view" id="view-board" hidden>
+          <div class="bd-page">
+            <div class="bd-head">
+              <img class="bd-head-icon" src="img/nav/board.png" alt="">
+              <div>
+                <h2 data-i18n="board.title"></h2>
+                <p data-i18n="board.sub"></p>
+              </div>
+              <span class="grow"></span>
+              <button class="pv-btn accent" id="bd-new" data-i18n="board.new" hidden></button>
+            </div>
+            <div class="bd-list" id="bd-list"></div>
+          </div>
+        </section>
+
+        <!-- News -->
+        <section class="view" id="view-news" hidden>
+          <div class="news-page">
+            <h2 data-i18n="news.title"></h2>
+            <div class="news-list" id="news-list"></div>
+          </div>
+        </section>
+
+        <!-- Skin -->
+        <section class="view" id="view-skin" hidden>
+          <div class="skin-layout">
+            <div class="skin-preview panel">
+              <div class="nametag" id="preview-name"></div>
+              <canvas id="skin-preview"></canvas>
+              <div class="wr-buy" id="wr-buy" hidden>
+                <div class="wr-buy-info"><b id="wr-buy-name"></b><span id="wr-buy-rarity"></span></div>
+                <div class="wr-buy-row"><span class="wr-buy-price"><img src="img/shop/dollar.png" alt=""><b id="wr-buy-price"></b></span><button class="wr-buy-btn" id="wr-buy-btn" disabled data-i18n="locker.soon"></button></div>
+              </div>
+              <div class="drag-hint small" data-i18n="skin.dragHint"></div>
+              <div class="segmented" id="skin-model">
+                <button data-model="classic" data-i18n="skin.classic"></button>
+                <button data-model="slim" data-i18n="skin.slim"></button>
+              </div>
+              <button class="btn-primary" id="btn-skin-upload"><span data-i18n="skin.upload"></span></button>
+              <p class="hint small" id="skin-hint"></p>
+            </div>
+            <div class="wr-nav" id="wr-nav">
+              <div class="wr-title" data-i18n="wr.title"></div>
+              <button class="wr-cat c-outfits" data-wcat="outfits"><span data-i18n="wr.outfits"></span></button>
+              <button class="wr-cat c-skins" data-wcat="skins"><span data-i18n="wr.skins"></span></button>
+              <button class="wr-cat c-emotes" data-wcat="emotes"><span data-i18n="wr.emotes"></span></button>
+              <button class="wr-cat c-cosmetics on" data-wcat="cosmetics"><span data-i18n="wr.cosmetics"></span></button>
+              <div class="wr-subs" id="wr-subs"></div>
+            </div>
+            <div class="skin-library wr-main">
+              <div class="wr-head">
+                <b id="wr-head-title"></b>
+                <button class="wr-balance" id="wr-balance" aria-label="shop"><img src="img/shop/dollar.png" alt=""><b class="coin-balance">0</b><i>+</i></button>
+              </div>
+              <div class="wr-scroll" id="wr-scroll">
+                <div class="wr-pane" data-wpane="skins" hidden>
+                  <form class="nick-skin" id="nick-skin-form" autocomplete="off">
+                    <span class="nick-skin-label" data-i18n="skin.byNick"></span>
+                    <input id="nick-skin-input" maxlength="16" spellcheck="false" data-i18n-placeholder="skin.nickPlaceholder">
+                    <button class="pv-btn accent" id="nick-skin-btn" type="submit"><span data-i18n="skin.fetch"></span></button>
+                    <span class="nick-skin-msg" id="nick-skin-msg"></span>
+                  </form>
+                  <h3 class="wr-section"><span data-i18n="skin.saved"></span></h3>
+                  <div class="skin-grid" id="saved-skins"></div>
+                  <h3 class="wr-section"><span data-i18n="skin.defaults"></span></h3>
+                  <div class="skin-grid" id="default-skins"></div>
+                </div>
+                <div class="wr-pane" data-wpane="items"><div id="wr-items"></div></div>
+              </div>
+              <input type="file" id="skin-file" accept="image/png" hidden>
+            </div>
+          </div>
+        </section>
+
+        <!-- Mods (Modrinth) -->
+        <section class="view" id="view-mods" hidden>
+          <div class="mods-layout">
+            <div class="panel mods-browse">
+              <div class="mods-head">
+                <button class="btn back" id="mods-back" data-i18n="profile.back"></button>
+                <h2 data-i18n="mods.title"></h2>
+                <span class="version-chip" id="mods-version"></span>
+              </div>
+              <input id="mods-search" type="search" autocomplete="off" data-i18n-placeholder="mods.search">
+              <div class="mods-results" id="mods-results"></div>
+              <button class="btn" id="mods-more" data-i18n="mods.more" hidden></button>
+            </div>
+            <div class="panel mods-installed">
+              <h3 data-i18n="mods.installed"></h3>
+              <p class="muted small" data-i18n="mods.installedHint"></p>
+              <div id="mods-installed-list"></div>
+              <button class="btn" id="btn-mods-folder" data-i18n="mods.folder"></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recording (built-in recorder) -->
+        <section class="view" id="view-recorder" hidden>
+          <div class="rec-layout">
+            <div class="panel rec-main">
+              <h2 data-i18n="rec.title"></h2>
+              <p class="muted" data-i18n="rec.text"></p>
+              <div class="rec-status" id="rec-status"><i></i><span></span></div>
+              <div class="rec-controls" id="rec-controls">
+                <button class="btn-primary" id="btn-rec-toggle"><span></span></button>
+                <button class="btn" id="btn-rec-replay" data-i18n="rec.saveReplay"></button>
+                <button class="btn" id="btn-rec-power"></button>
+                <button class="btn" id="btn-rec-preview" data-i18n="rec.preview"></button>
+                <button class="btn" id="btn-rec-folder" data-i18n="rec.folder"></button>
+              </div>
+              <p class="hint small" id="rec-hint"></p>
+            </div>
+            <div class="panel rec-settings">
+              <h3 data-i18n="rec.settings"></h3>
+              <div class="field">
+                <label for="rec-preset" data-i18n="rec.preset"></label>
+                <select id="rec-preset">
+                  <option value="720p" data-i18n="rec.p720"></option>
+                  <option value="1080p" data-i18n="rec.p1080"></option>
+                  <option value="1440p" data-i18n="rec.p1440"></option>
+                  <option value="2160p" data-i18n="rec.p2160"></option>
+                  <option value="vertical" data-i18n="rec.pvertical"></option>
+                </select>
+              </div>
+              <div class="rec-two">
+                <div class="field">
+                  <label for="rec-fps" data-i18n="pv.fps"></label>
+                  <select id="rec-fps"><option value="30">30</option><option value="60">60</option></select>
+                </div>
+                <div class="field">
+                  <label for="rec-quality" data-i18n="pv.quality"></label>
+                  <select id="rec-quality">
+                    <option value="normal" data-i18n="pv.q.normal"></option>
+                    <option value="high" data-i18n="pv.q.high"></option>
+                    <option value="ultra" data-i18n="pv.q.ultra"></option>
+                  </select>
+                </div>
+              </div>
+              <label class="row check"><input type="checkbox" id="rec-auto"><span data-i18n="rec.auto"></span></label>
+              <label class="row check"><input type="checkbox" id="rec-replay"><span data-i18n="rec.replay"></span></label>
+              <label class="row check"><input type="checkbox" id="rec-mic"><span data-i18n="rec.mic"></span></label>
+              <div class="keys">
+                <div><kbd>F9</kbd><span data-i18n="rec.keyRecord"></span></div>
+                <div><kbd>F10</kbd><span data-i18n="rec.keyReplay"></span></div>
+              </div>
+              <p class="muted small" data-i18n="rec.encoderNote"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Profile page -->
+        <section class="view" id="view-profile" hidden>
+          <div class="pv-head">
+            <div class="pv-icon" id="prof-icon"></div>
+            <div class="pv-title">
+              <h2 id="prof-name"></h2>
+              <div class="pv-meta" id="prof-meta"></div>
+              <div class="pv-code">
+                <span class="pv-code-label" data-i18n="profile.code"></span>
+                <span class="pv-code-val blur" id="prof-code">XXXX-XXXX</span>
+                <button class="pv-mini" id="prof-code-eye" data-i18n-title="profile.codeShow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></button>
+                <button class="pv-mini" id="prof-code-copy" data-i18n-title="profile.codeCopy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8zM5 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h10V9z"/></svg></button>
+                <span class="pv-code-msg" id="prof-code-msg"></span>
+              </div>
+            </div>
+            <div class="pv-actions">
+              <button class="pv-play" id="prof-play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span data-i18n="profile.playBtn"></span></button>
+              <button class="pv-round" id="prof-settings" data-i18n-title="profile.settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.47.47 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
+              <button class="pv-round" id="prof-open-folder" data-i18n-title="profile.files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2h8A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></button>
+            </div>
+          </div>
+          <div class="pv-tabs" id="prof-tabs">
+            <button class="active" data-ptab="content"><span data-i18n="profile.content"></span></button>
+            <button data-ptab="folder"><span data-i18n="profile.files"></span></button>
+            <button data-ptab="worlds"><span data-i18n="profile.worlds"></span></button>
+            <button data-ptab="logs"><span data-i18n="profile.logs"></span></button>
+          </div>
+          <div class="pv-body" data-ppane="content">
+            <div class="pv-tools">
+              <label class="pv-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg><input id="prof-filter" type="search" autocomplete="off"></label>
+              <button class="pv-btn" id="prof-mods-folder"><span data-i18n="profile.openMods"></span></button>
+              <button class="pv-btn accent" id="prof-browse"><span data-i18n="profile.browse"></span></button>
+            </div>
+            <div class="pv-filters">
+              <select id="prof-sort" class="pv-select">
+                <option value="az" data-i18n="profile.sortAz"></option>
+                <option value="za" data-i18n="profile.sortZa"></option>
+                <option value="on" data-i18n="profile.sortOn"></option>
+              </select>
+              <div class="pv-chips" id="prof-chips">
+                <button class="on" data-pfilter="all"><span data-i18n="profile.fAll"></span></button>
+                <button data-pfilter="on"><span data-i18n="profile.fOn"></span></button>
+                <button data-pfilter="off"><span data-i18n="profile.fOff"></span></button>
+              </div>
+              <span class="grow"></span>
+              <button class="pv-link" id="prof-mods-refresh"><span data-i18n="profile.refresh"></span></button>
+            </div>
+            <div class="pv-table">
+              <div class="pv-thead"><span data-i18n="profile.colMod"></span><span data-i18n="profile.colVersion"></span><span data-i18n="profile.colActions"></span></div>
+              <div class="pv-rows" id="prof-mods"></div>
+            </div>
+          </div>
+          <div class="pv-body" data-ppane="worlds" hidden><div class="pv-table"><div class="pv-rows" id="prof-worlds"></div></div></div>
+          <div class="pv-body" data-ppane="logs" hidden>
+            <div class="pv-filters"><span class="grow"></span><button class="pv-link" id="prof-log-refresh"><span data-i18n="profile.refresh"></span></button></div>
+            <pre class="pv-log" id="prof-log"></pre>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="view" id="view-settings" hidden>
+          <div class="settings-tabs" id="settings-tabs">
+            <button class="active" data-tab="general" data-i18n="settings.tabGeneral"></button>
+            <button data-tab="accounts" data-i18n="settings.tabAccounts"></button>
+            <button data-tab="badge" data-i18n="settings.tabBadge"></button>
+          </div>
+          <div class="settings-layout" data-pane="general">
+          <div class="panel settings">
+            <h2 data-i18n="settings.title"></h2>
+            <div class="row">
+              <label for="lang-select" data-i18n="settings.language"></label>
+              <select id="lang-select">
+                <option value="pl">Polski</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="row column">
+              <label for="ram-range"><span data-i18n="settings.memory"></span>: <b id="ram-value"></b></label>
+              <input type="range" id="ram-range" min="1024" step="512">
+              <span class="muted small" id="ram-hint"></span>
+            </div>
+            <label class="row check"><input type="checkbox" id="opt-hide"><span data-i18n="settings.hide"></span></label>
+            <div class="row buttons">
+              <button class="btn" id="btn-folder" data-i18n="settings.folder"></button>
+              <button class="btn" id="btn-settings-login" data-i18n="account.login"></button>
+              <button class="btn danger" id="btn-logout" data-i18n="settings.logout"></button>
+            </div>
+            <p class="muted small" id="account-line"></p>
+            <p class="muted small" id="app-version"></p>
+            <p class="legal small"><a href="#" id="link-terms" data-i18n="legal.terms"></a> · <a href="#" id="link-privacy" data-i18n="legal.privacy"></a></p>
+          </div>
+          </div>
+          <div class="settings-layout accounts" data-pane="accounts" hidden>
+          <div class="side-col">
+          <div class="panel socials">
+            <h2 data-i18n="social.title"></h2>
+            <p class="muted small" data-i18n="social.hint"></p>
+            <div id="social-list"></div>
+          </div>
+          </div>
+          </div>
+          </div>
+          <div class="settings-layout" data-pane="badge" hidden>
+            <div class="panel badge-settings">
+              <h2 data-i18n="badge.title"></h2>
+              <p class="muted small" data-i18n="badge.text"></p>
+              <label class="row check"><input type="checkbox" id="opt-badge"><span data-i18n="badge.show"></span></label>
+              <div class="badge-options" id="badge-options"></div>
+              <p class="hint small" id="badge-note"></p>
+            </div>
+            <div class="panel badge-preview">
+              <h3 data-i18n="badge.preview"></h3>
+              <div class="mc-nametag" id="badge-preview"><img id="badge-preview-icon" alt=""><span id="badge-preview-name"></span></div>
+              <p class="muted small" data-i18n="badge.previewHint"></p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Shop (a smaller window in the middle of the launcher, the rest is blurred) -->
+    <div class="overlay" id="shop-modal" hidden>
+      <div class="shop2" id="shop-box">
+        <div class="shop2-head">
+          <div class="shop2-balance" id="shop-balance"><img src="img/shop/dollar.png" alt=""><span data-i18n="shop.saldo"></span><b class="coin-balance">0</b></div>
+          <button class="shop2-x" id="shop-close" aria-label="close">X</button>
+        </div>
+        <div class="shop2-grid" id="packs"></div>
+        <form class="shop2-promo" id="promo-form">
+          <label for="promo-code" data-i18n="shop.promoUpper"></label>
+          <div class="promo-field">
+            <input id="promo-code" maxlength="24" autocomplete="off" data-i18n-placeholder="shop.promoPlaceholder">
+            <span class="promo-err" id="promo-err" data-i18n="shop.badCode" hidden></span>
+          </div>
+          <button class="s2-green" type="submit" id="promo-go" data-i18n="shop.redeemUpper"></button>
+        </form>
+        <p class="hint small shop2-hint" id="promo-hint"></p>
+      </div>
+    </div>
+
+    <!-- "Not connected" popup -->
+    <div class="nc-pop" id="nc-pop" hidden>
+      <div class="nc-box">
+        <b id="nc-title"></b>
+        <p id="nc-text"></p>
+        <div class="nc-actions">
+          <button class="s2-green" id="nc-login" data-i18n="account.login" hidden></button>
+          <button class="nc-ok" id="nc-ok">OK</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Info window (sidebar "Informacje") -->
+    <div class="overlay" id="info-modal" hidden>
+      <div class="info-box">
+        <button class="shop2-x" id="info-close" aria-label="close">X</button>
+        <div class="info-top"><img src="img/icon.png" alt=""><div><b>CREATOR LAUNCHER</b><span id="info-version"></span></div></div>
+        <div class="info-rows">
+          <div><span data-i18n="info.creator"></span> Monaszi</div>
+          <div><span data-i18n="info.contact"></span> monasziwspolpraca@gmail.com</div>
+        </div>
+        <p class="legal small"><a href="#" id="info-terms" data-i18n="legal.terms"></a> · <a href="#" id="info-privacy" data-i18n="legal.privacy"></a></p>
+        <p class="disclaimer" data-i18n="info.disclaimer"></p>
+      </div>
+    </div>
+
+    <!-- New profile / profile settings -->
+    <div class="overlay" id="profile-modal" hidden>
+      <form class="pm-box panel" id="profile-form">
+        <button class="modal-x" type="button" id="pm-close" aria-label="close"><img src="img/win-close.png" alt=""></button>
+        <h2 id="pm-title"></h2>
+        <div class="pm-code" id="pm-code-row">
+          <span data-i18n="profile.haveCode"></span>
+          <input id="pm-code" maxlength="9" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX">
+          <button class="btn" type="button" id="pm-code-go" data-i18n="profile.fromCode"></button>
+        </div>
+        <div class="pm-top">
+          <div class="pm-preview" id="pm-preview"></div>
+          <label class="pm-field"><span data-i18n="profile.name"></span><input id="pm-name" maxlength="32" autocomplete="off"></label>
+        </div>
+        <div class="pm-field"><span data-i18n="profile.icon"></span><div class="pm-glyphs" id="pm-glyphs"></div></div>
+        <div class="pm-field"><span data-i18n="profile.color"></span><div class="pm-icons" id="pm-icons"></div></div>
+        <label class="pm-field"><span data-i18n="profile.version"></span><select id="pm-version"></select></label>
+        <label class="check small"><input type="checkbox" id="pm-all"><span data-i18n="home.allVersions"></span></label>
+        <p class="muted small" data-i18n="profile.fabricNote"></p>
+        <div class="pm-actions">
+          <button class="btn danger" type="button" id="pm-delete" data-i18n="profile.delete"></button>
+          <button class="btn install" type="submit" id="pm-save"></button>
+        </div>
+        <p class="hint small" id="pm-hint"></p>
+      </form>
+    </div>
+
+    <!-- Sign-in window (shown on demand, e.g. after clicking Play) -->
+    <div class="modal" id="login-modal" hidden>
+      <div class="login-card panel">
+        <button class="modal-close" id="btn-login-close" aria-label="close">✕</button>
+        <img class="login-badge" src="img/badge.png" alt="">
+        <h1 data-i18n="login.title"></h1>
+        <p id="login-reason" data-i18n="login.subtitle"></p>
+        <button class="btn-primary" id="btn-login"><span data-i18n="login.button"></span></button>
+        <p class="muted small" data-i18n="login.premiumOnly"></p>
+        <p class="error" id="login-error" hidden></p>
+      </div>
+    </div>
+  </div>
+  <div class="block-fx" id="block-fx"></div>
+  <script src="boot-screen.js"></script>
+  <script src="app.bundle.js"></script>
+  <script src="hero-ambient.js"></script>
+</body>
+</html>

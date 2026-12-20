@@ -1,0 +1,24 @@
+{
+  "azureClientId": "333896e1-835f-4589-a958-d52fa34b2635",
+  "badgeListUrl": "",
+  "socialApps": {
+    "youtube": {
+      "clientId": "536617928117-lgghaa0mkudd8dsm0hase9h6lnnjhmbm.apps.googleusercontent.com",
+      "clientSecret": ""
+    },
+    "tiktok": {
+      "clientKey": "",
+      "clientSecret": ""
+    }
+  },
+  "links": {
+    "youtube": "https://www.youtube.com/@moneszii",
+    "tiktok": "https://www.tiktok.com/@_monaszi"
+  },
+  "shop": {
+    "serverUrl": ""
+  },
+  "profiles": {
+    "serverUrl": "https://creator-profile-codes.kubaqbatek.workers.dev"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "name": "creator-launcher",
+  "version": "0.15.23",
+  "description": "Minecraft launcher for creators",
+  "main": "src/main/main.js",
+  "scripts": {
+    "build:ui": "esbuild src/renderer/app.js --bundle --minify --format=iife --loader:.json=json --loader:.png=dataurl --loader:.gz=binary --outfile=src/renderer/app.bundle.js && esbuild src/renderer/preview.js --bundle --minify --format=iife --loader:.json=json --outfile=src/renderer/preview.bundle.js",
+    "start": "npm run build:ui && electron .",
+    "dist:win": "npm run build:ui && electron-builder --win",
+    "dist:linux": "npm run build:ui && electron-builder --linux dir",
+    "dist:win:folder": "npm run build:ui && electron-builder --win dir",
+    "dist:win:setup": "npm run build:ui && electron-builder --win nsis --publish never"
+  },
+  "author": "Monaszi",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "skinview3d": "^3.4.2",
+    "ws": "^8.23.2"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "electron-updater": "^6.8.11"
+  },
+  "productName": "Creator Launcher",
+  "private": true,
+  "build": {
+    "appId": "com.creatorlauncher.app",
+    "productName": "Creator Launcher",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "!src/renderer/app.js",
+      "!src/renderer/preview.js",
+      "!src/renderer/i18n/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": ".",
+        "filter": [
+          "config.json",
+          "badges.json",
+          "icon.png",
+          "mods/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "installerLanguages": [
+        "pl_PL",
+        "en_US"
+      ],
+      "displayLanguageSelector": true,
+      "language": "1045",
+      "createDesktopShortcut": true,
+      "shortcutName": "Creator Launcher",
+      "artifactName": "Creator-Launcher-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": "dir",
+      "icon": "resources/icon.png"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "krejugamesstudio-glitch",
+        "repo": "creator-client",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
