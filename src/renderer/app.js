@@ -2130,6 +2130,9 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.27', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
+    title: { pl: 'Nowy instalator', en: 'New installer' },
+    text: { pl: 'Nowy, prosty instalator w naszym stylu. Aktualizacje instaluja sie teraz po cichu, bez okienek.', en: 'A new, simple installer in our style. Updates now install quietly, with no windows.' } },
   { ver: '0.15.26', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
     title: { pl: 'Muzyka w tle', en: 'Background music' },
     text: { pl: 'Cicha muzyka w tle od ekranu startowego. W grze cichnie do zera, po grze wraca. Wylaczysz ja w Ustawieniach.', en: 'Quiet background music from the start screen. It fades out in game and comes back after. Turn it off in Settings.' } },

@@ -63,6 +63,14 @@ jobs:
         run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the small installer (Creator-Launcher-Setup.exe) and upload it
+        if: steps.v.outputs.new == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./setup-app/build.ps1 -Out dist/Creator-Launcher-Setup.exe -Version "${{ steps.v.outputs.version }}"
+          gh release upload "v${{ steps.v.outputs.version }}" dist/Creator-Launcher-Setup.exe --repo "$env:GITHUB_REPOSITORY" --clobber
       - name: Publish the release (launchers see it now)
         if: steps.v.outputs.new == 'true'
         shell: bash

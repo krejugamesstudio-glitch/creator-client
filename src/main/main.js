@@ -460,7 +460,7 @@ function registerIpc() {
   ipcMain.handle('update:install', () => {
     if (!updater || updateStatus.state !== 'ready') return false;
     quitting = true;
-    setImmediate(() => updater.quitAndInstall(false, true));
+    setImmediate(() => updater.quitAndInstall(true, true));
     return true;
   });
   ipcMain.handle('app:info', () => ({
