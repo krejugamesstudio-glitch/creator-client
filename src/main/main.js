@@ -297,7 +297,7 @@ function createWindow() {
     frame: false,
     backgroundColor: '#101216',
     show: false,
-    icon: resourcePath('icon.png'),
+    icon: resourcePath(process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -836,7 +836,7 @@ function registerIpc() {
       parent: mainWindow,
       autoHideMenuBar: true,
       backgroundColor: '#17181b',
-      icon: resourcePath('icon.png'),
+      icon: resourcePath(process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     const legalDir = path.join(__dirname, '..', 'renderer', 'legal');
@@ -1401,7 +1401,7 @@ function ensureRecorderWindow(show) {
     frame: false,
     show: Boolean(show),
     backgroundColor: '#121418',
-    icon: resourcePath('icon.png'),
+    icon: resourcePath(process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

@@ -1,6 +1,6 @@
 {
   "name": "creator-launcher",
-  "version": "0.15.33",
+  "version": "0.15.34",
   "description": "Minecraft launcher for creators",
   "main": "src/main/main.js",
   "scripts": {
@@ -48,6 +48,7 @@
           "config.json",
           "badges.json",
           "icon.png",
+          "icon.ico",
           "mods/**"
         ]
       }
@@ -61,7 +62,7 @@
           ]
         }
       ],
-      "icon": "resources/icon.png"
+      "icon": "resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,

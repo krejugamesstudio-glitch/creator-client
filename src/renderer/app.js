@@ -2152,6 +2152,10 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.34', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
+    title: { pl: 'Ostre logo w kazdym rozmiarze', en: 'A sharp logo at every size' },
+    text: { pl: 'Logo ma osobno przygotowane rozmiary, wiec nie pikselizuje sie ani w kliencie, ani na pasku zadan i pulpicie Windows, takze przy powiekszonym ekranie.',
+      en: 'The logo now comes in sizes made one by one, so it stays sharp in the client, on the Windows taskbar and desktop, also on scaled displays.' } },
   { ver: '0.15.33', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
     title: { pl: 'Nowe logo i prawdziwe zloto Midasa', en: 'A new logo and real Midas gold' },
     text: { pl: 'Creator Client ma nowe logo ze szklanym polyskiem. Statrack Midasa wyglada w grze jak metal: prawdziwe zloto z blyskami, ktore przesuwaja sie po skinie, bez bialych pikseli. Zmiana etapow jest plynna, a po kliknieciu chibi w szafce widzisz duze chibi zamiast swojego skina.',
