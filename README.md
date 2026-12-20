@@ -6,7 +6,7 @@ Launcher Minecraft (Fabric, tylko konta premium) dla twórców.
 
 ## Wydanie nowej wersji
 1. Podbij `version` w `package.json` (np. `0.15.24`).
-2. Wyślij zmiany i tag z tą wersją: `git tag v0.15.24 && git push && git push --tags`.
-3. GitHub Actions zbuduje instalator i opublikuje go w Releases. Launchery u graczy pobiorą go same.
+2. Wyślij zmiany na gałąź `main`.
+3. GitHub Actions zauważy nową wersję, zbuduje instalator i opublikuje go w Releases (tag `v0.15.24`). Launchery u graczy pobiorą go same.
 
 Klucze (`resources/config.json`) nie są w repozytorium: workflow bierze je z sekretu `CONFIG_JSON` (Settings → Secrets and variables → Actions).

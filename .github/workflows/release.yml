@@ -1,25 +1,46 @@
-# Builds the Windows installer and publishes it as a GitHub Release when a version tag (v0.15.23, ...) is pushed.
-# The launcher checks these releases and updates itself (electron-updater).
+# Builds the Windows installer and publishes it as a GitHub Release (tag v<version>) whenever main gets a
+# version in package.json that has no release yet. The launcher checks these releases and updates itself.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Is this version new?
+        id: v
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; echo "Release v$V already exists: nothing to build."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"; echo "Building v$V."
+          fi
       - uses: actions/setup-node@v4
+        if: steps.v.outputs.new == 'true'
         with:
           node-version: 20
           cache: npm
       - run: npm ci
+        if: steps.v.outputs.new == 'true'
       - name: Config with the keys (from the CONFIG_JSON secret)
+        if: steps.v.outputs.new == 'true'
         shell: bash
         env:
           CONFIG_JSON: ${{ secrets.CONFIG_JSON }}
@@ -27,7 +48,9 @@ jobs:
           if [ -n "$CONFIG_JSON" ]; then printf '%s' "$CONFIG_JSON" > resources/config.json
           else cp resources/config.example.json resources/config.json; echo "::warning::CONFIG_JSON secret is missing: built without keys"; fi
       - run: npm run build:ui
+        if: steps.v.outputs.new == 'true'
       - name: Build the installer and publish the release
+        if: steps.v.outputs.new == 'true'
         run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
