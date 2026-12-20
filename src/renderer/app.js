@@ -2090,6 +2090,9 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.25', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
+    title: { pl: 'Pobieranie jednym linkiem', en: 'One-link download' },
+    text: { pl: 'Instalator ma stala nazwe, wiec jeden link zawsze pobiera najnowsza wersje.', en: 'The installer has a fixed name, so one link always downloads the newest version.' } },
   { ver: '0.15.24', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
     title: { pl: 'Automatyczne aktualizacje', en: 'Automatic updates' },
     text: { pl: 'Launcher sam pobiera nowe wersje z GitHuba i instaluje je po kliknieciu Uruchom ponownie.', en: 'The launcher downloads new versions from GitHub by itself and installs them when you click Restart.' } },

@@ -2,7 +2,7 @@
 
 Launcher Minecraft (Fabric, tylko konta premium) dla twórców.
 
-**Pobierz:** najnowszy instalator jest w zakładce [Releases](https://github.com/krejugamesstudio-glitch/creator-client/releases/latest) (`Creator-Launcher-Setup-….exe`). Zainstalowany launcher sam się aktualizuje.
+**Pobierz:** https://github.com/krejugamesstudio-glitch/creator-client/releases/latest/download/Creator-Launcher-Setup.exe (link od razu pobiera najnowszy instalator). Zainstalowany launcher sam się aktualizuje.
 
 ## Wydanie nowej wersji
 1. Podbij `version` w `package.json` (np. `0.15.24`).

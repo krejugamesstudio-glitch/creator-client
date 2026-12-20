@@ -57,7 +57,7 @@ jobs:
         run: |
           gh release view "v${{ steps.v.outputs.version }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "v${{ steps.v.outputs.version }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
-              --title "Creator Launcher ${{ steps.v.outputs.version }}" --notes "Pobierz Creator-Launcher-Setup-${{ steps.v.outputs.version }}.exe i zainstaluj. Zainstalowany launcher aktualizuje sie sam."
+              --title "Creator Launcher ${{ steps.v.outputs.version }}" --notes "Pobierz Creator-Launcher-Setup.exe i zainstaluj. Zainstalowany launcher aktualizuje sie sam."
       - name: Build the installer and upload it
         if: steps.v.outputs.new == 'true'
         run: npx electron-builder --win nsis --publish always
