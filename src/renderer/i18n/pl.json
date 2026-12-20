@@ -95,6 +95,7 @@
   "mods.remove": "Usun",
   "rec.title": "Nagrywanie",
   "rec.text": "Wbudowana nagrywarka launchera (bez OBS). Nagrywa okno Minecrafta w pelnej jakosci, z dzwiekiem gry i mikrofonem. Wlacza sie sama razem z gra.",
+  "rec.unavailable": "Nagrywarka jest chwilowo niedostepna. Naprawiamy problem ze znikajaca myszka na pelnym ekranie.",
   "rec.off": "Nagrywarka wylaczona. Wlaczy sie sama razem z gra.",
   "rec.ready": "Gotowa. F9 nagrywa, F10 zapisuje ostatnie 30 s.",
   "rec.recording": "Nagrywanie",

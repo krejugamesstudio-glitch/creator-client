@@ -1463,6 +1463,19 @@ function renderRecorder() {
   const label = status.querySelector('span');
   status.className = 'rec-status';
   $('nav-rec-dot').hidden = !st.recording;
+  // switched off for now: everything greyed out with a short note
+  const off = Boolean(st.disabled);
+  for (const id of ['btn-rec-toggle', 'btn-rec-replay', 'btn-rec-power', 'btn-rec-preview', 'rec-preset', 'rec-fps', 'rec-quality', 'rec-auto', 'rec-replay', 'rec-mic']) {
+    const el = $(id);
+    if (el) el.disabled = off;
+  }
+  if (off) {
+    $('nav-rec-dot').hidden = true;
+    label.textContent = t('rec.unavailable');
+    $('btn-rec-toggle').firstElementChild.textContent = t('rec.startRecord');
+    $('btn-rec-power').textContent = t('rec.powerOn');
+    return;
+  }
   if (st.recording) {
     const mm = String(Math.floor((st.elapsed || 0) / 60)).padStart(2, '0');
     const ss = String((st.elapsed || 0) % 60).padStart(2, '0');
@@ -2130,6 +2143,9 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.28', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
+    title: { pl: 'Nagrywarka chwilowo wylaczona', en: 'Recorder paused for now' },
+    text: { pl: 'Wylaczylismy nagrywarke, bo na pelnym ekranie mogla znikac myszka. Wroci po poprawce.', en: 'The recorder is off for now, because the mouse could disappear in fullscreen. It will be back after a fix.' } },
   { ver: '0.15.27', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
     title: { pl: 'Nowy instalator', en: 'New installer' },
     text: { pl: 'Nowy, prosty instalator w naszym stylu. Aktualizacje instaluja sie teraz po cichu, bez okienek.', en: 'A new, simple installer in our style. Updates now install quietly, with no windows.' } },

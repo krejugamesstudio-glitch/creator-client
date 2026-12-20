@@ -24,6 +24,8 @@ let mainWindow = null;
 let gameProcess = null;
 let currentAccount = null; // { msRefreshToken, accessToken, expiresAt, xuid, profile }
 let recorderStartedByGame = false;
+// 0.15.28: the built-in recorder is switched off for now (the mouse disappeared in fullscreen while it ran).
+const RECORDER_AVAILABLE = false;
 let recWindow = null; // the built-in recorder (also its preview window)
 let quitting = false;
 let gameReady = false;
@@ -759,7 +761,7 @@ function registerIpc() {
         if (gameProcess === proc) markReady();
       }, 40000);
       // The recorder starts next to the game, hidden; it waits for the game window by itself.
-      if (settings.recorderEnabled && !recState.armed) {
+      if (RECORDER_AVAILABLE && settings.recorderEnabled && !recState.armed) {
         recorderStartedByGame = true;
         recCommand('arm');
       }
@@ -1172,7 +1174,7 @@ function registerIpc() {
   });
 
   // ----- built-in recorder (no OBS) -----
-  ipcMain.handle('recorder:status', () => ({ ...recState, folder: recordingsFolder() }));
+  ipcMain.handle('recorder:status', () => ({ ...recState, folder: recordingsFolder(), disabled: !RECORDER_AVAILABLE }));
   ipcMain.handle('recorder:start', () => {
     recorderStartedByGame = false;
     recCommand('arm');
@@ -1193,6 +1195,7 @@ function registerIpc() {
     return { ok: true };
   });
   ipcMain.handle('recorder:openPreview', () => {
+    if (!RECORDER_AVAILABLE) return false;
     ensureRecorderWindow(true);
     return true;
   });
@@ -1312,6 +1315,7 @@ const recPending = [];
 const recFiles = new Map();
 
 function ensureRecorderWindow(show) {
+  if (!RECORDER_AVAILABLE) return null;
   if (recWindow && !recWindow.isDestroyed()) {
     if (show) {
       recWindow.show();
@@ -1358,6 +1362,7 @@ function ensureRecorderWindow(show) {
 }
 
 function recCommand(action) {
+  if (!RECORDER_AVAILABLE) return;
   if (action === 'disarm' && !recWindow) return;
   const win = ensureRecorderWindow(false);
   if (recReady) win.webContents.send('rec:cmd', { action });

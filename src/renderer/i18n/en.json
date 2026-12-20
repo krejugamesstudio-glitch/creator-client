@@ -95,6 +95,7 @@
   "mods.remove": "Remove",
   "rec.title": "Recording",
   "rec.text": "The launcher's built-in recorder (no OBS). Records the Minecraft window in full quality with game sound and microphone. Starts together with the game.",
+  "rec.unavailable": "The recorder is temporarily unavailable. We are fixing the mouse disappearing in fullscreen.",
   "rec.off": "Recorder is off. It starts by itself with the game.",
   "rec.ready": "Ready. F9 records, F10 saves the last 30 s.",
   "rec.recording": "Recording",
