@@ -97,6 +97,8 @@ function readSettings() {
     versionId: null,
     memoryMb: defaultMemoryMb(),
     hideLauncher: false, // the launcher stays open in the background while playing (it goes quiet on its own)
+    music: true, // quiet background music in the launcher (silent while the game runs)
+    musicVolume: 30, // 0-100 (100 is still quiet: background level)
     showOwnBadge: true,
     pet: '', // the pet worn in the game ('dog', 'chibi' or '')
     showAllVersions: false,
@@ -289,6 +291,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      autoplayPolicy: 'no-user-gesture-required', // the background music starts with the start screen
     },
   });
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
@@ -481,7 +484,7 @@ function registerIpc() {
   ipcMain.handle('settings:get', () => readSettings());
   ipcMain.handle('settings:set', (e, patch) => {
     const allowedKeys = ['language', 'versionId', 'memoryMb', 'hideLauncher', 'showOwnBadge', 'showAllVersions', 'recorderEnabled', 'recorderPreset', 'recorderReplay', 'recorderMic',
-      'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet'];
+      'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet', 'music', 'musicVolume'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowedKeys.includes(k)));
     const saved = writeSettings(clean);
     send('settings:changed', saved);

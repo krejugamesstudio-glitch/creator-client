@@ -387,5 +387,7 @@
   "wr.worn": "Zalozone",
   "wr.wear": "Zaloz",
   "wr.takeOff": "Zdejmij",
-  "wr.available": "Do zalozenia"
+  "wr.available": "Do zalozenia",
+  "settings.music": "Muzyka w tle",
+  "settings.musicVolume": "Glosnosc muzyki"
 }

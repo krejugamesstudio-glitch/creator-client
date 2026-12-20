@@ -33,6 +33,45 @@ const LANGS = { pl, en };
 const DEFAULT_SKIN = defaultSkinUrl; // bundled as a data: URL
 const $ = (id) => document.getElementById(id);
 
+// ---------- background music ----------
+// Quiet, from the start screen on; fades to silence while Minecraft runs and comes back after it.
+// 100% in the settings is still a background level (MAX_GAIN).
+const music = (() => {
+  const MAX_GAIN = 0.16;
+  const audio = new Audio('music/background.mp3');
+  audio.loop = true;
+  audio.volume = 0;
+  let inGame = false, fadeTimer = 0;
+  const target = () => {
+    const st = state.settings || {};
+    if (st.music === false || inGame) return 0;
+    return MAX_GAIN * Math.max(0, Math.min(100, st.musicVolume ?? 30)) / 100;
+  };
+  function update() {
+    const want = target();
+    if (want > 0 && audio.paused) audio.play().catch(() => {});
+    clearInterval(fadeTimer);
+    fadeTimer = setInterval(() => {
+      const v = audio.volume, step = 0.01;
+      if (Math.abs(v - want) <= step) {
+        audio.volume = want;
+        clearInterval(fadeTimer);
+        if (want === 0) audio.pause();
+      } else {
+        audio.volume = v + (want > v ? step : -step);
+      }
+    }, 60);
+  }
+  return {
+    update,
+    setGame(running) {
+      if (running === inGame) return;
+      inGame = running;
+      update();
+    },
+  };
+})();
+
 const state = {
   lang: 'pl',
   settings: null,
@@ -1206,6 +1245,7 @@ api.onProgress((p) => {
 });
 api.onGameState((s) => {
   setTimeout(updateQuiet, 0);
+  music.setGame(s.state === 'running' || s.state === 'ready');
   if (s.state === 'running') return;
   if (s.state === 'ready') {
     state.gameReady = true;
@@ -2090,6 +2130,9 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.26', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
+    title: { pl: 'Muzyka w tle', en: 'Background music' },
+    text: { pl: 'Cicha muzyka w tle od ekranu startowego. W grze cichnie do zera, po grze wraca. Wylaczysz ja w Ustawieniach.', en: 'Quiet background music from the start screen. It fades out in game and comes back after. Turn it off in Settings.' } },
   { ver: '0.15.25', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
     title: { pl: 'Pobieranie jednym linkiem', en: 'One-link download' },
     text: { pl: 'Instalator ma stala nazwe, wiec jeden link zawsze pobiera najnowsza wersje.', en: 'The installer has a fixed name, so one link always downloads the newest version.' } },
@@ -3267,6 +3310,10 @@ function fillSettings() {
   $('ram-range').max = String(Math.floor(max / 512) * 512);
   $('ram-range').value = String(state.settings.memoryMb);
   $('opt-hide').checked = !!state.settings.hideLauncher;
+  $('opt-music').checked = state.settings.music !== false;
+  $('music-range').value = state.settings.musicVolume ?? 30;
+  $('music-value').textContent = `${state.settings.musicVolume ?? 30}%`;
+  $('music-volume-row').hidden = state.settings.music === false;
   $('opt-badge').checked = state.settings.showOwnBadge;
   fillRecorderSettings();
   updateRamHint();
@@ -3287,6 +3334,19 @@ $('ram-range').addEventListener('change', async (e) => {
 $('opt-hide').addEventListener('change', async (e) => {
   state.settings = await api.setSettings({ hideLauncher: e.target.checked });
 });
+$('opt-music').addEventListener('change', async (e) => {
+  state.settings = await api.setSettings({ music: e.target.checked });
+  $('music-volume-row').hidden = !e.target.checked;
+  music.update();
+});
+$('music-range').addEventListener('input', (e) => {
+  $('music-value').textContent = `${e.target.value}%`;
+  state.settings = { ...state.settings, musicVolume: Number(e.target.value) };
+  music.update();
+});
+$('music-range').addEventListener('change', async (e) => {
+  state.settings = await api.setSettings({ musicVolume: Number(e.target.value) });
+});
 $('opt-badge').addEventListener('change', async (e) => {
   state.settings = await api.setSettings({ showOwnBadge: e.target.checked });
   renderAccount();
@@ -3301,6 +3361,7 @@ $('btn-logout').addEventListener('click', async () => {
 // ---------- start ----------
 (async function init() {
   [state.info, state.settings, state.localSkin] = await Promise.all([api.info(), api.getSettings(), api.getLocalSkin()]);
+  music.update(); // the background music starts with the start screen
   showCoins(Number(state.settings && state.settings.coins) || 0);
   showBackground(state.settings.heroBg || 'birch', false);
   state.lang = state.settings.language;

@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://cdn.modrinth.com; style-src 'self'; script-src 'self'; font-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self'; img-src 'self' data: https://cdn.modrinth.com; style-src 'self'; script-src 'self'; font-src 'self'">
   <title>Creator Launcher</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -350,6 +350,11 @@
               <span class="muted small" id="ram-hint"></span>
             </div>
             <label class="row check"><input type="checkbox" id="opt-hide"><span data-i18n="settings.hide"></span></label>
+            <label class="row check"><input type="checkbox" id="opt-music"><span data-i18n="settings.music"></span></label>
+            <div class="row column" id="music-volume-row">
+              <label for="music-range"><span data-i18n="settings.musicVolume"></span>: <b id="music-value"></b></label>
+              <input type="range" id="music-range" min="0" max="100" step="5">
+            </div>
             <div class="row buttons">
               <button class="btn" id="btn-folder" data-i18n="settings.folder"></button>
               <button class="btn" id="btn-settings-login" data-i18n="account.login"></button>

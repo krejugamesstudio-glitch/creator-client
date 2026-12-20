@@ -387,5 +387,7 @@
   "wr.worn": "Wearing",
   "wr.wear": "Wear",
   "wr.takeOff": "Take off",
-  "wr.available": "Ready to wear"
+  "wr.available": "Ready to wear",
+  "settings.music": "Background music",
+  "settings.musicVolume": "Music volume"
 }
