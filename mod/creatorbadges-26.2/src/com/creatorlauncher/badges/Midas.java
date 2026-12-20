@@ -44,17 +44,11 @@ public final class Midas {
    /** Kills needed for gold level 1..10 (10 = all gold). */
    public static final int[] LEVELS = {10, 25, 50, 100, 175, 275, 400, 550, 750, 1000};
    private static final Map<UUID, Integer> OTHERS = new ConcurrentHashMap<>();
-   private static final Map<UUID, Gilded> TEXTURES = new ConcurrentHashMap<>();
    private static final Map<Integer, Long> HIT = new ConcurrentHashMap<>();
    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5L)).build();
    private static final Random RND = new Random();
    private static int syncTicks = 40;
    private static int sparkleTicks;
-   /** While the Wardrobe shows Midas, your own skin runs through the gold stages (-1 = off, otherwise level 0..10). */
-   public static volatile int preview = -1;
-
-   private record Gilded(String key, Identifier id, boolean ready) {
-   }
 
    private Midas() {
    }
@@ -86,10 +80,6 @@ public final class Midas {
       if (id == null) {
          return 0;
       } else if (id.equals(self())) {
-         if (preview >= 0) {
-            return preview;
-         }
-
          return worn() ? level(LauncherLink.midasKills()) : 0;
       } else {
          return OTHERS.getOrDefault(id, 0);
@@ -202,49 +192,129 @@ public final class Midas {
    }
 
    // ---------- the gold skin ----------
+   // One live texture per player (creatorbadges:midas/<uuid>): rebuilt only when the amount of gold changes, so a new
+   // level fades in smoothly. The shine and the metal look come from the shader (MidasRender), not from the texture.
 
-   /** Called from AbstractClientPlayer.getSkin(): the same skin, gilded to this player's level (once its texture is ready). */
-   public static PlayerSkin apply(AbstractClientPlayer player, PlayerSkin skin) {
-      int l = levelOf(player.getUUID());
-      if (l <= 0 || skin == null) {
-         return skin;
-      } else {
-         Identifier gold = texture(player.getUUID(), player.getUUID(), skin.body().texturePath(), l / (float)LEVELS.length);
-         return gold == null ? skin : new PlayerSkin(new ClientAsset.ResourceTexture(gold, gold), skin.cape(), skin.elytra(), skin.model(), skin.secure());
+   private static final class Live {
+      final Identifier id;
+      DynamicTexture tex;
+      int[] base;
+      String source = "";
+      boolean loading;
+      float shown;
+      float built = -1.0F;
+      long lastTime = System.currentTimeMillis();
+      long lastBuild;
+
+      Live(Identifier id) {
+         this.id = id;
       }
    }
 
-   /**
-    * A gilded copy of the skin `source` at `progress` (0..1), kept under `id` (a player, or the wardrobe card);
-    * `owner` is whose skin it is, for downloading it when the texture cannot be read. Null while it is being made.
-    */
-   public static Identifier texture(UUID id, UUID owner, Identifier source, float progress) {
-      int step = Math.round(progress * 20.0F);
-      String key = source + "|" + step;
-      Gilded g = TEXTURES.get(id);
-      if (g != null && g.key().equals(key)) {
-         return g.ready() ? g.id() : null;
-      } else {
-         Identifier out = Identifier.fromNamespaceAndPath("creatorbadges", "midas/" + id.toString().replace("-", "") + "_" + step);
-         TEXTURES.put(id, new Gilded(key, out, false));
-         Gilded old = g;
-         Minecraft mc = Minecraft.getInstance();
-         int[] px = pixelsOf(mc, source);
-         if (px != null) {
-            upload(mc, id, key, out, gild(px, step / 20.0F), old);
-         } else {
-            // the skin texture has no pixels we can read (a built-in one): download the skin, or use the default
-            SkinFetcher.byUuid(owner).thenAccept(dl -> {
-               int[] base = dl != null ? dl : SkinFetcher.defaultSkin(owner);
-               if (base != null) {
-                  int[] gilded = gild(base, step / 20.0F);
-                  mc.execute(() -> upload(mc, id, key, out, gilded, old));
-               }
-            });
-         }
+   private static final Map<UUID, Live> LIVE = new ConcurrentHashMap<>();
+   /** While the Wardrobe shows Midas: your own gold amount (0..1) runs through the stages; -1 = off. */
+   public static volatile float previewProgress = -1.0F;
 
+   /** How much gold (0..1) a player should have right now. */
+   private static float targetOf(UUID id) {
+      if (id.equals(self()) && previewProgress >= 0.0F) {
+         return previewProgress;
+      } else {
+         return levelOf(id) / (float)LEVELS.length;
+      }
+   }
+
+   /** Called from AbstractClientPlayer.getSkin(): the same skin, gilded (once its texture is ready). */
+   public static PlayerSkin apply(AbstractClientPlayer player, PlayerSkin skin) {
+      if (skin == null) {
          return null;
       }
+
+      UUID id = player.getUUID();
+      float target = targetOf(id);
+      Live live = LIVE.get(id);
+      if (target <= 0.0F && (live == null || live.built <= 0.0F)) {
+         return skin;
+      }
+
+      Identifier gold = update(id, id, skin.body().texturePath(), target, id.equals(self()) && previewProgress >= 0.0F);
+      return gold == null ? skin : new PlayerSkin(new ClientAsset.ResourceTexture(gold, gold), skin.cape(), skin.elytra(), skin.model(), skin.secure());
+   }
+
+   /** The player's own skin before any gold (`fallback` while it is not known yet). */
+   public static Identifier plain(UUID id, Identifier fallback) {
+      Live live = LIVE.get(id);
+      Identifier p = live == null || live.source == null ? null : Identifier.tryParse(live.source);
+      return p == null ? fallback : p;
+   }
+
+   /** The Wardrobe card: you, gilded to `progress`. */
+   public static Identifier card(UUID slot, UUID owner, Identifier source, float progress) {
+      return update(slot, owner, source, progress, true);
+   }
+
+   /**
+    * Keeps the live texture of `slot` up to date and returns it (null until it has some gold).
+    * `instant` = jump straight to the target (the Wardrobe preview is already smooth), otherwise fade towards it.
+    */
+   private static Identifier update(UUID slot, UUID owner, Identifier source, float target, boolean instant) {
+      Live live = LIVE.computeIfAbsent(slot, k -> new Live(Identifier.fromNamespaceAndPath("creatorbadges", "midas/" + k.toString().replace("-", ""))));
+      Minecraft mc = Minecraft.getInstance();
+      String key = String.valueOf(source);
+      if (!key.equals(live.source)) {
+         // a new skin: read it again (the player changed skin, or the first time)
+         live.source = key;
+         live.base = pixelsOf(mc, source);
+         live.built = -1.0F;
+         if (live.base == null && !live.loading) {
+            live.loading = true;
+            SkinFetcher.byUuid(owner).thenAccept(dl -> {
+               int[] b = dl != null ? dl : SkinFetcher.defaultSkin(owner);
+               mc.execute(() -> {
+                  live.base = b;
+                  live.loading = false;
+                  live.built = -1.0F;
+               });
+            });
+         }
+      }
+
+      if (live.base == null) {
+         return null;
+      }
+
+      long now = System.currentTimeMillis();
+      long dt = Math.min(200L, now - live.lastTime);
+      live.lastTime = now;
+      if (instant) {
+         live.shown = target;
+      } else {
+         // a whole level (0.1) fades in over about a second
+         float step = dt * 0.0001F;
+         live.shown = live.shown < target ? Math.min(target, live.shown + step) : Math.max(target, live.shown - step * 3.0F);
+      }
+
+      if (Math.abs(live.shown - live.built) > 0.003F && now - live.lastBuild >= 40L) {
+         live.lastBuild = now;
+         live.built = live.shown;
+         int[] px = gild(live.base, live.shown);
+         if (live.tex == null) {
+            NativeImage img = new NativeImage(64, 64, true);
+            live.tex = new DynamicTexture(() -> "creatorbadges midas", img);
+            mc.getTextureManager().register(live.id, live.tex);
+         }
+
+         NativeImage img = live.tex.getPixels();
+         for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+               img.setPixel(x, y, px[y * 64 + x]);
+            }
+         }
+
+         live.tex.upload();
+      }
+
+      return live.built > 0.0F ? live.id : null;
    }
 
    private static int[] pixelsOf(Minecraft mc, Identifier source) {
@@ -270,32 +340,12 @@ public final class Midas {
       return null;
    }
 
-   private static void upload(Minecraft mc, UUID id, String key, Identifier out, int[] px, Gilded old) {
-      Gilded now = TEXTURES.get(id);
-      if (now == null || !now.key().equals(key)) {
-         return;
-      }
+   // real gold, from deep shadow to warm highlight (no pale yellow, no white): picked by the brightness of the pixel,
+   // so the face, hair and clothes stay readable in gold
+   private static final int[][] GOLD = {{0x3C, 0x22, 0x04}, {0x6E, 0x42, 0x07}, {0xA5, 0x6B, 0x0E}, {0xCF, 0x93, 0x1F}, {0xE9, 0xB8, 0x45}, {0xF4, 0xCD, 0x6E}};
 
-      NativeImage img = new NativeImage(64, 64, true);
-
-      for (int y = 0; y < 64; y++) {
-         for (int x = 0; x < 64; x++) {
-            img.setPixel(x, y, px[y * 64 + x]);
-         }
-      }
-
-      mc.getTextureManager().register(out, new DynamicTexture(() -> "creatorbadges midas", img));
-      TEXTURES.put(id, new Gilded(key, out, true));
-      if (old != null && old.ready() && !old.id().equals(out)) {
-         mc.getTextureManager().release(old.id());
-      }
-   }
-
-   // gold colours from dark to light, picked by the brightness of the skin pixel (so the face and clothes stay readable)
-   private static final int[][] GOLD = {{0x3A, 0x22, 0x00}, {0x86, 0x55, 0x00}, {0xD9, 0x9A, 0x12}, {0xFF, 0xD2, 0x4A}, {0xFF, 0xF4, 0xC2}};
-
-   private static int goldOf(float lum) {
-      float t = Math.max(0.0F, Math.min(0.999F, lum * 1.15F + 0.08F)) * (GOLD.length - 1);
+   private static int goldOf(float lum, float light) {
+      float t = Math.max(0.0F, Math.min(0.999F, (lum - 0.06F) * 1.3F * light + 0.05F)) * (GOLD.length - 1);
       int i = (int)t;
       float f = t - i;
       int r = (int)(GOLD[i][0] + (GOLD[i + 1][0] - GOLD[i][0]) * f);
@@ -345,7 +395,6 @@ public final class Midas {
       return 1.0F;
    }
 
-   /** A limb: `end` at the hand/foot, `start` at the shoulder/hip. */
    private static float limb(int lx, int ly, float end, float start) {
       if (ly < 4) {
          return lx < 8 ? start : end;
@@ -355,7 +404,20 @@ public final class Midas {
       return start + (end - start) * t;
    }
 
-   /** The skin with gold spread over it up to `progress` (0..1). */
+   /** Where a pixel sits on its face of the box, top (0) to bottom (1): metal is a bit lighter at the top. */
+   private static float faceY(int u, int v) {
+      if (v < 16) {
+         return v < 8 ? 0.15F : (v - 8) / 7.0F;
+      }
+
+      int ly = v % 16;
+      return ly < 4 ? 0.15F : (ly - 4) / 11.0F;
+   }
+
+   /**
+    * The skin with gold spread over it up to `progress` (0..1). Gold pixels get an alpha of 250..254 (254 = a little,
+    * 250 = all gold): the shader reads it and adds the metal look. A thin brighter seam runs along the edge of the gold.
+    */
    public static int[] gild(int[] src, float progress) {
       int[] out = new int[64 * 64];
 
@@ -376,17 +438,23 @@ public final class Midas {
             int r = c >> 16 & 0xFF;
             int gr = c >> 8 & 0xFF;
             int b = c & 0xFF;
-            int gold = goldOf((0.3F * r + 0.59F * gr + 0.11F * b) / 255.0F);
-            // a few pixels catch the light, like polished metal
-            if (g > 0.6F && (x * 7 + y * 13) % 17 == 0) {
-               gold = Cosmetics.mix(0xFF000000 | gold, 0xFFFFFFFF, 0.35F) & 0xFFFFFF;
+            float light = 1.1F - 0.2F * faceY(x, y);
+            int gold = goldOf((0.3F * r + 0.59F * gr + 0.11F * b) / 255.0F, light);
+            int gR = gold >> 16 & 0xFF;
+            int gG = gold >> 8 & 0xFF;
+            int gB = gold & 0xFF;
+            if (g < 1.0F) {
+               // the gold edge glows a little while it spreads
+               float seam = 1.0F - Math.abs(g - 0.5F) * 2.0F;
+               gR = Math.min(244, (int)(gR + 40 * seam));
+               gG = Math.min(205, (int)(gG + 30 * seam));
             }
 
-            float k = g * 0.93F;
-            int nr = (int)(r + ((gold >> 16 & 0xFF) - r) * k);
-            int ng = (int)(gr + ((gold >> 8 & 0xFF) - gr) * k);
-            int nb = (int)(b + ((gold & 0xFF) - b) * k);
-            out[y * 64 + x] = a << 24 | nr << 16 | ng << 8 | nb;
+            int nr = (int)(r + (gR - r) * g);
+            int ng = (int)(gr + (gG - gr) * g);
+            int nb = (int)(b + (gB - b) * g);
+            int na = a < 255 ? a : 255 - Math.max(1, Math.round(g * 5.0F));
+            out[y * 64 + x] = na << 24 | nr << 16 | ng << 8 | nb;
          }
       }
 

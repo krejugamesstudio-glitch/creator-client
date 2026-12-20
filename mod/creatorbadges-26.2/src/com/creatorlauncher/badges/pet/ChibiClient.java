@@ -219,6 +219,42 @@ public final class ChibiClient {
       }
    }
 
+   private static final String[] GUI_CLIPS = {"wave", "dance", "cheer", "happysway", "spin", "clap", "joy", "bow"};
+
+   /**
+    * The chibi drawn big in a screen (the Wardrobe preview): it plays one fun clip after another, from the same
+    * picture as in the world. `feetY` is where its feet stand, `height` about how tall it should be.
+    */
+   public static void drawGui(net.minecraft.client.gui.GuiGraphicsExtractor g, int cx, int feetY, int height) {
+      Minecraft mc = Minecraft.getInstance();
+      if (!ready()) {
+         return;
+      }
+
+      String nick = com.creatorlauncher.badges.LauncherLink.chibiNick();
+      UUID me = mc.getUser().getProfileId();
+      String want = nick.isEmpty() ? me.toString() : "nick:" + nick.toLowerCase(java.util.Locale.ROOT);
+      if (!want.equals(skinFor)) {
+         skinFor = want;
+         fetchSkin(mc, me, nick, want);
+      }
+
+      updateAtlas(mc);
+      if (!atlasReady) {
+         return;
+      }
+
+      long t = System.currentTimeMillis();
+      ChibiFrames.Clip clip = frames.clips.get(GUI_CLIPS[(int)(t / 3600L % GUI_CLIPS.length)]);
+      int frame = clip.start + clip.frameAt(t % 3600L, true);
+      int[] cell = frames.cell(frame);
+      int scale = Math.max(1, height / 36);
+      int w = frames.w * scale;
+      int h = frames.h * scale;
+      g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, ATLAS, cx - 34 * scale, feetY - 54 * scale, (float)cell[0], (float)cell[1], w, h, frames.w, frames.h,
+         frames.atlasW(), frames.atlasH());
+   }
+
    static void render(LevelRenderContext ctx, PetBrain b) {
       Minecraft mc = Minecraft.getInstance();
       if (mc.player != null && mc.level != null && ready()) {

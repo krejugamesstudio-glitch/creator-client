@@ -5,7 +5,7 @@ import * as skinview3d from 'skinview3d';
 import { DirectionalLight, MeshToonMaterial, DataTexture, RedFormat, LinearFilter, Group, Mesh, BoxGeometry, MeshLambertMaterial, CanvasTexture, NearestFilter, Sprite, SpriteMaterial } from 'three';
 import { createDog } from './pet-dog.js';
 import { createChibi, chibiIcon } from './pet-chibi.js';
-import { gildCanvas, midasCard, midasLevel, MIDAS_LEVELS } from './midas-skin.js';
+import { gildPixels, midasCard, midasLevel, MIDAS_LEVELS } from './midas-skin.js';
 import { voxelizeOuterLayer } from './voxel-layer.js';
 import pl from './i18n/pl.json';
 import en from './i18n/en.json';
@@ -2152,6 +2152,10 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.33', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
+    title: { pl: 'Nowe logo i prawdziwe zloto Midasa', en: 'A new logo and real Midas gold' },
+    text: { pl: 'Creator Client ma nowe logo ze szklanym polyskiem. Statrack Midasa wyglada w grze jak metal: prawdziwe zloto z blyskami, ktore przesuwaja sie po skinie, bez bialych pikseli. Zmiana etapow jest plynna, a po kliknieciu chibi w szafce widzisz duze chibi zamiast swojego skina.',
+      en: 'Creator Client has a new logo with a glass shine. In game the Midas statrack looks like metal: real gold with glints running over the skin, no white pixels. The stages change smoothly, and clicking the chibi in the Wardrobe shows a big chibi instead of your skin.' } },
   { ver: '0.15.32', date: '2026-12-20', img: 'img/nav/skin.png', bg: 'gold',
     title: { pl: 'Podglad Midasa jak w Fortnite', en: 'Fortnite-style Midas preview' },
     text: { pl: 'W szafce Statrack Midasa pokazuje po kolei wszystkie etapy zlocenia skina, od zwyklego do calego zlotego. Zloty skin widza teraz wszyscy gracze z Creator Client.',
@@ -3364,6 +3368,18 @@ function updatePreviewPet() {
     previewChibi.object.center.set(34 / 70, 1 - 54 / 74); // anchored at the feet
     previewChibi.object.position.set(9, -16, -3);
   }
+  // the chibi chosen in the list: it stands alone and big in the preview, your character is hidden
+  const bigChibi = kind === 'chibi' && currentView === 'skin' && wr.cat === 'cosmetics' && wr.item === 'chibi';
+  if (viewer.playerObject) viewer.playerObject.visible = !bigChibi;
+  if (previewChibi) {
+    if (bigChibi) {
+      previewChibi.object.scale.set(76.4, 80.7, 1); // the figure about as tall as your character
+      previewChibi.object.position.set(0, -17, 0);
+    } else {
+      previewChibi.object.scale.set(40, 42.3, 1);
+      previewChibi.object.position.set(9, -16, -3);
+    }
+  }
   if (previewChibi) {
     const skin = chibiSkin();
     const key = `${skin.slim}|${skin.dataUrl}`;
@@ -3503,13 +3519,17 @@ $('wr-nick').addEventListener('submit', async (e) => {
   renderWardrobe();
   updatePreviewPet();
 });
-// Midas in the Wardrobe works like a progressive skin: while it is chosen or worn, the 3D preview runs through
-// the gold stages (plain skin -> all gold) in about 5 s, holds for a moment and starts again.
-const midasAnim = { key: '', timer: 0, step: 0 };
-const MIDAS_STEP_MS = 420;
+// Midas in the Wardrobe works like a progressive skin: while it is chosen or worn, the 3D preview turns smoothly from
+// your plain skin to all gold (with a shine running over the metal), holds a moment and starts again.
+const midasAnim = { key: '', raf: 0, src: null, img: null, start: 0, lastFrame: 0, lastVox: 0 };
+const MIDAS_CYCLE = 6.5; // s: 0.6 plain, 4.4 turning gold, 1.5 all gold
+function midasCycleProgress(t) {
+  const k = Math.max(0, Math.min(1, ((t % MIDAS_CYCLE) - 0.6) / 4.4));
+  return k * k * (3 - 2 * k);
+}
 function stopMidasAnim() {
-  clearInterval(midasAnim.timer);
-  midasAnim.timer = 0;
+  cancelAnimationFrame(midasAnim.raf);
+  midasAnim.raf = 0;
   midasAnim.key = '';
   $('midas-stage').hidden = true;
 }
@@ -3517,7 +3537,7 @@ async function updatePreviewMidas() {
   const viewer = state.previewer;
   if (!viewer) return;
   const sel = CATALOG.find((x) => x.id === wr.item);
-  const on = currentView === 'skin' && wr.cat === 'cosmetics' && Boolean((sel && sel.midas) || (state.settings && state.settings.statrack === 'midas'));
+  const on = currentView === 'skin' && wr.cat === 'cosmetics' && !(sel && sel.chibi) && Boolean((sel && sel.midas) || (state.settings && state.settings.statrack === 'midas'));
   const skin = activeSkin();
   const key = on ? `${skin.slim}|${skin.dataUrl}` : '';
   if (key === midasAnim.key) return;
@@ -3528,35 +3548,40 @@ async function updatePreviewMidas() {
     return;
   }
   midasAnim.key = key;
-  let stages;
-  try {
-    stages = await Promise.all(MIDAS_LEVELS.map((_, i) => i).concat([MIDAS_LEVELS.length]).map((l) => gildCanvas(skin.dataUrl, l / MIDAS_LEVELS.length)));
-  } catch {
-    return;
-  }
-  if (midasAnim.key !== key) return;
-  midasAnim.step = 0;
-  const last = MIDAS_LEVELS.length;
-  const show = async () => {
+  await applySkin(viewer); // the plain skin first; the gold is painted over it frame by frame
+  if (midasAnim.key !== key || !viewer.skinCanvas) return;
+  const g = viewer.skinCanvas.getContext('2d');
+  midasAnim.img = g.getImageData(0, 0, 64, 64);
+  midasAnim.src = new Uint8ClampedArray(midasAnim.img.data);
+  midasAnim.start = performance.now();
+  viewer.blink = null; // no blinking while the face is being gilded
+  const frame = (now) => {
     if (midasAnim.key !== key) return;
     if (currentView !== 'skin') {
       stopMidasAnim();
+      applySkin(viewer);
       return;
     }
-    const l = Math.min(last, midasAnim.step);
-    midasAnim.step = (midasAnim.step + 1) % (last + 4); // 3 extra steps: a short pause on all gold
+    midasAnim.raf = requestAnimationFrame(frame);
+    if (now - midasAnim.lastFrame < 33) return; // about 30 frames a second is plenty
+    midasAnim.lastFrame = now;
+    const sec = (now - midasAnim.start) / 1000;
+    const p = midasCycleProgress(sec);
+    gildPixels(midasAnim.src, midasAnim.img.data, p, sec);
+    g.putImageData(midasAnim.img, 0, 0);
+    viewer.skinTexture.needsUpdate = true;
+    // the 3D outer layer is made of small blocks with their own colours: refresh it a few times a second
+    if (now - midasAnim.lastVox > 220) {
+      midasAnim.lastVox = now;
+      voxelizeOuterLayer(viewer);
+      toonify(viewer);
+    }
+    const l = Math.floor(p * MIDAS_LEVELS.length + 0.001);
     const box = $('midas-stage');
     box.hidden = false;
-    box.textContent = l === 0 ? t('wr.midasStage0') : t('wr.midasStage', { level: l, max: last, kills: MIDAS_LEVELS[l - 1] });
-    try {
-      await viewer.loadSkin(stages[l], { model: skin.slim ? 'slim' : 'default' });
-      finishSkin(viewer);
-    } catch {
-      // keep the last stage
-    }
+    box.textContent = l === 0 ? t('wr.midasStage0') : t('wr.midasStage', { level: l, max: MIDAS_LEVELS.length, kills: MIDAS_LEVELS[l - 1] });
   };
-  show();
-  midasAnim.timer = setInterval(show, MIDAS_STEP_MS);
+  midasAnim.raf = requestAnimationFrame(frame);
 }
 function wrSection(title, items) {
   return items.length ? `<h3 class="wr-section"><span>${esc(title)}</span></h3><div class="wr-grid">${items.map(wrCard).join('')}</div>` : '';

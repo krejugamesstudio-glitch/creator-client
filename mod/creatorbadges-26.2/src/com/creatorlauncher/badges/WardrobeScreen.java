@@ -206,22 +206,28 @@ public final class WardrobeScreen extends Screen {
       int rx = this.x0 + this.pw - RIGHT;
       int infoTop = this.y0 + this.ph - 128;
       // Midas chosen or worn: like a progressive skin, your preview runs through the gold stages every ~5 s
-      boolean midasShow = this.selected != null && this.selected.id().equals("midas") || Midas.worn();
+      boolean chibiShow = this.selected != null && this.selected.id().equals("chibi");
+      boolean midasShow = !chibiShow && (this.selected != null && this.selected.id().equals("midas") || Midas.worn());
+      float stageProgress = -1.0F;
       if (midasShow) {
-         int last = Midas.LEVELS.length;
-         int step = (int)(System.currentTimeMillis() / 420L % (last + 4));
-         Midas.preview = Math.min(last, step);
-      } else {
-         Midas.preview = -1;
+         // 0.6 s plain, 4.4 s smoothly to all gold, 1.5 s all gold, again
+         float t = System.currentTimeMillis() % 6500L / 1000.0F;
+         float k = Math.max(0.0F, Math.min(1.0F, (t - 0.6F) / 4.4F));
+         stageProgress = k * k * (3.0F - 2.0F * k);
       }
-      if (this.minecraft != null && this.minecraft.player != null) {
+
+      Midas.previewProgress = stageProgress;
+      if (this.minecraft != null && this.selected != null && this.selected.id().equals("chibi")) {
+         // the chibi chosen: show it big instead of your character
+         com.creatorlauncher.badges.pet.ChibiClient.drawGui(g, rx + RIGHT / 2, infoTop - 8, Math.max(40, infoTop - 8 - (this.y0 + 30)));
+      } else if (this.minecraft != null && this.minecraft.player != null) {
          InventoryScreen.extractEntityInInventoryFollowsMouse(
             g, rx + 5, this.y0 + 28, rx + RIGHT - 5, infoTop - 4, 30, 0.0625F, mouseX, mouseY, this.minecraft.player
          );
       }
 
-      if (midasShow && Midas.preview >= 0) {
-         int l = Midas.preview;
+      if (midasShow && stageProgress >= 0.0F) {
+         int l = (int)(stageProgress * Midas.LEVELS.length + 0.001F);
          Component stage = l == 0
             ? Component.translatable("creatorbadges.midas.stage0")
             : Component.translatable("creatorbadges.midas.stage", l, Midas.LEVELS.length);
@@ -254,12 +260,12 @@ public final class WardrobeScreen extends Screen {
             // your kills, the gold level and how far the next one is
             int kills = LauncherLink.midasKills();
             int lvl = Midas.level(kills);
-            lines.add(0, Component.translatable("creatorbadges.midas.stats", kills, lvl, Midas.LEVELS.length).withColor(0xFFD24A).getVisualOrderText());
-            lines.add(1, (lvl >= Midas.LEVELS.length
+            List<net.minecraft.util.FormattedCharSequence> top = new ArrayList<>(this.font.split(Component.translatable("creatorbadges.midas.stats", kills, lvl, Midas.LEVELS.length).withColor(0xFFD24A), bx1 - bx0 - 8));
+            top.addAll(this.font.split((lvl >= Midas.LEVELS.length
                   ? Component.translatable("creatorbadges.midas.max")
                   : Component.translatable("creatorbadges.midas.next", Midas.LEVELS[lvl] - kills))
-               .withColor(0xC9A24A)
-               .getVisualOrderText());
+               .withColor(0xC9A24A), bx1 - bx0 - 8));
+            lines.addAll(0, top);
          }
 
          int ly = infoTop + 31;
@@ -323,11 +329,16 @@ public final class WardrobeScreen extends Screen {
       return this.minecraft.player != null ? this.minecraft.player.getSkin() : DefaultPlayerSkin.get(this.minecraft.getUser().getProfileId());
    }
 
+   /** Your skin without the Midas gold (the cards show it plain and gild only what they need). */
+   private Identifier myPlainSkin(PlayerSkin s) {
+      return this.minecraft.player != null ? Midas.plain(this.minecraft.player.getUUID(), s.body().texturePath()) : s.body().texturePath();
+   }
+
    /** The Midas card: you, already half gold (the real skin turns gold with your kills). */
    private void drawMidas(GuiGraphicsExtractor g, int mx, int top) {
       if (this.minecraft != null) {
          PlayerSkin s = mySkin();
-         Identifier gold = Midas.texture(CARD, this.minecraft.getUser().getProfileId(), s.body().texturePath(), 0.6F);
+         Identifier gold = Midas.card(CARD, this.minecraft.getUser().getProfileId(), this.myPlainSkin(s), 0.6F);
          this.drawFigure(g, mx, top, gold != null ? gold : s.body().texturePath(), s.model() == PlayerModelType.SLIM);
       }
    }
@@ -335,7 +346,7 @@ public final class WardrobeScreen extends Screen {
    private void drawChibi(GuiGraphicsExtractor g, int mx, int top) {
       if (this.minecraft != null) {
          PlayerSkin s = mySkin();
-         this.drawFigure(g, mx, top, s.body().texturePath(), s.model() == PlayerModelType.SLIM);
+         this.drawFigure(g, mx, top, this.myPlainSkin(s), s.model() == PlayerModelType.SLIM);
       }
    }
 
@@ -407,7 +418,7 @@ public final class WardrobeScreen extends Screen {
    @Override
    public void removed() {
       // back to your real gold level once the Wardrobe closes
-      Midas.preview = -1;
+      Midas.previewProgress = -1.0F;
       super.removed();
    }
 }

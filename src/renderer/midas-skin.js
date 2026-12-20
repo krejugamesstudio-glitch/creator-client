@@ -28,12 +28,56 @@ function spread(u, v) {
   return 1;
 }
 
-const GOLD = [[0x3a, 0x22, 0x00], [0x86, 0x55, 0x00], [0xd9, 0x9a, 0x12], [0xff, 0xd2, 0x4a], [0xff, 0xf4, 0xc2]];
-function goldOf(lum) {
-  const t = Math.max(0, Math.min(0.999, lum * 1.15 + 0.08)) * (GOLD.length - 1);
+// real gold, from deep shadow to warm highlight (no pale yellow, no white) - the same as the mod's Midas.java
+const GOLD = [[0x3c, 0x22, 0x04], [0x6e, 0x42, 0x07], [0xa5, 0x6b, 0x0e], [0xcf, 0x93, 0x1f], [0xe9, 0xb8, 0x45], [0xf4, 0xcd, 0x6e]];
+function goldOf(lum, light) {
+  const t = Math.max(0, Math.min(0.999, (lum - 0.06) * 1.3 * light + 0.05)) * (GOLD.length - 1);
   const i = Math.floor(t);
   const f = t - i;
   return GOLD[i].map((c, k) => c + (GOLD[i + 1][k] - c) * f);
+}
+// where a pixel sits on its face, top (0) to bottom (1): metal is a bit lighter at the top
+function faceY(v) {
+  if (v < 16) return v < 8 ? 0.15 : (v - 8) / 7;
+  const ly = v % 16;
+  return ly < 4 ? 0.15 : (ly - 4) / 11;
+}
+const smooth = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+// Gilds 64x64 RGBA pixels `src` into `out` up to `progress` (0..1). With `time` (seconds) a shine runs over the
+// gold like in the game's shader, so the preview glitters instead of looking like a yellow skin.
+export function gildPixels(src, out, progress, time = null) {
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const o = (y * 64 + x) * 4;
+      out[o] = src[o];
+      out[o + 1] = src[o + 1];
+      out[o + 2] = src[o + 2];
+      out[o + 3] = src[o + 3];
+      if (!src[o + 3]) continue;
+      const g = Math.max(0, Math.min(1, (progress * 1.2 - spread(x, y)) / 0.12));
+      if (g <= 0) continue;
+      const gold = goldOf((0.3 * src[o] + 0.59 * src[o + 1] + 0.11 * src[o + 2]) / 255, 1.1 - 0.2 * faceY(y));
+      if (g < 1) {
+        // the gold edge glows a little while it spreads
+        const seam = 1 - Math.abs(g - 0.5) * 2;
+        gold[0] = Math.min(244, gold[0] + 40 * seam);
+        gold[1] = Math.min(205, gold[1] + 30 * seam);
+      }
+      if (time !== null) {
+        const ph = (((x / 64) * 1.3 + y / 64) * 0.9 - time * 0.4) % 1;
+        const p = ph < 0 ? ph + 1 : ph;
+        const glint = smooth(0, 0.035, p) * (1 - smooth(0.035, 0.11, p));
+        gold[0] = Math.min(250, gold[0] + 70 * glint);
+        gold[1] = Math.min(222, gold[1] + 60 * glint);
+        gold[2] = Math.min(150, gold[2] + 40 * glint);
+      }
+      for (let c = 0; c < 3; c++) out[o + c] = src[o + c] + (gold[c] - src[o + c]) * g;
+    }
+  }
 }
 
 function loadImage(src) {
@@ -54,24 +98,10 @@ export async function gildCanvas(dataUrl, progress) {
   const g = cv.getContext('2d');
   g.drawImage(img, 0, 0);
   const data = g.getImageData(0, 0, 64, 64);
-  const px = data.data;
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 64; x++) {
-      const o = (y * 64 + x) * 4;
-      if (!px[o + 3]) continue;
-      const k = Math.max(0, Math.min(1, (progress * 1.2 - spread(x, y)) / 0.12)) * 0.93;
-      if (k <= 0) continue;
-      let gold = goldOf((0.3 * px[o] + 0.59 * px[o + 1] + 0.11 * px[o + 2]) / 255);
-      if (k > 0.55 && (x * 7 + y * 13) % 17 === 0) gold = gold.map((c) => c + (255 - c) * 0.35);
-      for (let c = 0; c < 3; c++) px[o + c] = px[o + c] + (gold[c] - px[o + c]) * k;
-    }
-  }
+  const src = new Uint8ClampedArray(data.data);
+  gildPixels(src, data.data, progress);
   g.putImageData(data, 0, 0);
   return cv;
-}
-
-export async function gildSkin(dataUrl, progress) {
-  return (await gildCanvas(dataUrl, progress)).toDataURL('image/png');
 }
 
 // The Wardrobe card: a flat front view of you, gilded to `progress`.

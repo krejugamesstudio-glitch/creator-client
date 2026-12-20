@@ -7,7 +7,9 @@
     "PlayerMixin",
     "PlayerTabOverlayMixin",
     "WindowMixin",
-    "AbstractClientPlayerMixin"
+    "AbstractClientPlayerMixin",
+    "RenderTypeAccessor",
+    "LivingEntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
