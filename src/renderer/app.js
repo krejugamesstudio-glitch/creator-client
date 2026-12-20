@@ -5,6 +5,7 @@ import * as skinview3d from 'skinview3d';
 import { DirectionalLight, MeshToonMaterial, DataTexture, RedFormat, LinearFilter, Group, Mesh, BoxGeometry, MeshLambertMaterial, CanvasTexture, NearestFilter, Sprite, SpriteMaterial } from 'three';
 import { createDog } from './pet-dog.js';
 import { createChibi, chibiIcon } from './pet-chibi.js';
+import { gildSkin, midasCard, midasLevel, MIDAS_LEVELS } from './midas-skin.js';
 import { voxelizeOuterLayer } from './voxel-layer.js';
 import pl from './i18n/pl.json';
 import en from './i18n/en.json';
@@ -1548,11 +1549,12 @@ if (api.onUpdate) {
 }
 
 api.onSettingsChanged((next) => {
-  const petChanged = (state.settings && state.settings.pet) !== next.pet;
+  const prev = state.settings || {};
+  const wardrobeChanged = ['pet', 'statrack', 'chibiNick', 'midasKills'].some((k) => prev[k] !== next[k]);
   state.settings = next;
   fillRecorderSettings();
-  // the chibi was put on / taken off in the game's wardrobe
-  if (petChanged && currentView === 'skin') renderWardrobe();
+  // something was put on / taken off in the game's wardrobe, or a Midas kill was counted
+  if (wardrobeChanged && currentView === 'skin') renderWardrobe();
   // the badge was changed in the game's Ustawienia screen
   renderAccount();
   renderBadgeSettings();
@@ -1990,6 +1992,10 @@ function lightForBackground(name, duration = 0) {
   requestAnimationFrame(lightLoop);
 })();
 function showBackground(name, animate) {
+  if (animate && window.SFX) {
+    window.SFX.whoosh();
+    for (let i = 0; i < 4; i++) setTimeout(window.SFX.block, 120 + i * 110);
+  }
   lightForBackground(name);
   const bg = BACKGROUNDS.includes(name) ? name : 'birch';
   const hero = $('hero');
@@ -2146,6 +2152,10 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.31', date: '2026-12-20', img: 'img/nav/skin.png', bg: 'gold',
+    title: { pl: 'Statrack Midasa, nick dla chibi i nowy ekran startowy', en: 'Midas statrack, a nick for the chibi and a new start screen' },
+    text: { pl: 'Nowy kosmetyk: Statrack Midasa. Za zabite moby Twoj skin powoli staje sie zloty, od dloni az po glowe. Chibi moze nosic skina dowolnego gracza. Szafka idzie od pospolitych do legendarnych, bez pustych pol. Ekran startowy z blokami, ktore spadaja, dzwieki klikniec i nowe ikonki YouTube i TikTok przy nicku w grze.',
+      en: 'New cosmetic: the Midas statrack. With every mob you kill your skin slowly turns gold, from the hands up to the head. The chibi can wear any player\'s skin. The Wardrobe goes from common to legendary, with no empty slots. A start screen with falling blocks, click sounds and new YouTube and TikTok icons next to your name in game.' } },
   { ver: '0.15.30', date: '2026-12-20', img: 'img/nav/skin.png', bg: 'purple',
     title: { pl: 'Szafka i Ustawienia w grze, chibi z edycji limitowanej', en: 'Wardrobe and Settings in game, limited-edition chibi' },
     text: { pl: 'W menu glownym i w menu pauzy sa teraz guziki Szafka i Ustawienia (plakietki ustawisz tez w grze). Karty w szafce maja opis i plakietke rzadkosci. Chibi to edycja limitowana dla pierwszych graczy, a do Ciebie teleportuje sie jak Enderman, z fioletowymi partiklami.',
@@ -3271,35 +3281,50 @@ for (const b of document.querySelectorAll('#locker-tabs button')) {
   });
 }
 // ---------- wardrobe (laid out like a cosmetics wardrobe: categories, rarity colours, sections) ----------
+// From the most common to the rarest: the Wardrobe lists them in this order (legendary near the bottom, limited last).
 const RARITIES = [
-  { id: 'legendary', price: 1500 },
-  { id: 'epic', price: 700 },
-  { id: 'rare', price: 250 },
-  { id: 'uncommon', price: 150 },
-  { id: 'common', price: 100 },
   { id: 'default', price: 0 }, // free for everyone
+  { id: 'common', price: 100 },
+  { id: 'uncommon', price: 150 },
+  { id: 'rare', price: 250 },
+  { id: 'epic', price: 700 },
+  { id: 'legendary', price: 1500 },
   { id: 'limited', price: 0 }, // limited edition: only for the first players
 ];
 const COSMETIC_SUBS = ['pets', 'statrack'];
-// Cosmetics. "ready" = it has a model and can be worn (free for now); the others show as "Wkrotce".
+// Only cosmetics that really exist (no empty "coming soon" cards). Pets and statracks each have their own slot.
 const CATALOG = [
-  // the puppy is left out for now; the chibi is the one limited-edition item, for the first players of Creator Client
+  // the chibi is the one limited-edition item, for the first players of Creator Client (the puppy is left out for now)
   { id: 'chibi', sub: 'pets', rarity: 'limited', name: { pl: 'Chibi (Ty)', en: 'Chibi (You)' }, chibi: true, ready: true,
-    desc: { pl: 'Mala wersja Ciebie w stylu chibi, zrobiona z Twojego skina. Chodzi za Toba w grze.', en: 'A tiny chibi version of you, made from your skin. It follows you in game.' } },
-  { id: 'fox', sub: 'pets', rarity: 'legendary', name: { pl: 'Maly Lisek', en: 'Little Fox' } },
-  { id: 'axolotl', sub: 'pets', rarity: 'epic', name: { pl: 'Aksolotl', en: 'Axolotl' } },
-  { id: 'bee', sub: 'pets', rarity: 'rare', name: { pl: 'Pszczolka', en: 'Little Bee' } },
-  { id: 'kitten', sub: 'pets', rarity: 'uncommon', name: { pl: 'Kotek', en: 'Kitten' } },
-  { id: 'chick', sub: 'pets', rarity: 'common', name: { pl: 'Kurczaczek', en: 'Chick' } },
-  { id: 'st-kills', sub: 'statrack', rarity: 'legendary', name: { pl: 'Statrack: Zabojstwa', en: 'Statrack: Kills' } },
-  { id: 'st-blocks', sub: 'statrack', rarity: 'epic', name: { pl: 'Statrack: Wykopane bloki', en: 'Statrack: Blocks mined' } },
-  { id: 'st-wins', sub: 'statrack', rarity: 'rare', name: { pl: 'Statrack: Wygrane', en: 'Statrack: Wins' } },
-  { id: 'st-time', sub: 'statrack', rarity: 'uncommon', name: { pl: 'Statrack: Czas gry', en: 'Statrack: Play time' } },
-  { id: 'st-deaths', sub: 'statrack', rarity: 'common', name: { pl: 'Statrack: Smierci', en: 'Statrack: Deaths' } },
+    desc: { pl: 'Mala wersja Ciebie w stylu chibi. Chodzi za Toba w grze. Mozesz dac mu skina dowolnego gracza.', en: 'A tiny chibi version of you that follows you in game. You can give it any player\'s skin.' } },
+  // the skin slowly turns to gold with every mob killed (other Creator Client players see it too)
+  { id: 'midas', sub: 'statrack', rarity: 'legendary', name: { pl: 'Statrack Midasa', en: 'Midas Statrack' }, midas: true, ready: true,
+    desc: { pl: 'Kazdy zabity mob sie liczy, a Twoj skin powoli staje sie zloty, od dloni az po glowe. Widza to gracze z Creator Client.',
+      en: 'Every mob you kill counts and your skin slowly turns gold, from the hands up to the head. Creator Client players see it.' } },
 ];
 const wr = { cat: 'cosmetics', sub: null, item: null };
 const rarityPrice = (r) => (RARITIES.find((x) => x.id === r) || RARITIES[4]).price;
 const wornPet = () => (state.settings && state.settings.pet === 'chibi' ? 'chibi' : '');
+const slotOf = (it) => (it.sub === 'pets' ? 'pet' : 'statrack');
+const isWorn = (it) => Boolean(it.ready && state.settings && state.settings[slotOf(it)] === it.id);
+const midasKills = () => (state.settings && Number(state.settings.midasKills)) || 0;
+// the chibi can wear another player's skin (Wardrobe > Chibi > nick); this is that skin once it is downloaded
+let chibiNickSkin = { nick: '', dataUrl: '', slim: false, busy: false };
+function chibiSkin() {
+  const nick = (state.settings && state.settings.chibiNick) || '';
+  if (nick && chibiNickSkin.nick === nick && chibiNickSkin.dataUrl) return { dataUrl: chibiNickSkin.dataUrl, slim: chibiNickSkin.slim };
+  if (nick && chibiNickSkin.nick !== nick && !chibiNickSkin.busy) {
+    chibiNickSkin = { nick, dataUrl: '', slim: false, busy: true };
+    api.skinFromNick({ nick }).then((r) => {
+      chibiNickSkin = { nick, dataUrl: (r && r.dataUrl) || '', slim: Boolean(r && r.slim), busy: false };
+      if (currentView === 'skin') {
+        renderWardrobe();
+        updatePreviewPet();
+      }
+    });
+  }
+  return activeSkin();
+}
 // A rarity as a pixel tag (coloured bar with a light top and a dark bottom edge), e.g. LEGENDARNE in gold, DOMYSLNE in grey.
 const rarityTag = (r) => `<span class="rtag r-${r}">${esc(t(`rarity.${r}`))}</span>`;
 const rarityNote = (r) => (r === 'default' ? t('wr.defaultNote') : r === 'limited' ? t('wr.limitedNote') : '');
@@ -3336,7 +3361,7 @@ function updatePreviewPet() {
     previewChibi.object.position.set(9, -16, -3);
   }
   if (previewChibi) {
-    const skin = activeSkin();
+    const skin = chibiSkin();
     const key = `${skin.slim}|${skin.dataUrl}`;
     if (key !== previewChibiSkin) {
       previewChibiSkin = key;
@@ -3368,7 +3393,7 @@ function updatePreviewPet() {
 // the Wardrobe card of the chibi is drawn from your own skin
 let chibiCard = { key: '', url: '' };
 function chibiCardUrl() {
-  const skin = activeSkin();
+  const skin = chibiSkin();
   const key = `${skin.slim}|${skin.dataUrl}`;
   if (chibiCard.key !== key) {
     chibiCard = { key, url: chibiCard.url };
@@ -3382,11 +3407,28 @@ function chibiCardUrl() {
   }
   return chibiCard.url;
 }
+// the Midas card: you, half gold (made from your skin)
+let midasCardImg = { key: '', url: '' };
+function midasCardUrl() {
+  const skin = activeSkin();
+  const key = `${skin.slim}|${skin.dataUrl}`;
+  if (midasCardImg.key !== key) {
+    midasCardImg = { key, url: midasCardImg.url };
+    midasCard(skin.dataUrl, skin.slim, 0.6)
+      .then((url) => {
+        if (midasCardImg.key !== key) return;
+        midasCardImg.url = url;
+        for (const img of document.querySelectorAll('[data-item="midas"] .wr-img')) img.src = url;
+      })
+      .catch(() => {});
+  }
+  return midasCardImg.url;
+}
 function wrCard(it) {
   const lang = state.lang === 'pl' ? 'pl' : 'en';
-  const worn = it.ready && wornPet() === it.id;
-  const img = it.chibi ? chibiCardUrl() : it.img;
-  const art = it.img || it.chibi ? `<img class="wr-img${it.chibi ? ' wr-chibi' : ''}" src="${img}" alt="">` : '<span class="wr-q">?</span>';
+  const worn = isWorn(it);
+  const img = it.chibi ? chibiCardUrl() : it.midas ? midasCardUrl() : it.img;
+  const art = it.img || it.chibi || it.midas ? `<img class="wr-img${it.chibi || it.midas ? ' wr-chibi' : ''}" src="${img}" alt="">` : '<span class="wr-q">?</span>';
   const price = it.ready
     ? `<span class="wr-price${worn ? ' worn' : ''}">${esc(t(worn ? 'wr.worn' : 'wr.free'))}</span>`
     : `<span class="wr-price"><img src="img/shop/dollar.png" alt="">${rarityPrice(it.rarity).toLocaleString('pl-PL')}</span>`;
@@ -3415,15 +3457,73 @@ function paintBuy() {
   const btn = $('wr-buy-btn');
   btn.disabled = !it.ready;
   btn.classList.toggle('wear', Boolean(it.ready));
-  btn.textContent = !it.ready ? t('locker.soon') : wornPet() === it.id ? t('wr.takeOff') : t('wr.wear');
+  btn.textContent = !it.ready ? t('locker.soon') : isWorn(it) ? t('wr.takeOff') : t('wr.wear');
+  // Midas: kills, gold level and how far the next level is
+  const extra = $('wr-buy-extra');
+  extra.hidden = !it.midas;
+  if (it.midas) {
+    const k = midasKills();
+    const l = midasLevel(k);
+    extra.textContent = `${t('wr.midasStats', { kills: k, level: l, max: MIDAS_LEVELS.length })} · ${l >= MIDAS_LEVELS.length ? t('wr.midasMax') : t('wr.midasNext', { n: MIDAS_LEVELS[l] - k })}`;
+  }
+  // Chibi: the nick whose skin it wears
+  $('wr-nick').hidden = !it.chibi;
+  if (it.chibi && document.activeElement !== $('wr-nick-input')) $('wr-nick-input').value = (state.settings && state.settings.chibiNick) || '';
+  updatePreviewMidas();
 }
 $('wr-buy-btn').addEventListener('click', async () => {
   const it = CATALOG.find((x) => x.id === wr.item);
   if (!it || !it.ready) return;
-  state.settings = await api.setSettings({ pet: wornPet() === it.id ? '' : it.id });
+  state.settings = await api.setSettings({ [slotOf(it)]: isWorn(it) ? '' : it.id });
   renderWardrobe();
   updatePreviewPet();
 });
+$('wr-nick').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const nick = $('wr-nick-input').value.trim();
+  const msg = $('wr-nick-msg');
+  if (nick && !/^[A-Za-z0-9_]{3,16}$/.test(nick)) {
+    msg.textContent = t('wr.chibiNickBad');
+    return;
+  }
+  if (nick) {
+    const r = await api.skinFromNick({ nick });
+    if (!r || !r.dataUrl) {
+      msg.textContent = t('wr.chibiNickBad');
+      return;
+    }
+    chibiNickSkin = { nick, dataUrl: r.dataUrl, slim: Boolean(r.slim), busy: false };
+  }
+  msg.textContent = '';
+  state.settings = await api.setSettings({ chibiNick: nick });
+  renderWardrobe();
+  updatePreviewPet();
+});
+// While Midas is chosen (or worn), the 3D preview shows your skin with your current gold.
+let midasPreviewKey = '';
+async function updatePreviewMidas() {
+  const viewer = state.previewer;
+  if (!viewer) return;
+  const sel = CATALOG.find((x) => x.id === wr.item);
+  const on = wr.cat === 'cosmetics' && ((sel && sel.midas) || (state.settings && state.settings.statrack === 'midas'));
+  const skin = activeSkin();
+  const progress = midasLevel(midasKills()) / MIDAS_LEVELS.length;
+  const key = on ? `${skin.dataUrl}|${progress}` : '';
+  if (key === midasPreviewKey) return;
+  midasPreviewKey = key;
+  if (!on || progress <= 0) {
+    applySkin(viewer);
+    return;
+  }
+  try {
+    const gold = await gildSkin(skin.dataUrl, progress);
+    if (midasPreviewKey !== key) return;
+    await viewer.loadSkin(gold, { model: skin.slim ? 'slim' : 'default' });
+    finishSkin(viewer);
+  } catch {
+    // keep the plain skin
+  }
+}
 function wrSection(title, items) {
   return items.length ? `<h3 class="wr-section"><span>${esc(title)}</span></h3><div class="wr-grid">${items.map(wrCard).join('')}</div>` : '';
 }
@@ -3451,9 +3551,8 @@ function renderWardrobe() {
   let html = '';
   if (wr.cat === 'cosmetics') {
     const list = CATALOG.filter((i) => !wr.sub || i.sub === wr.sub);
-    // what can be worn already comes first, then the rest by rarity
-    html += wrSection(t('wr.available'), list.filter((i) => i.ready));
-    for (const r of RARITIES) html += wrSection(t(`rarity.${r.id}`), list.filter((i) => i.rarity === r.id && !i.ready));
+    // grouped by rarity, from the most common to the rarest
+    for (const r of RARITIES) html += wrSection(t(`rarity.${r.id}`), list.filter((i) => i.rarity === r.id));
   } else {
     html = `<div class="wr-empty"><b>?</b><span>${esc(t('locker.soon'))}</span></div>`;
   }
@@ -3516,6 +3615,8 @@ function fillSettings() {
   $('ram-range').value = String(state.settings.memoryMb);
   $('opt-hide').checked = !!state.settings.hideLauncher;
   $('opt-music').checked = state.settings.music !== false;
+  $('opt-sounds').checked = state.settings.uiSounds !== false;
+  if (window.SFX) window.SFX.setEnabled(state.settings.uiSounds !== false);
   $('music-range').value = state.settings.musicVolume ?? 30;
   $('music-value').textContent = `${state.settings.musicVolume ?? 30}%`;
   $('music-volume-row').hidden = state.settings.music === false;
@@ -3539,6 +3640,19 @@ $('ram-range').addEventListener('change', async (e) => {
 $('opt-hide').addEventListener('change', async (e) => {
   state.settings = await api.setSettings({ hideLauncher: e.target.checked });
 });
+$('opt-sounds').addEventListener('change', async (e) => {
+  state.settings = await api.setSettings({ uiSounds: e.target.checked });
+  if (window.SFX) window.SFX.setEnabled(e.target.checked);
+});
+// a click sound on every button (Minecraft's own click from the game files, or a small "pop")
+document.addEventListener(
+  'click',
+  (e) => {
+    const b = e.target.closest && e.target.closest('button, .wr-item, [role="button"]');
+    if (b && !b.disabled && window.SFX) window.SFX.click();
+  },
+  true,
+);
 $('opt-music').addEventListener('change', async (e) => {
   state.settings = await api.setSettings({ music: e.target.checked });
   $('music-volume-row').hidden = !e.target.checked;

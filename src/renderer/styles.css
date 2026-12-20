@@ -2087,3 +2087,16 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 @keyframes limShine { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 @keyframes limTwinkle { 0% { opacity: .2; } 50% { opacity: 1; } 100% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .wr-item.r-limited, .wr-item.r-limited .wr-art::after, .wr-item.r-limited .wr-art::before, .wr-buy.r-limited { animation: none; } }
+
+/* ================= wardrobe: Midas stats and the chibi's nick ================= */
+.wr-buy-extra { margin: 0; font-size: 12px; line-height: 1.35; color: #ffd24a; text-shadow: 1px 1px 0 rgba(0,0,0,.5); }
+.wr-buy-extra[hidden], .wr-nick[hidden] { display: none; }
+.wr-nick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wr-nick input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; background: #1d1d1d; border: 3px solid #000; color: #fff; font: inherit; font-size: 13px; outline: none;
+  box-shadow: inset 2px 2px 0 rgba(0,0,0,.4); user-select: text; }
+.wr-nick input:focus { border-color: #19b7a6; }
+.wr-nick button { height: 30px; padding: 0 12px; background: #4a4a4a; border: 3px solid #000; color: #fff; font: inherit; font-size: 13px; cursor: pointer;
+  box-shadow: inset 2px 2px 0 rgba(255,255,255,.2), inset -2px -2px 0 rgba(0,0,0,.3); }
+.wr-nick button:hover { filter: brightness(1.12); }
+.wr-nick small { flex-basis: 100%; font-size: 12px; color: #ff7b7b; }
+.wr-nick small:empty { display: none; }

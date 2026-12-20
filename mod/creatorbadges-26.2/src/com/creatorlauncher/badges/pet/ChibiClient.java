@@ -39,7 +39,7 @@ public final class ChibiClient {
    private static ChibiFrames frames;
    private static ChibiPlayer player;
    private static volatile int[] skin;
-   private static UUID skinFor;
+   private static String skinFor;
    private static boolean atlasReady;
    private static boolean loadFailed;
 
@@ -76,9 +76,11 @@ public final class ChibiClient {
 
    static void tick(Minecraft mc, LocalPlayer p, ClientLevel w, PetBrain b) {
       if (ready()) {
-         if (!p.getUUID().equals(skinFor)) {
-            skinFor = p.getUUID();
-            fetchSkin(mc, p.getUUID());
+         String nick = com.creatorlauncher.badges.LauncherLink.chibiNick();
+         String want = nick.isEmpty() ? p.getUUID().toString() : "nick:" + nick.toLowerCase(java.util.Locale.ROOT);
+         if (!want.equals(skinFor)) {
+            skinFor = want;
+            fetchSkin(mc, p.getUUID(), nick, want);
          }
 
          b.hitHeight = 1.3;
@@ -122,57 +124,17 @@ public final class ChibiClient {
       }
    }
 
-   private static void fetchSkin(Minecraft mc, UUID id) {
+   /** The chibi wears the skin of the nick chosen in the Wardrobe/Settings, or your account's skin from Mojang. */
+   private static void fetchSkin(Minecraft mc, UUID id, String nick, String key) {
       skin = defaultSkin(mc, id);
-      Thread t = new Thread(
-         () -> {
-            try {
-               HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8L)).build();
-               String url = "https://sessionserver.mojang.com/session/minecraft/profile/" + id.toString().replace("-", "");
-               HttpResponse<String> res = http.send(
-                  HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10L)).GET().build(), BodyHandlers.ofString()
-               );
-               if (res.statusCode() != 200) {
-                  return;
-               }
-
-               String textures = null;
-
-               for (JsonElement e : JsonParser.parseString(res.body()).getAsJsonObject().getAsJsonArray("properties")) {
-                  JsonObject o = e.getAsJsonObject();
-                  if ("textures".equals(o.get("name").getAsString())) {
-                     textures = new String(Base64.getDecoder().decode(o.get("value").getAsString()), StandardCharsets.UTF_8);
-                  }
-               }
-
-               if (textures == null) {
-                  return;
-               }
-
-               JsonObject tex = JsonParser.parseString(textures).getAsJsonObject().getAsJsonObject("textures");
-               if (tex == null || !tex.has("SKIN")) {
-                  return;
-               }
-
-               String skinUrl = tex.getAsJsonObject("SKIN").get("url").getAsString().replace("http://", "https://");
-               HttpResponse<byte[]> img = http.send(
-                  HttpRequest.newBuilder(URI.create(skinUrl)).timeout(Duration.ofSeconds(10L)).GET().build(), BodyHandlers.ofByteArray()
-               );
-               if (img.statusCode() != 200) {
-                  return;
-               }
-
-               int[] px = read(new ByteArrayInputStream(img.body()));
-               if (px != null && id.equals(skinFor)) {
-                  skin = px;
-               }
-            } catch (Exception var9) {
-            }
-         },
-         "creatorbadges-chibi-skin"
-      );
-      t.setDaemon(true);
-      t.start();
+      java.util.concurrent.CompletableFuture<int[]> f = nick.isEmpty()
+         ? com.creatorlauncher.badges.SkinFetcher.byUuid(id)
+         : com.creatorlauncher.badges.SkinFetcher.byNick(nick);
+      f.thenAccept(px -> {
+         if (px != null && key.equals(skinFor)) {
+            skin = px;
+         }
+      });
    }
 
    private static int[] defaultSkin(Minecraft mc, UUID id) {

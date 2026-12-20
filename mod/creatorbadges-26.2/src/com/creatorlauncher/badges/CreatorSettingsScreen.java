@@ -24,6 +24,7 @@ public final class CreatorSettingsScreen extends Screen {
    private static final int LINE = 0xFF0E0E0E;
    private static final int NAV_W = 96;
    private static final int VALUE_W = 78;
+   private static final int NICK_W = 100;
    private static final List<String> CATS = List.of("badges", "pet", "menu");
    private final Screen parent;
    private String cat = "badges";
@@ -31,6 +32,7 @@ public final class CreatorSettingsScreen extends Screen {
    private int y0;
    private int pw;
    private int ph;
+   private net.minecraft.client.gui.components.EditBox nickBox;
 
    public CreatorSettingsScreen(Screen parent) {
       super(Component.translatable("creatorbadges.settings.title"));
@@ -46,6 +48,33 @@ public final class CreatorSettingsScreen extends Screen {
       this.addRenderableWidget(Button.builder(Component.literal("✕"), b -> this.onClose()).bounds(this.x0 + this.pw - 21, this.y0 + 2, 18, 18).build());
       LauncherLink.refreshSettings();
       LauncherLink.refreshCosmetics();
+      this.nickBox = null;
+      if (this.cat.equals("pet")) {
+         // where the "Nick dla chibi" row is: the second row of this tab
+         List<Row> rows = this.rows();
+         int y = this.y0 + 44 + this.rowHeight(rows.get(0)) + 6;
+         int h = this.rowHeight(rows.get(1));
+         this.nickBox = new net.minecraft.client.gui.components.EditBox(this.font, this.contentX() + this.contentW() - 8 - NICK_W, y + h / 2 - 8, NICK_W, 16,
+            Component.translatable("creatorbadges.set.chibiNick"));
+         this.nickBox.setMaxLength(16);
+         this.nickBox.setValue(LauncherLink.chibiNick());
+         this.addRenderableWidget(this.nickBox);
+      }
+   }
+
+   /** Saves the chibi nick if it changed and is a real nick (empty = your own skin). */
+   private void saveNick() {
+      if (this.nickBox != null) {
+         String v = this.nickBox.getValue().trim();
+         if (!v.equals(LauncherLink.chibiNick()) && (v.isEmpty() || SkinFetcher.NICK.matcher(v).matches())) {
+            LauncherLink.setChibiNick(v);
+         }
+      }
+   }
+
+   private boolean nickBad() {
+      String v = this.nickBox == null ? "" : this.nickBox.getValue().trim();
+      return !v.isEmpty() && !SkinFetcher.NICK.matcher(v).matches();
    }
 
    // ---------- rows ----------
@@ -96,8 +125,14 @@ public final class CreatorSettingsScreen extends Screen {
                }));
             list.add(new Row("others", () -> true, () -> null, ModConfig::showOthers, null, () -> ModConfig.setShowOthers(!ModConfig.showOthers())));
          }
-         case "pet" -> list.add(new Row("chibi", CreatorSettingsScreen::launcherOk, CreatorSettingsScreen::needLauncher,
-            () -> "chibi".equals(LauncherLink.pet()), null, () -> LauncherLink.setPet("chibi".equals(LauncherLink.pet()) ? "" : "chibi")));
+         case "pet" -> {
+            list.add(new Row("chibi", CreatorSettingsScreen::launcherOk, CreatorSettingsScreen::needLauncher,
+               () -> "chibi".equals(LauncherLink.pet()), null, () -> LauncherLink.setPet("chibi".equals(LauncherLink.pet()) ? "" : "chibi")));
+            // a text box sits on the right of this row (see init); no switch
+            list.add(new Row("chibiNick", CreatorSettingsScreen::launcherOk,
+               () -> launcherOk() ? (this.nickBad() ? Component.translatable("creatorbadges.set.badNick") : null) : needLauncher(), null, null, () -> {
+               }));
+         }
          default -> list.add(new Row("left", () -> true, () -> null, ModConfig::buttonsLeft, null, () -> ModConfig.setButtonsLeft(!ModConfig.buttonsLeft())));
       }
 
@@ -114,9 +149,9 @@ public final class CreatorSettingsScreen extends Screen {
 
    private List<FormattedCharSequence> descLines(Row r) {
       // the text stops before the control on the right: a switch (22 wide) or the platform picker (VALUE_W wide)
-      int wrap = this.contentW() - 16 - (r.value() != null ? VALUE_W + 8 : 30);
+      int wrap = this.contentW() - 16 - (r.value() != null ? VALUE_W + 8 : r.on() != null ? 30 : NICK_W + 8);
       List<FormattedCharSequence> lines = new ArrayList<>(this.font.split(Component.translatable("creatorbadges.set." + r.key() + ".desc"), wrap));
-      Component note = r.enabled().getAsBoolean() ? null : r.note().get();
+      Component note = r.enabled().getAsBoolean() && !r.key().equals("chibiNick") ? null : r.note().get();
       if (note != null) {
          lines.addAll(this.font.split(note.copy().withColor(0xFFB347), wrap));
       }
@@ -190,7 +225,7 @@ public final class CreatorSettingsScreen extends Screen {
             int vx = cx + cw - 8 - vw;
             Ui.tile(g, vx, midY - 8, vw, 16, enabled ? (hover ? 0xFF4A4A4A : 0xFF3A3A3A) : 0xFF2A2A2A);
             g.centeredText(this.font, Component.literal("‹ ").append(v).append(" ›"), vx + vw / 2, midY - 4, enabled ? Ui.TEXT : 0xFF8A8A8A);
-         } else {
+         } else if (r.on() != null) {
             Ui.toggle(g, cx + cw - 30, midY - 6, r.on().getAsBoolean(), enabled);
          }
 
@@ -225,7 +260,9 @@ public final class CreatorSettingsScreen extends Screen {
 
          for (String c : CATS) {
             if (mx >= this.x0 && mx < this.x0 + NAV_W && my >= ry && my < ry + 16) {
+               this.saveNick();
                this.cat = c;
+               this.rebuildWidgets();
                this.click();
                return true;
             }
@@ -261,6 +298,7 @@ public final class CreatorSettingsScreen extends Screen {
 
    @Override
    public void onClose() {
+      this.saveNick();
       this.minecraft.gui.setScreen(this.parent);
    }
 }

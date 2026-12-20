@@ -6,7 +6,8 @@
   "client": [
     "PlayerMixin",
     "PlayerTabOverlayMixin",
-    "WindowMixin"
+    "WindowMixin",
+    "AbstractClientPlayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

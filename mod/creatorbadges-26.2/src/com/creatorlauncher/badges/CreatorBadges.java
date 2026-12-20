@@ -30,6 +30,8 @@ public final class CreatorBadges implements ClientModInitializer {
       PetClient.init();
       // Szafka and Ustawienia buttons beside the main menu and the pause menu (the old top-left Wardrobe and coin buttons are gone)
       MenuButtons.init();
+      Midas.init();
+      LauncherLink.refreshCosmetics();
       LauncherLink.refreshSettings();
       ClientCommandRegistrationCallback.EVENT
          .register(

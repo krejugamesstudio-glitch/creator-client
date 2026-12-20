@@ -24,6 +24,10 @@ public final class LauncherLink {
    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2L)).proxy(Builder.NO_PROXY).build();
    private static volatile LauncherLink.Wallet wallet;
    private static volatile String pet = "";
+   private static volatile String statrack = "";
+   private static volatile String chibiNick = "";
+   private static volatile int midasKills;
+   private static volatile String cosmeticsUrl = "";
    private static volatile boolean offline;
    private static volatile LauncherLink.Settings settings;
 
@@ -122,23 +126,85 @@ public final class LauncherLink {
       return pet;
    }
 
-   public static CompletableFuture<String> refreshCosmetics() {
-      return call("GET", "/cosmetics").thenApply(o -> {
-         if (o != null && o.has("pet")) {
+   public static String statrack() {
+      return statrack;
+   }
+
+   /** The nick whose skin the chibi wears ("" = your own skin). */
+   public static String chibiNick() {
+      return chibiNick;
+   }
+
+   public static int midasKills() {
+      return midasKills;
+   }
+
+   /** The cosmetics server that shares the Midas gold with other players ("" = not set up). */
+   public static String cosmeticsUrl() {
+      return cosmeticsUrl;
+   }
+
+   private static void applyCosmetics(JsonObject o) {
+      if (o != null) {
+         if (o.has("pet")) {
             pet = o.get("pet").getAsString();
          }
 
+         if (o.has("statrack")) {
+            statrack = o.get("statrack").getAsString();
+         }
+
+         if (o.has("chibiNick")) {
+            chibiNick = o.get("chibiNick").getAsString();
+         }
+
+         if (o.has("midasKills")) {
+            midasKills = Math.max(midasKills, o.get("midasKills").getAsInt());
+         }
+
+         if (o.has("cosmeticsUrl")) {
+            cosmeticsUrl = o.get("cosmeticsUrl").getAsString();
+         }
+      }
+   }
+
+   public static CompletableFuture<String> refreshCosmetics() {
+      return call("GET", "/cosmetics").thenApply(o -> {
+         applyCosmetics(o);
          return pet;
+      });
+   }
+
+   public static CompletableFuture<String> setStatrack(String id) {
+      statrack = id == null ? "" : id;
+      return call("POST", "/cosmetics?statrack=" + (statrack.isEmpty() ? "none" : statrack)).thenApply(o -> {
+         applyCosmetics(o);
+         return statrack;
+      });
+   }
+
+   public static CompletableFuture<String> setChibiNick(String nick) {
+      chibiNick = nick == null ? "" : nick;
+      return call("POST", "/cosmetics?chibiNick=" + java.net.URLEncoder.encode(chibiNick, StandardCharsets.UTF_8)).thenApply(o -> {
+         applyCosmetics(o);
+         return chibiNick;
+      });
+   }
+
+   /** One more mob killed with Midas on: counted at once here, saved by the launcher. */
+   public static void addMidasKill() {
+      midasKills++;
+      call("POST", "/midas?add=1").thenAccept(o -> {
+         if (o != null && o.has("midasKills")) {
+            midasKills = Math.max(midasKills, o.get("midasKills").getAsInt());
+         }
       });
    }
 
    public static CompletableFuture<String> setPet(String id) {
       pet = id == null ? "" : id;
       return call("POST", "/cosmetics?pet=" + (pet.isEmpty() ? "none" : pet)).thenApply(o -> {
-         if (o != null && o.has("pet")) {
-            pet = o.get("pet").getAsString();
-         }
-
+         applyCosmetics(o);
          return pet;
       });
    }

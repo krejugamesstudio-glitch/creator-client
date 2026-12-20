@@ -150,6 +150,12 @@
               <div class="wr-buy" id="wr-buy" hidden>
                 <b class="wr-buy-name" id="wr-buy-name"></b>
                 <p class="wr-buy-desc" id="wr-buy-desc"></p>
+                <p class="wr-buy-extra" id="wr-buy-extra" hidden></p>
+                <form class="wr-nick" id="wr-nick" hidden autocomplete="off">
+                  <input id="wr-nick-input" maxlength="16" spellcheck="false" data-i18n-placeholder="wr.chibiNick">
+                  <button type="submit" data-i18n="wr.chibiNickSet"></button>
+                  <small id="wr-nick-msg"></small>
+                </form>
                 <div class="wr-buy-row">
                   <span class="wr-buy-rar"><span id="wr-buy-rarity"></span><small id="wr-buy-note"></small></span>
                   <span class="wr-buy-price" id="wr-buy-price-box"><img src="img/shop/dollar.png" alt=""><b id="wr-buy-price"></b></span>
@@ -356,6 +362,7 @@
             </div>
             <label class="row check"><input type="checkbox" id="opt-hide"><span data-i18n="settings.hide"></span></label>
             <label class="row check"><input type="checkbox" id="opt-music"><span data-i18n="settings.music"></span></label>
+            <label class="row check"><input type="checkbox" id="opt-sounds"><span data-i18n="settings.uiSounds"></span></label>
             <div class="row column" id="music-volume-row">
               <label for="music-range"><span data-i18n="settings.musicVolume"></span>: <b id="music-value"></b></label>
               <input type="range" id="music-range" min="0" max="100" step="5">
@@ -485,6 +492,7 @@
     </div>
   </div>
   <div class="block-fx" id="block-fx"></div>
+  <script src="sfx.js"></script>
   <script src="boot-screen.js"></script>
   <script src="app.bundle.js"></script>
   <script src="hero-ambient.js"></script>

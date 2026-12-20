@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('launcher', {
   setLocalSkin: invoke('skin:setLocal'),
   uploadSkin: invoke('skin:upload'),
   listVersions: invoke('versions:list'),
+  loadSounds: invoke('sfx:load'),
   badgeSupported: invoke('versions:badgeSupported'),
   openGameDir: invoke('shell:openGameDir'),
   openDiscord: invoke('shell:openDiscord'),

@@ -5,20 +5,27 @@ import java.util.Locale;
 
 public final class Cosmetics {
    public static final List<String> SUBS = List.of("pets", "statrack");
-   // The puppy is left out for now. The chibi is the one limited item: for the first players of Creator Client.
+   // Only cosmetics that really exist (no empty "coming soon" slots). The chibi is the one limited item, for the
+   // first players of Creator Client; Midas is a statrack (the skin turns to gold with kills). The puppy is left out for now.
    public static final List<Cosmetics.Item> ITEMS = List.of(
       new Cosmetics.Item("chibi", "pets", Cosmetics.Rarity.LIMITED, true),
-      new Cosmetics.Item("fox", "pets", Cosmetics.Rarity.LEGENDARY),
-      new Cosmetics.Item("axolotl", "pets", Cosmetics.Rarity.EPIC),
-      new Cosmetics.Item("bee", "pets", Cosmetics.Rarity.RARE),
-      new Cosmetics.Item("kitten", "pets", Cosmetics.Rarity.UNCOMMON),
-      new Cosmetics.Item("chick", "pets", Cosmetics.Rarity.COMMON),
-      new Cosmetics.Item("st-kills", "statrack", Cosmetics.Rarity.LEGENDARY),
-      new Cosmetics.Item("st-blocks", "statrack", Cosmetics.Rarity.EPIC),
-      new Cosmetics.Item("st-wins", "statrack", Cosmetics.Rarity.RARE),
-      new Cosmetics.Item("st-time", "statrack", Cosmetics.Rarity.UNCOMMON),
-      new Cosmetics.Item("st-deaths", "statrack", Cosmetics.Rarity.COMMON)
+      new Cosmetics.Item("midas", "statrack", Cosmetics.Rarity.LEGENDARY, true)
    );
+
+   /** Is this item worn now? Pets and statracks each have their own slot. */
+   public static boolean worn(Cosmetics.Item it) {
+      return it.sub().equals("pets") ? LauncherLink.pet().equals(it.id()) : LauncherLink.statrack().equals(it.id());
+   }
+
+   /** Puts the item on, or takes it off if it is worn. */
+   public static void toggle(Cosmetics.Item it) {
+      boolean on = worn(it);
+      if (it.sub().equals("pets")) {
+         LauncherLink.setPet(on ? "" : it.id());
+      } else {
+         LauncherLink.setStatrack(on ? "" : it.id());
+      }
+   }
 
    private Cosmetics() {
    }
@@ -56,6 +63,19 @@ public final class Cosmetics {
 
       public final int price;
       public final int color;
+
+      /** Lists go from the most common to the rarest (legendary near the bottom, limited last). */
+      public int rank() {
+         return switch (this) {
+            case DEFAULT -> 0;
+            case COMMON -> 1;
+            case UNCOMMON -> 2;
+            case RARE -> 3;
+            case EPIC -> 4;
+            case LEGENDARY -> 5;
+            case LIMITED -> 6;
+         };
+      }
 
       private Rarity(int price, int color) {
          this.price = price;

@@ -7,6 +7,7 @@ plakietki przy nickach, guziki Szafka i Ustawienia w menu glownym i w menu pauzy
 - `creatorbadges-26.2/build.sh` – buduje jar (opis w pliku). Po zmianie: zbuduj, podbij wersje launchera, wyslij na `main`.
 
 Mod rozmawia z launcherem przez maly serwer na 127.0.0.1 (port i token w `config/creatorlauncher/launcher.json`):
-`/wallet`, `/gift`, `/cosmetics`, `/settings` (plakietka), `/open`.
+`/wallet`, `/gift`, `/cosmetics` (zwierzak, statrack, nick chibi, zabojstwa Midasa), `/midas`, `/settings` (plakietka), `/open`.
+Zloty skin innych graczy mod czyta z serwera kosmetykow (`server/cosmetics-worker`).
 
 Wersja 1.21.1 (`creatorbadges-1.21.1.jar`) to starszy mod bez nowego menu.

@@ -42,7 +42,7 @@ public final class WardrobeScreen extends Screen {
       this.y0 = (this.height - this.ph) / 2;
       this.buy = (Button)this.addRenderableWidget(Button.builder(Component.translatable("creatorbadges.soon"), b -> {
          if (this.selected != null && this.selected.ready()) {
-            LauncherLink.setPet(LauncherLink.pet().equals(this.selected.id()) ? "" : this.selected.id());
+            Cosmetics.toggle(this.selected);
          }
 
          this.updateBuy();
@@ -64,7 +64,7 @@ public final class WardrobeScreen extends Screen {
             .setMessage(
                Component.translatable(
                   this.selected != null && this.selected.ready()
-                     ? (LauncherLink.pet().equals(this.selected.id()) ? "creatorbadges.unequip" : "creatorbadges.equip")
+                     ? (Cosmetics.worn(this.selected) ? "creatorbadges.unequip" : "creatorbadges.equip")
                      : "creatorbadges.soon"
                )
             );
@@ -80,6 +80,7 @@ public final class WardrobeScreen extends Screen {
          }
       }
 
+      list.sort(java.util.Comparator.comparingInt(i -> i.rarity().rank()));
       return list;
    }
 
@@ -184,9 +185,13 @@ public final class WardrobeScreen extends Screen {
          }
 
          if (it.ready()) {
-            this.drawChibi(g, cx + 25, cy + 2);
+            if (it.id().equals("midas")) {
+               this.drawMidas(g, cx + 25, cy + 2);
+            } else {
+               this.drawChibi(g, cx + 25, cy + 2);
+            }
 
-            boolean worn = LauncherLink.pet().equals(it.id());
+            boolean worn = Cosmetics.worn(it);
             g.text(this.font, Component.translatable(worn ? "creatorbadges.equipped" : "creatorbadges.free"), cx + 3, cy + 36, worn ? -8586116 : -1, true);
          } else {
             g.centeredText(this.font, "?", cx + 25, cy + 15, 1728053247);
@@ -224,6 +229,18 @@ public final class WardrobeScreen extends Screen {
          List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>(this.font.split(Component.translatable(this.selected.descKey()), bx1 - bx0 - 8));
          if (r == Cosmetics.Rarity.LIMITED) {
             lines.addAll(this.font.split(Component.translatable("creatorbadges.limitedNote").withColor(r.color & 0xFFFFFF), bx1 - bx0 - 8));
+         }
+
+         if (this.selected.id().equals("midas")) {
+            // your kills, the gold level and how far the next one is
+            int kills = LauncherLink.midasKills();
+            int lvl = Midas.level(kills);
+            lines.add(0, Component.translatable("creatorbadges.midas.stats", kills, lvl, Midas.LEVELS.length).withColor(0xFFD24A).getVisualOrderText());
+            lines.add(1, (lvl >= Midas.LEVELS.length
+                  ? Component.translatable("creatorbadges.midas.max")
+                  : Component.translatable("creatorbadges.midas.next", Midas.LEVELS[lvl] - kills))
+               .withColor(0xC9A24A)
+               .getVisualOrderText());
          }
 
          int ly = infoTop + 31;
@@ -280,12 +297,31 @@ public final class WardrobeScreen extends Screen {
       }
    }
 
+   private static final java.util.UUID CARD = java.util.UUID.nameUUIDFromBytes("creatorbadges-midas-card".getBytes());
+
+   private PlayerSkin mySkin() {
+      // in the main menu there is no player yet: the default skin for your account stands in
+      return this.minecraft.player != null ? this.minecraft.player.getSkin() : DefaultPlayerSkin.get(this.minecraft.getUser().getProfileId());
+   }
+
+   /** The Midas card: you, already half gold (the real skin turns gold with your kills). */
+   private void drawMidas(GuiGraphicsExtractor g, int mx, int top) {
+      if (this.minecraft != null) {
+         PlayerSkin s = mySkin();
+         Identifier gold = Midas.texture(CARD, this.minecraft.getUser().getProfileId(), s.body().texturePath(), 0.6F);
+         this.drawFigure(g, mx, top, gold != null ? gold : s.body().texturePath(), s.model() == PlayerModelType.SLIM);
+      }
+   }
+
    private void drawChibi(GuiGraphicsExtractor g, int mx, int top) {
       if (this.minecraft != null) {
-         // in the main menu there is no player yet: the default skin for your account stands in
-         PlayerSkin s = this.minecraft.player != null ? this.minecraft.player.getSkin() : DefaultPlayerSkin.get(this.minecraft.getUser().getProfileId());
-         Identifier skin = s.body().texturePath();
-         boolean slim = s.model() == PlayerModelType.SLIM;
+         PlayerSkin s = mySkin();
+         this.drawFigure(g, mx, top, s.body().texturePath(), s.model() == PlayerModelType.SLIM);
+      }
+   }
+
+   private void drawFigure(GuiGraphicsExtractor g, int mx, int top, Identifier skin, boolean slim) {
+      {
          int aw = slim ? 3 : 4;
          int by = top + 19;
          g.blit(RenderPipelines.GUI_TEXTURED, skin, mx - 5 - aw, by, 44.0F, 20.0F, aw, 8, aw, 8, 64, 64);

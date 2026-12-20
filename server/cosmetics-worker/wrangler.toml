@@ -1,0 +1,10 @@
+# Creator Client cosmetics server (Midas gold shared between players).
+# Deploy: see README.md. The address becomes https://creator-cosmetics.<your-subdomain>.workers.dev
+name = "creator-cosmetics"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "creator-cosmetics"
+database_id = "PUT-THE-ID-FROM-wrangler-d1-create-HERE"
