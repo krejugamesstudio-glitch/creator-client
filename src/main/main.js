@@ -49,7 +49,7 @@ function loadConfig() {
 const CONFIG = loadConfig();
 // The cosmetics server (shares the Midas gold between players). Set in config.json, or the default worker address.
 const cosmetics = require('../core/cosmetics').createCosmetics({
-  serverUrl: (CONFIG.cosmetics && CONFIG.cosmetics.serverUrl) || 'https://creator-cosmetics.kubaqbatek.workers.dev',
+  serverUrl: (CONFIG.cosmetics && CONFIG.cosmetics.serverUrl) || 'https://creator-cosmetics.creatorclient.workers.dev',
 });
 
 // ---------- online shop (shop server + Stripe); empty serverUrl = local test mode ----------

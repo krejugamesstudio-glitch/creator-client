@@ -4,8 +4,12 @@ Dzieki niemu gracze z Creator Client widza nawzajem zloty skin ze Statracka Mida
 Launcher wysyla tu liczbe zabojstw (logowanie jak przy wejsciu na serwer Minecrafta, bez wysylania tokenu),
 a mod w grze co 30 s pyta o poziomy graczy dookola.
 
-## Wdrozenie (raz)
-W tym folderze, na koncie Cloudflare, na ktorym jest `creator-profile-codes`:
+## Stan
+Wdrozony na koncie Cloudflare Krejugamesstudio (Worker `creator-cosmetics`, baza D1 `creator-cosmetics`):
+`https://creator-cosmetics.creatorclient.workers.dev` (sprawdzenie: `/api/health`).
+
+## Wdrozenie od nowa (gdyby bylo potrzebne)
+W tym folderze:
 
 ```
 npx wrangler login
@@ -14,7 +18,6 @@ npx wrangler d1 execute creator-cosmetics --remote --file=schema.sql
 npx wrangler deploy
 ```
 
-Adres bedzie `https://creator-cosmetics.kubaqbatek.workers.dev` - launcher uzywa go domyslnie
+Launcher domyslnie uzywa `https://creator-cosmetics.creatorclient.workers.dev`
 (inny adres mozna wpisac w `config.json` jako `"cosmetics": { "serverUrl": "..." }`).
-Sprawdzenie: `https://creator-cosmetics.kubaqbatek.workers.dev/api/health` zwraca `{"ok":true}`.
 Darmowy plan Cloudflare (Workers + D1) wystarcza.

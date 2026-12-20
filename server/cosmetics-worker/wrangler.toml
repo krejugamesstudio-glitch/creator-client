@@ -7,4 +7,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "creator-cosmetics"
-database_id = "PUT-THE-ID-FROM-wrangler-d1-create-HERE"
+database_id = "407ad887-c4e8-4eaa-afb7-22b7ba8a8f9f"

@@ -67,5 +67,7 @@
   "creatorbadges.midas.levelUp": "Midas: poziom złota %s/%s!",
   "creatorbadges.set.chibiNick": "Nick dla chibi",
   "creatorbadges.set.chibiNick.desc": "Chibi założy skina tego gracza. Puste pole = skin z Twojego konta.",
-  "creatorbadges.set.badNick": "Nick ma 3-16 znaków: litery, cyfry i _."
+  "creatorbadges.set.badNick": "Nick ma 3-16 znaków: litery, cyfry i _.",
+  "creatorbadges.midas.stage0": "Podgląd: bez złota",
+  "creatorbadges.midas.stage": "Podgląd: poziom %s/%s"
 }

@@ -205,10 +205,29 @@ public final class WardrobeScreen extends Screen {
 
       int rx = this.x0 + this.pw - RIGHT;
       int infoTop = this.y0 + this.ph - 128;
+      // Midas chosen or worn: like a progressive skin, your preview runs through the gold stages every ~5 s
+      boolean midasShow = this.selected != null && this.selected.id().equals("midas") || Midas.worn();
+      if (midasShow) {
+         int last = Midas.LEVELS.length;
+         int step = (int)(System.currentTimeMillis() / 420L % (last + 4));
+         Midas.preview = Math.min(last, step);
+      } else {
+         Midas.preview = -1;
+      }
       if (this.minecraft != null && this.minecraft.player != null) {
          InventoryScreen.extractEntityInInventoryFollowsMouse(
             g, rx + 5, this.y0 + 28, rx + RIGHT - 5, infoTop - 4, 30, 0.0625F, mouseX, mouseY, this.minecraft.player
          );
+      }
+
+      if (midasShow && Midas.preview >= 0) {
+         int l = Midas.preview;
+         Component stage = l == 0
+            ? Component.translatable("creatorbadges.midas.stage0")
+            : Component.translatable("creatorbadges.midas.stage", l, Midas.LEVELS.length);
+         int sw = this.font.width(stage) + 8;
+         g.fill(rx + RIGHT / 2 - sw / 2, infoTop - 16, rx + RIGHT / 2 + sw / 2, infoTop - 5, 0xAA000000);
+         g.centeredText(this.font, stage, rx + RIGHT / 2, infoTop - 14, 0xFFFFD24A);
       }
 
       if (this.selected != null) {
@@ -383,5 +402,12 @@ public final class WardrobeScreen extends Screen {
 
    public void onClose() {
       this.minecraft.gui.setScreen(this.parent);
+   }
+
+   @Override
+   public void removed() {
+      // back to your real gold level once the Wardrobe closes
+      Midas.preview = -1;
+      super.removed();
    }
 }

@@ -50,6 +50,8 @@ public final class Midas {
    private static final Random RND = new Random();
    private static int syncTicks = 40;
    private static int sparkleTicks;
+   /** While the Wardrobe shows Midas, your own skin runs through the gold stages (-1 = off, otherwise level 0..10). */
+   public static volatile int preview = -1;
 
    private record Gilded(String key, Identifier id, boolean ready) {
    }
@@ -84,6 +86,10 @@ public final class Midas {
       if (id == null) {
          return 0;
       } else if (id.equals(self())) {
+         if (preview >= 0) {
+            return preview;
+         }
+
          return worn() ? level(LauncherLink.midasKills()) : 0;
       } else {
          return OTHERS.getOrDefault(id, 0);

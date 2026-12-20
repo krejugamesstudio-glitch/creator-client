@@ -67,5 +67,7 @@
   "creatorbadges.midas.levelUp": "Midas: gold level %s/%s!",
   "creatorbadges.set.chibiNick": "Chibi nick",
   "creatorbadges.set.chibiNick.desc": "The chibi wears this player's skin. Empty = the skin of your account.",
-  "creatorbadges.set.badNick": "A nick has 3-16 characters: letters, digits and _."
+  "creatorbadges.set.badNick": "A nick has 3-16 characters: letters, digits and _.",
+  "creatorbadges.midas.stage0": "Preview: no gold",
+  "creatorbadges.midas.stage": "Preview: level %s/%s"
 }

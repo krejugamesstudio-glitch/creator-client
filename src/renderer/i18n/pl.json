@@ -320,6 +320,8 @@
   "wr.emotes": "Emotki",
   "wr.cosmetics": "Kosmetyki",
   "wr.sub.pets": "Pupil",
+  "wr.midasStage0": "Podglad: bez zlota",
+  "wr.midasStage": "Podglad: poziom {level}/{max} ({kills} zabojstw)",
   "wr.midasStats": "Zabojstwa: {kills} · Zloto: {level}/{max}",
   "wr.midasNext": "nastepny poziom za {n}",
   "wr.midasMax": "cale zlote!",

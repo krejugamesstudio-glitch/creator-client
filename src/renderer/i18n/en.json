@@ -320,6 +320,8 @@
   "wr.emotes": "Emotes",
   "wr.cosmetics": "Cosmetics",
   "wr.sub.pets": "Pet",
+  "wr.midasStage0": "Preview: no gold",
+  "wr.midasStage": "Preview: level {level}/{max} ({kills} kills)",
   "wr.midasStats": "Kills: {kills} · Gold: {level}/{max}",
   "wr.midasNext": "next level in {n}",
   "wr.midasMax": "all gold!",
