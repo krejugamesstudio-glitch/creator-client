@@ -1995,3 +1995,47 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 .ver-tag.new { background: #3d7bd9; }
 .ver-tag.cur { background: #3faa46; }
 .ver-pop-hint { margin: 0; padding: 10px 14px 12px; background: #262626; border-top: 3px solid #000; color: #a7a7a7; font-size: 12px; line-height: 1.45; }
+
+/* ================= wardrobe cards: a full card with picture, name, description and the rarity at the bottom =================
+   (before, a free item had a plain grey tile; now every rarity has its own colour, "Domyslne" is the free one everyone gets) */
+.wr-item.r-default, .wr-buy.r-default { --rc: #35c9a5; }
+.wr-buy.r-common { --rc: #b4bcc6; }
+.wr-item.r-common { --rc: #b4bcc6; }
+.wr-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+.wr-item { gap: 0; background: #2e2e2e; border: 3px solid #000; box-shadow: 4px 4px 0 rgba(0,0,0,.5); overflow: hidden;
+  transition: transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .15s; }
+.wr-item:hover { transform: translateY(-3px); box-shadow: 4px 7px 0 rgba(0,0,0,.5); }
+.wr-item:hover .wr-art { transform: none; filter: none; }
+.wr-item .wr-art { border-bottom: 3px solid #000;
+  background:
+    radial-gradient(70% 60% at 50% 38%, color-mix(in srgb, var(--rc) 55%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rc) 34%, #262626), color-mix(in srgb, var(--rc) 10%, #1a1a1a));
+  box-shadow: inset 3px 3px 0 rgba(255,255,255,.12), inset -3px -3px 0 rgba(0,0,0,.25); }
+.wr-item.soon .wr-art { background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 22%, #262626), #1b1b1b); }
+.wr-item .wr-img { width: 74%; height: 74%; }
+.wr-item .wr-price { left: 6px; bottom: 6px; padding: 2px 7px; background: rgba(0,0,0,.55); border: 2px solid #000; font-size: 13px; text-shadow: 1px 1px 0 rgba(0,0,0,.5); }
+.wr-item .wr-price.worn { background: #3faa46; }
+.wr-body { display: flex; flex-direction: column; gap: 4px; padding: 9px 10px 8px; min-height: 64px; }
+.wr-item .wr-name { font-size: 15px; letter-spacing: .3px; text-shadow: 1px 0 0 rgba(255,255,255,.6), 2px 2px 0 rgba(0,0,0,.45); }
+.wr-desc { font-size: 11.5px; line-height: 1.35; color: #b9b9b9; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wr-foot { margin-top: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 6px 10px;
+  background: color-mix(in srgb, var(--rc) 24%, #1a1a1a); border-top: 3px solid #000; box-shadow: inset 0 3px 0 color-mix(in srgb, var(--rc) 40%, transparent); }
+.wr-foot b { font-weight: 400; font-size: 12px; color: var(--rc); text-transform: uppercase; letter-spacing: 1px; text-shadow: 1px 1px 0 #000; }
+.wr-foot small { font-size: 10.5px; color: #d6d6d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr-item.on { box-shadow: 0 0 0 3px #fff, 4px 4px 0 3px rgba(0,0,0,.5); }
+.wr-item.on .wr-art { outline: none; }
+.wr-item.worn { box-shadow: 0 0 0 3px #3faa46, 4px 4px 0 3px rgba(0,0,0,.5); }
+.wr-item.on.worn { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #3faa46, 4px 4px 0 6px rgba(0,0,0,.5); }
+/* the side panel: name, description, then the rarity at the bottom next to the button */
+.wr-buy { gap: 8px; }
+.wr-buy-name { font-weight: 400; font-size: 18px; letter-spacing: .5px; text-shadow: 1px 0 0 #fff, 2px 2px 0 rgba(0,0,0,.45); }
+.wr-buy-desc { margin: 0; font-size: 12.5px; line-height: 1.4; color: #cfcfcf; }
+.wr-buy-row { padding-top: 8px; border-top: 2px solid #1f1f1f; }
+.wr-buy-rar { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin-right: auto; }
+.wr-buy-rar b { font-weight: 400; font-size: 14px; color: var(--rc); text-transform: uppercase; letter-spacing: 1px; text-shadow: 1px 1px 0 #000; }
+.wr-buy-rar small { font-size: 12px; color: #a7a7a7; }
+.wr-buy-rar small:empty { display: none; }
+.wr-buy-price[hidden] { display: none; }
+.wr-foot { flex-direction: column; align-items: flex-start; gap: 2px; }
+.wr-buy-row { flex-wrap: wrap; gap: 8px 12px; }
+.wr-buy-price { font-size: 16px; }

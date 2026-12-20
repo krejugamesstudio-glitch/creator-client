@@ -3267,12 +3267,15 @@ const RARITIES = [
   { id: 'rare', price: 250 },
   { id: 'uncommon', price: 150 },
   { id: 'common', price: 100 },
+  { id: 'default', price: 0 }, // free for everyone
 ];
 const COSMETIC_SUBS = ['pets', 'statrack'];
 // Cosmetics. "ready" = it has a model and can be worn (free for now); the others show as "Wkrotce".
 const CATALOG = [
-  { id: 'dog', sub: 'pets', rarity: 'common', name: { pl: 'Piesek', en: 'Puppy' }, img: 'img/cosmetics-dog.png', ready: true },
-  { id: 'chibi', sub: 'pets', rarity: 'common', name: { pl: 'Chibi (Ty)', en: 'Chibi (You)' }, chibi: true, ready: true },
+  { id: 'dog', sub: 'pets', rarity: 'default', name: { pl: 'Piesek', en: 'Puppy' }, img: 'img/cosmetics-dog.png', ready: true,
+    desc: { pl: 'Maly piesek, ktory chodzi za Toba w grze kilka kratek z tylu.', en: 'A little puppy that follows you in game a few blocks behind.' } },
+  { id: 'chibi', sub: 'pets', rarity: 'default', name: { pl: 'Chibi (Ty)', en: 'Chibi (You)' }, chibi: true, ready: true,
+    desc: { pl: 'Mala wersja Ciebie w stylu chibi, zrobiona z Twojego skina. Chodzi za Toba w grze.', en: 'A tiny chibi version of you, made from your skin. It follows you in game.' } },
   { id: 'fox', sub: 'pets', rarity: 'legendary', name: { pl: 'Maly Lisek', en: 'Little Fox' } },
   { id: 'axolotl', sub: 'pets', rarity: 'epic', name: { pl: 'Aksolotl', en: 'Axolotl' } },
   { id: 'bee', sub: 'pets', rarity: 'rare', name: { pl: 'Pszczolka', en: 'Little Bee' } },
@@ -3374,9 +3377,13 @@ function wrCard(it) {
   const price = it.ready
     ? `<span class="wr-price${worn ? ' worn' : ''}">${esc(t(worn ? 'wr.worn' : 'wr.free'))}</span>`
     : `<span class="wr-price"><img src="img/shop/dollar.png" alt="">${rarityPrice(it.rarity).toLocaleString('pl-PL')}</span>`;
-  return `<button class="wr-item r-${it.rarity}${wr.item === it.id ? ' on' : ''}${worn ? ' worn' : ''}" data-item="${it.id}">
+  // card: picture, name, a short description, and at the bottom how rare it is
+  const note = it.rarity === 'default' ? `<small>${esc(t('wr.defaultNote'))}</small>` : '';
+  return `<button class="wr-item r-${it.rarity}${wr.item === it.id ? ' on' : ''}${worn ? ' worn' : ''}${it.ready ? '' : ' soon'}" data-item="${it.id}">
     <span class="wr-art">${art}${price}</span>
-    <span class="wr-name">${esc(it.name[lang])}</span></button>`;
+    <span class="wr-body"><span class="wr-name">${esc(it.name[lang])}</span>
+      <span class="wr-desc">${esc(it.desc ? it.desc[lang] : t('wr.descSoon'))}</span></span>
+    <span class="wr-foot"><b>${esc(t(`rarity.${it.rarity}`))}</b>${note}</span></button>`;
 }
 // the side panel of the chosen item: price and the wear / take off button for ready items
 function paintBuy() {
@@ -3386,8 +3393,12 @@ function paintBuy() {
   const lang = state.lang === 'pl' ? 'pl' : 'en';
   $('wr-buy').className = `wr-buy r-${it.rarity}`;
   $('wr-buy-name').textContent = it.name[lang];
+  $('wr-buy-desc').textContent = it.desc ? it.desc[lang] : t('wr.descSoon');
   $('wr-buy-rarity').textContent = t(`rarity.${it.rarity}`);
-  $('wr-buy-price').textContent = it.ready ? t('wr.free') : rarityPrice(it.rarity).toLocaleString('pl-PL');
+  $('wr-buy-note').textContent = it.rarity === 'default' ? t('wr.defaultNote') : '';
+  // a price only for what will be sold; free items just have the button
+  $('wr-buy-price-box').hidden = Boolean(it.ready);
+  $('wr-buy-price').textContent = rarityPrice(it.rarity).toLocaleString('pl-PL');
   const btn = $('wr-buy-btn');
   btn.disabled = !it.ready;
   btn.classList.toggle('wear', Boolean(it.ready));
