@@ -52,6 +52,8 @@ contextBridge.exposeInMainWorld('launcher', {
   searchMods: invoke('mods:search'),
   listMods: invoke('mods:list'),
   installMod: invoke('mods:install'),
+  modVersions: invoke('mods:versions'),
+  setModVersion: invoke('mods:setVersion'),
   removeMod: invoke('mods:remove'),
   openModsFolder: invoke('mods:openFolder'),
   onModsProgress: listen('mods:progress'),

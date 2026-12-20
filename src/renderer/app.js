@@ -2804,9 +2804,11 @@ for (const b of document.querySelectorAll('#prof-tabs button')) {
   });
 }
 let profFilter = 'all';
+let versionPicker = null; // { el, anchor, busy } while the mod version picker is open
 async function renderProfileMods() {
   const id = state.openProfileId;
   if (!id) return;
+  if (versionPicker && !versionPicker.busy) closeVersionPicker();
   const list = (await api.listMods({ profileId: id })).filter((m) => !m.builtIn);
   const query = $('prof-filter').value.trim().toLowerCase();
   const sort = $('prof-sort').value;
@@ -2847,13 +2849,30 @@ async function renderProfileMods() {
     sub.textContent = m.dependency ? t('mods.dependency') : m.manual ? t('mods.manual') : 'Modrinth';
     text.append(title, sub);
     name.append(icon, text);
-    const ver = document.createElement('div');
+    // mods from Modrinth: the version is a button that opens the version picker (downgrade / upgrade)
+    const ver = document.createElement(m.id ? 'button' : 'div');
     ver.className = 'pv-ver';
     const vb = document.createElement('b');
     vb.textContent = m.version || '-';
     const vf = document.createElement('small');
     vf.textContent = m.filename || '';
-    ver.append(vb, vf);
+    if (m.id) {
+      ver.classList.add('pick');
+      ver.title = t('mods.changeVersion');
+      const top = document.createElement('span');
+      top.className = 'pv-ver-top';
+      const chev = document.createElement('i');
+      chev.className = 'pv-chev';
+      top.append(vb, chev);
+      ver.append(top, vf);
+      ver.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (versionPicker && versionPicker.anchor === ver) closeVersionPicker();
+        else openVersionPicker(ver, m, id);
+      });
+    } else {
+      ver.append(vb, vf);
+    }
     const act = document.createElement('div');
     act.className = 'pv-act';
     const sw = document.createElement('button');
@@ -2883,6 +2902,149 @@ async function renderProfileMods() {
     box.appendChild(row);
   }
 }
+
+// ----- mod version picker: a mod is added in its newest version, here the player can pick an older (or newer) one -----
+function closeVersionPicker() {
+  if (!versionPicker) return;
+  versionPicker.anchor.classList.remove('open');
+  versionPicker.el.remove();
+  versionPicker = null;
+}
+function placeVersionPicker() {
+  if (!versionPicker) return;
+  const { el, anchor } = versionPicker;
+  const r = anchor.getBoundingClientRect();
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  const below = r.bottom + 6;
+  const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below;
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+}
+function versionDate(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+async function openVersionPicker(anchor, mod, profileId) {
+  closeVersionPicker();
+  const profile = profileById(profileId);
+  const el = document.createElement('div');
+  el.className = 'ver-pop';
+  const head = document.createElement('div');
+  head.className = 'ver-pop-head';
+  const h = document.createElement('b');
+  h.textContent = mod.title;
+  const sub = document.createElement('small');
+  sub.textContent = t('mods.versionsFor', { mc: profile ? profile.versionId : '' });
+  head.append(h, sub);
+  const list = document.createElement('div');
+  list.className = 'ver-pop-list';
+  list.innerHTML = `<div class="ver-pop-msg">${t('mods.loading')}</div>`;
+  const hint = document.createElement('p');
+  hint.className = 'ver-pop-hint';
+  hint.textContent = t('mods.versionHint');
+  el.append(head, list, hint);
+  el.addEventListener('mousedown', (ev) => ev.stopPropagation());
+  document.body.appendChild(el);
+  anchor.classList.add('open');
+  versionPicker = { el, anchor, busy: false };
+  placeVersionPicker();
+
+  const res = await api.modVersions({ projectId: mod.id, profileId });
+  if (!versionPicker || versionPicker.el !== el) return; // closed while loading
+  list.innerHTML = '';
+  if (res && res.error) {
+    const msg = document.createElement('div');
+    msg.className = 'ver-pop-msg bad';
+    msg.textContent = errorText(res);
+    list.appendChild(msg);
+    placeVersionPicker();
+    return;
+  }
+  const versions = (res && res.versions) || [];
+  if (!versions.length) {
+    const msg = document.createElement('div');
+    msg.className = 'ver-pop-msg';
+    msg.textContent = t('mods.versionNone');
+    list.appendChild(msg);
+  }
+  for (const v of versions) {
+    const current = v.id === mod.versionId;
+    const item = document.createElement('button');
+    item.className = 'ver-item';
+    item.classList.toggle('current', current);
+    const txt = document.createElement('span');
+    txt.className = 'ver-item-text';
+    const num = document.createElement('b');
+    num.textContent = v.number;
+    const meta = document.createElement('small');
+    const kind = v.type === 'beta' ? t('mods.versionBeta') : v.type === 'alpha' ? t('mods.versionAlpha') : '';
+    meta.textContent = [versionDate(v.date), kind].filter(Boolean).join(' · ');
+    txt.append(num, meta);
+    item.appendChild(txt);
+    const tags = document.createElement('span');
+    tags.className = 'ver-tags';
+    if (v.newest) {
+      const tg = document.createElement('span');
+      tg.className = 'ver-tag new';
+      tg.textContent = t('mods.versionNewest');
+      tags.appendChild(tg);
+    }
+    if (current) {
+      const tg = document.createElement('span');
+      tg.className = 'ver-tag cur';
+      tg.textContent = t('mods.versionCurrent');
+      tags.appendChild(tg);
+    }
+    item.appendChild(tags);
+    item.addEventListener('click', async () => {
+      if (current || versionPicker.busy) return;
+      if (state.playing) {
+        showStatusIn('profile', t('mods.versionGameRunning'), true);
+        return;
+      }
+      versionPicker.busy = true;
+      el.classList.add('busy');
+      for (const b of list.querySelectorAll('.ver-item')) b.disabled = true;
+      meta.textContent = t('mods.versionSwitching');
+      const r = await api.setModVersion({ projectId: mod.id, versionId: v.id, profileId });
+      versionPicker.busy = false;
+      closeVersionPicker();
+      if (r && r.error) {
+        showStatusIn('profile', errorText(r), true);
+      } else {
+        const extra = r && r.installed && r.installed.length > 1 ? ` ${t('mods.installedWith', { list: r.installed.slice(1).join(', ') })}` : '';
+        showStatusIn('profile', `${t('mods.versionChanged', { title: mod.title, version: v.number })}${extra}`, false);
+      }
+      renderProfileMods();
+    });
+    list.appendChild(item);
+  }
+  placeVersionPicker();
+  const cur = list.querySelector('.ver-item.current');
+  if (cur) cur.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('mousedown', (ev) => {
+  // a click on the version button itself toggles the picker in its own handler
+  if (versionPicker && !versionPicker.busy && !versionPicker.anchor.contains(ev.target)) closeVersionPicker();
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && versionPicker && !versionPicker.busy) closeVersionPicker();
+});
+document.addEventListener(
+  'scroll',
+  (ev) => {
+    if (!versionPicker || versionPicker.el.contains(ev.target)) return;
+    if (versionPicker.busy) placeVersionPicker();
+    else closeVersionPicker();
+  },
+  true,
+);
+window.addEventListener('resize', () => placeVersionPicker());
+
 for (const c of document.querySelectorAll('#prof-chips button')) {
   c.addEventListener('click', () => {
     profFilter = c.dataset.pfilter;

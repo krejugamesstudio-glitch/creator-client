@@ -45,11 +45,48 @@ async function readJson(file, fallback) {
   }
 }
 
+// Every Fabric build of a project for this game version, newest first.
+async function fabricVersions(projectId, gameVersion) {
+  const versions = await getJson(`${API}/project/${projectId}/version?loaders=${enc(['fabric'])}&game_versions=${enc([gameVersion])}`);
+  if (!Array.isArray(versions)) return [];
+  return versions
+    .filter((v) => Array.isArray(v.files) && v.files.length)
+    .sort((a, b) => String(b.date_published || '').localeCompare(String(a.date_published || '')));
+}
+
+// What a fresh install picks: the newest release, or the newest build if there is no release.
+function newestOf(versions) {
+  return versions.find((v) => v.version_type === 'release') || versions[0] || null;
+}
+
 // The newest Fabric build of a project for this game version (releases preferred).
 async function bestVersion(projectId, gameVersion) {
-  const versions = await getJson(`${API}/project/${projectId}/version?loaders=${enc(['fabric'])}&game_versions=${enc([gameVersion])}`);
-  if (!Array.isArray(versions) || versions.length === 0) return null;
-  return versions.find((v) => v.version_type === 'release') || versions[0];
+  return newestOf(await fabricVersions(projectId, gameVersion));
+}
+
+/**
+ * The builds a player can switch an installed mod to (newest first), for the version picker.
+ * `newest` marks the one a fresh install gets.
+ */
+async function listModVersions({ projectId, gameVersion }) {
+  const versions = await fabricVersions(projectId, gameVersion);
+  const newest = newestOf(versions);
+  return versions.slice(0, 100).map((v) => ({
+    id: v.id,
+    number: v.version_number,
+    type: v.version_type,
+    date: v.date_published || '',
+    newest: Boolean(newest && v.id === newest.id),
+  }));
+}
+
+async function exists(file) {
+  try {
+    await fsp.access(file);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function primaryFile(version) {
@@ -59,9 +96,12 @@ function primaryFile(version) {
 
 /**
  * Installs a mod and every required dependency.
+ * With `replace`, the mod itself is installed again even if it is already there: that is how the player
+ * switches it to another version (e.g. an older one when the newest crashes). The chosen version must then
+ * exist for this game version, and a mod that was switched off stays off.
  * Returns { installed: [titles], skipped: [titles already present] }.
  */
-async function installMod({ projectId, versionId = null, gameVersion, modsDir, onProgress }) {
+async function installMod({ projectId, versionId = null, gameVersion, modsDir, onProgress, replace = false }) {
   await fsp.mkdir(modsDir, { recursive: true });
   const listFile = path.join(modsDir, USER_LIST);
   const userList = await readJson(listFile, {});
@@ -73,7 +113,8 @@ async function installMod({ projectId, versionId = null, gameVersion, modsDir, o
     if (seen.has(id)) return;
     seen.add(id);
     if (BUILT_IN_IDS[id]) return; // already provided by the launcher
-    if (userList[id] && userList[id].gameVersion === gameVersion) {
+    const switching = replace && !parent;
+    if (!switching && userList[id] && userList[id].gameVersion === gameVersion) {
       skipped.push(userList[id].title);
       return;
     }
@@ -81,11 +122,13 @@ async function installMod({ projectId, versionId = null, gameVersion, modsDir, o
     if (versionHint) {
       try {
         version = await getJson(`${API}/version/${versionHint}`);
-        if (!version.loaders.includes('fabric') || !version.game_versions.includes(gameVersion)) version = null;
+        if (version.project_id !== id || !version.loaders.includes('fabric') || !version.game_versions.includes(gameVersion)) version = null;
       } catch {
         version = null;
       }
     }
+    // a version the player picked by hand is never swapped for another one
+    if (!version && switching) throw Object.assign(new Error('NO_BUILD'), { code: 'MOD_NO_BUILD' });
     if (!version) version = await bestVersion(id, gameVersion);
     if (!version) {
       if (!parent) throw Object.assign(new Error('NO_BUILD'), { code: 'MOD_NO_BUILD' });
@@ -106,8 +149,20 @@ async function installMod({ projectId, versionId = null, gameVersion, modsDir, o
   );
   for (const p of plan) {
     const old = userList[p.id];
-    if (old && old.filename !== p.file.filename) await fsp.rm(path.join(modsDir, old.filename), { force: true });
-    userList[p.id] = { title: p.title, filename: p.file.filename, version: p.version, versionId: p.versionId, icon: p.icon, gameVersion, dependencyOf: p.parent };
+    const dest = path.join(modsDir, p.file.filename);
+    let dependencyOf = p.parent;
+    if (old && old.filename && safeName(old.filename)) {
+      // the previous copy goes away, whether it was on (.jar) or switched off (.jar.disabled)
+      const oldOn = path.join(modsDir, old.filename);
+      const oldOff = `${oldOn}.disabled`;
+      const wasOff = !(await exists(oldOn)) && (await exists(oldOff));
+      if (old.filename !== p.file.filename) await fsp.rm(oldOn, { force: true });
+      await fsp.rm(oldOff, { force: true });
+      if (wasOff) await fsp.rename(dest, `${dest}.disabled`);
+      // switching the version of a dependency keeps it marked as one
+      if (!p.parent && replace) dependencyOf = old.dependencyOf || null;
+    }
+    userList[p.id] = { title: p.title, filename: p.file.filename, version: p.version, versionId: p.versionId, icon: p.icon, gameVersion, dependencyOf };
   }
   await fsp.writeFile(listFile, JSON.stringify(userList, null, 2));
   return { installed: plan.map((p) => p.title), skipped };
@@ -171,4 +226,4 @@ async function toggleMod({ modsDir, filename, enabled }) {
   return true;
 }
 
-module.exports = { searchMods, installMod, listMods, removeMod, toggleMod, BUILT_IN_IDS };
+module.exports = { searchMods, installMod, listModVersions, listMods, removeMod, toggleMod, BUILT_IN_IDS };

@@ -1962,3 +1962,36 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 #update-btn { background: #3cb043; color: #fff; border: 3px solid #000; box-shadow: inset -3px -3px 0 rgba(0,0,0,.35), inset 3px 3px 0 rgba(255,255,255,.3);
   padding: 6px 12px; font: inherit; cursor: pointer; }
 #update-btn:hover { filter: brightness(1.1); }
+
+/* ================= mod version picker (Zawartosc tab: click a mod's version to downgrade it) =================
+   lobby style like the rest of the profile page: square tiles, 3px black frame, hard shadow to the bottom right */
+.pv-ver.pick { align-self: center; justify-self: start; max-width: 100%; margin-left: -10px; padding: 6px 10px; border: 0; background: none; text-align: left; cursor: pointer; transition: background .12s, box-shadow .12s; }
+.pv-ver.pick:hover, .pv-ver.pick.open { background: #3a3a3a; box-shadow: 0 0 0 3px #000, 4px 4px 0 3px rgba(0,0,0,.5); }
+.pv-ver-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pv-chev { flex: none; width: 10px; height: 10px; background: #9a9a9a; transition: transform .15s, background .12s;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0 2h2v2h2v2h2V4h2V2h2v2H8v2H6v2H4V6H2V4H0z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M0 2h2v2h2v2h2V4h2V2h2v2H8v2H6v2H4V6H2V4H0z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.pv-ver.pick:hover .pv-chev, .pv-ver.pick.open .pv-chev { background: #fff; }
+.pv-ver.pick.open .pv-chev { transform: rotate(180deg); }
+.ver-pop { position: fixed; z-index: 60; width: 330px; display: flex; flex-direction: column; background: #2e2e2e; border: 3px solid #000; box-shadow: 6px 6px 0 rgba(0,0,0,.5); animation: verPopIn .12s steps(3); }
+@keyframes verPopIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.ver-pop-head { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 10px; background: #262626; border-bottom: 3px solid #000; }
+.ver-pop-head b { font-weight: 400; font-size: 16px; color: #fff; letter-spacing: .5px; text-shadow: 1px 0 0 #fff, 2px 2px 0 rgba(0,0,0,.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ver-pop-head small { font-size: 12px; color: #a7a7a7; }
+.ver-pop-list { max-height: 280px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ver-pop-msg { padding: 16px 10px; color: #a7a7a7; font-size: 13px; text-align: center; }
+.ver-pop-msg.bad { color: #ff7b7b; }
+.ver-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 3px solid transparent; background: #353535; color: #e6e6e6; text-align: left; cursor: pointer; transition: background .1s, border-color .1s, transform .08s; }
+.ver-item:hover:not(:disabled) { background: #444; border-color: #000; box-shadow: inset 3px 3px 0 rgba(255,255,255,.12), inset -3px -3px 0 rgba(0,0,0,.25); }
+.ver-item:active:not(:disabled) { transform: translate(2px, 2px); }
+.ver-item.current { background: #2f4a2c; border-color: #000; box-shadow: inset 3px 3px 0 rgba(255,255,255,.12), inset -3px -3px 0 rgba(0,0,0,.25); cursor: default; }
+.ver-item:disabled { cursor: progress; }
+.ver-pop.busy .ver-item:not(.current) { opacity: .55; }
+.ver-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ver-item-text b { font-weight: 400; font-size: 14px; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ver-item-text small { font-size: 12px; color: #a7a7a7; }
+.ver-tags { flex: none; display: flex; gap: 6px; }
+.ver-tag { padding: 3px 7px; border: 2px solid #000; font-size: 11px; color: #fff; background: #555; text-shadow: 1px 1px 0 rgba(0,0,0,.45); box-shadow: inset 2px 2px 0 rgba(255,255,255,.2), inset -2px -2px 0 rgba(0,0,0,.25); }
+.ver-tag.new { background: #3d7bd9; }
+.ver-tag.cur { background: #3faa46; }
+.ver-pop-hint { margin: 0; padding: 10px 14px 12px; background: #262626; border-top: 3px solid #000; color: #a7a7a7; font-size: 12px; line-height: 1.45; }

@@ -835,6 +835,32 @@ function registerIpc() {
       return errorPayload(err);
     }
   });
+  // Version picker: every build of an installed mod for the profile's game version, and switching to one of them.
+  ipcMain.handle('mods:versions', async (e, arg) => {
+    try {
+      const { versionId } = resolveTarget(arg);
+      if (!/^[A-Za-z0-9]{8}$/.test(arg.projectId)) return { error: 'UNKNOWN', detail: 'bad project id' };
+      return { versions: await modrinth.listModVersions({ projectId: arg.projectId, gameVersion: versionId }) };
+    } catch (err) {
+      return errorPayload(err);
+    }
+  });
+  ipcMain.handle('mods:setVersion', async (e, arg) => {
+    try {
+      const { versionId, gameDir } = resolveTarget(arg);
+      if (!/^[A-Za-z0-9]{8}$/.test(arg.projectId) || !/^[A-Za-z0-9]{8}$/.test(arg.versionId)) return { error: 'UNKNOWN', detail: 'bad id' };
+      return await modrinth.installMod({
+        projectId: arg.projectId,
+        versionId: arg.versionId,
+        gameVersion: versionId,
+        modsDir: path.join(gameDir, 'mods'),
+        replace: true,
+        onProgress: (p) => send('mods:progress', { projectId: arg.projectId, ...p }),
+      });
+    } catch (err) {
+      return errorPayload(err);
+    }
+  });
   ipcMain.handle('mods:remove', async (e, arg) =>
     modrinth.removeMod({ modsDir: path.join(resolveTarget(arg).gameDir, 'mods'), filename: String(arg.filename) }));
   ipcMain.handle('mods:toggle', async (e, arg) =>
