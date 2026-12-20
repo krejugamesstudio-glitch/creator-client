@@ -32,6 +32,42 @@ let gameReady = false;
 let stopRequested = false;
 
 // ---------- config (editable config.json next to the app) ----------
+// Windows keeps the old picture of a shortcut in its icon cache even after the app itself has a new icon.
+// Once per new logo: point the desktop, Start menu and pinned taskbar shortcuts at our icon file and refresh the cache.
+const ICON_STAMP = 'glass-logo-1';
+function refreshWindowsIcons() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  const stampFile = path.join(app.getPath('userData'), 'icon-stamp.txt');
+  try {
+    if (fs.existsSync(stampFile) && fs.readFileSync(stampFile, 'utf8').trim() === ICON_STAMP) return;
+  } catch {}
+  const icon = resourcePath('icon.ico');
+  if (!fs.existsSync(icon)) return;
+  const name = 'Creator Launcher.lnk';
+  const appData = app.getPath('appData');
+  const links = [
+    path.join(app.getPath('desktop'), name),
+    path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop', name),
+    path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', name),
+    path.join(appData, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar', name),
+  ];
+  for (const link of links) {
+    try {
+      if (!fs.existsSync(link)) continue;
+      const cur = shell.readShortcutLink(link);
+      // only our own shortcuts, and only the icon changes
+      if (cur.target && path.resolve(cur.target).toLowerCase() === path.resolve(process.execPath).toLowerCase()) {
+        shell.writeShortcutLink(link, 'update', { icon, iconIndex: 0 });
+      }
+    } catch {}
+  }
+  try {
+    const { spawn } = require('child_process');
+    spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ie4uinit.exe'), ['-show'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+  } catch {}
+  try { fs.writeFileSync(stampFile, ICON_STAMP); } catch {}
+}
+
 function resourcePath(...parts) {
   return app.isPackaged ? path.join(process.resourcesPath, ...parts) : path.join(__dirname, '..', '..', 'resources', ...parts);
 }
@@ -1628,6 +1664,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     createWindow();
     setupUpdater();
+    setTimeout(refreshWindowsIcons, 4000);
     // started by a creatorlauncher:// link: open the right page once the window has loaded
     mainWindow.webContents.once('did-finish-load', () => setTimeout(() => {
       const link = process.argv.find((a) => /^creatorlauncher:\/\//i.test(a));

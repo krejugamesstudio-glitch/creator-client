@@ -63,6 +63,19 @@ public final class Midas {
       return l;
    }
 
+   /** Developer accounts (nick, lower case): they get /statrack to set their own gold level for testing. */
+   private static final java.util.Set<String> DEVS = java.util.Set.of("monaszi");
+   /** Gold level set with /statrack (-1 = off: your real kills count). Only on your screen. */
+   public static volatile int devLevel = -1;
+
+   public static boolean isDev() {
+      try {
+         return DEVS.contains(Minecraft.getInstance().getUser().getName().toLowerCase(java.util.Locale.ROOT));
+      } catch (Exception e) {
+         return false;
+      }
+   }
+
    public static boolean worn() {
       return "midas".equals(LauncherLink.statrack());
    }
@@ -80,6 +93,9 @@ public final class Midas {
       if (id == null) {
          return 0;
       } else if (id.equals(self())) {
+         if (devLevel >= 0) {
+            return devLevel;
+         }
          return worn() ? level(LauncherLink.midasKills()) : 0;
       } else {
          return OTHERS.getOrDefault(id, 0);

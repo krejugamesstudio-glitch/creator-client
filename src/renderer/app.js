@@ -2152,6 +2152,10 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.35', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
+    title: { pl: 'Nowa ikonka na pulpicie i zloto takze w nocy', en: 'The new icon on your desktop, and gold at night too' },
+    text: { pl: 'Skroty na pulpicie, w menu Start i na pasku zadan dostaja nowe logo (Windows trzymal stara ikonke w pamieci). Zloto Midasa zostaje zlote takze w nocy i w ciemnych miejscach.',
+      en: 'Shortcuts on the desktop, in the Start menu and on the taskbar get the new logo (Windows kept the old icon in its cache). Midas gold stays gold at night and in dark places too.' } },
   { ver: '0.15.34', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
     title: { pl: 'Ostre logo w kazdym rozmiarze', en: 'A sharp logo at every size' },
     text: { pl: 'Logo ma osobno przygotowane rozmiary, wiec nie pikselizuje sie ani w kliencie, ani na pasku zadan i pulpicie Windows, takze przy powiekszonym ekranie.',

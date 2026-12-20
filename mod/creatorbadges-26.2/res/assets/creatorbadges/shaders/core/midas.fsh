@@ -48,6 +48,7 @@ void main() {
     vec4 faceVertexColor = vertexColor;
 #endif
     vec4 lit = color * faceVertexColor * ColorModulator;
+    float goldGlint = 0.0;
     if (gold > 0.0) {
         vec3 n = normalize(gl_FrontFacing ? viewNormal : -viewNormal);
         vec3 v = normalize(-viewPos);
@@ -68,6 +69,7 @@ void main() {
         float phase = fract((texCoord0.x * 1.3 + texCoord0.y) * 0.9 - GameTime * 480.0);
         float glint = smoothstep(0.0, 0.035, phase) * (1.0 - smoothstep(0.035, 0.11, phase));
         metal += vec3(1.0, 0.8, 0.42) * glint * 0.4;
+        goldGlint = glint;
         // keep some of Minecraft's light from the sides, and never go white
         metal *= mix(vec3(1.0), faceVertexColor.rgb, 0.4);
         metal = min(metal, vec3(1.0, 0.84, 0.5));
@@ -77,7 +79,12 @@ void main() {
     lit.rgb = mix(overlayColor.rgb, lit.rgb, overlayColor.a);
 #endif
 #ifndef EMISSIVE
-    lit *= lightMapColor;
+    // gold keeps its warm colour in the dark: only the brightness of the (bluish) night light is used on it,
+    // and the passing shine stays faintly visible
+    float lightLum = dot(lightMapColor.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 litGold = lit.rgb * max(lightLum, 0.0) + lit.rgb * goldGlint * 0.22;
+    lit.rgb = mix(lit.rgb * lightMapColor.rgb, litGold, gold);
+    lit.a *= lightMapColor.a;
 #endif
     fragColor = apply_fog(lit, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

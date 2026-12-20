@@ -69,5 +69,8 @@
   "creatorbadges.set.chibiNick.desc": "Chibi założy skina tego gracza. Puste pole = skin z Twojego konta.",
   "creatorbadges.set.badNick": "Nick ma 3-16 znaków: litery, cyfry i _.",
   "creatorbadges.midas.stage0": "Podgląd: bez złota",
-  "creatorbadges.midas.stage": "Podgląd: poziom %s/%s"
+  "creatorbadges.midas.stage": "Podgląd: poziom %s/%s",
+  "creatorbadges.dev.set": "Statrack Midasa: poziom %s/%s (tylko u Ciebie, do testów). /statrack reset wraca do prawdziwych zabójstw.",
+  "creatorbadges.dev.reset": "Statrack Midasa liczy znowu Twoje prawdziwe zabójstwa.",
+  "creatorbadges.dev.help": "/statrack ustaw <0-%s> ustawia poziom złota, /statrack reset wraca do prawdziwych zabójstw."
 }
