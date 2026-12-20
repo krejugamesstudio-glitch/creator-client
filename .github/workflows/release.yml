@@ -49,8 +49,23 @@ jobs:
           else cp resources/config.example.json resources/config.json; echo "::warning::CONFIG_JSON secret is missing: built without keys"; fi
       - run: npm run build:ui
         if: steps.v.outputs.new == 'true'
-      - name: Build the installer and publish the release
+      - name: Make the release (a draft until the files are up)
+        if: steps.v.outputs.new == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "v${{ steps.v.outputs.version }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "v${{ steps.v.outputs.version }}" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+              --title "Creator Launcher ${{ steps.v.outputs.version }}" --notes "Pobierz Creator-Launcher-Setup-${{ steps.v.outputs.version }}.exe i zainstaluj. Zainstalowany launcher aktualizuje sie sam."
+      - name: Build the installer and upload it
         if: steps.v.outputs.new == 'true'
         run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the release (launchers see it now)
+        if: steps.v.outputs.new == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v${{ steps.v.outputs.version }}" --repo "$GITHUB_REPOSITORY" --draft=false --latest

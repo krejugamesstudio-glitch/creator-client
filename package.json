@@ -87,7 +87,7 @@
         "provider": "github",
         "owner": "krejugamesstudio-glitch",
         "repo": "creator-client",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ]
   }
