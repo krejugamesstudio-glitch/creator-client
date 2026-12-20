@@ -1551,8 +1551,11 @@ api.onSettingsChanged((next) => {
   const petChanged = (state.settings && state.settings.pet) !== next.pet;
   state.settings = next;
   fillRecorderSettings();
-  // the puppy was put on / taken off in the game's wardrobe
+  // the chibi was put on / taken off in the game's wardrobe
   if (petChanged && currentView === 'skin') renderWardrobe();
+  // the badge was changed in the game's Ustawienia screen
+  renderAccount();
+  renderBadgeSettings();
 });
 // the balance changed in the game (free gift claimed in the in-game shop)
 api.onCoinsFromGame(({ from, to }) => {
@@ -2143,6 +2146,13 @@ showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
 const NEWS = [
+  { ver: '0.15.30', date: '2026-12-20', img: 'img/nav/skin.png', bg: 'purple',
+    title: { pl: 'Szafka i Ustawienia w grze, chibi z edycji limitowanej', en: 'Wardrobe and Settings in game, limited-edition chibi' },
+    text: { pl: 'W menu glownym i w menu pauzy sa teraz guziki Szafka i Ustawienia (plakietki ustawisz tez w grze). Karty w szafce maja opis i plakietke rzadkosci. Chibi to edycja limitowana dla pierwszych graczy, a do Ciebie teleportuje sie jak Enderman, z fioletowymi partiklami.',
+      en: 'The main menu and the pause menu now have Wardrobe and Settings buttons (badges can be set in game too). Wardrobe cards show a description and a rarity tag. The chibi is a limited edition for the first players and teleports to you like an Enderman, with purple particles.' } },
+  { ver: '0.15.29', date: '2026-12-20', img: 'img/nav/profiles.png', bg: 'blue',
+    title: { pl: 'Wybor wersji moda', en: 'Pick a mod version' },
+    text: { pl: 'W profilu, w zakladce Zawartosc, kliknij wersje moda, zeby wybrac starsza (albo nowsza), gdy najnowsza psuje gre.', en: 'In a profile, on the Content tab, click a mod version to pick an older (or newer) one when the newest breaks the game.' } },
   { ver: '0.15.28', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
     title: { pl: 'Nagrywarka chwilowo wylaczona', en: 'Recorder paused for now' },
     text: { pl: 'Wylaczylismy nagrywarke, bo na pelnym ekranie mogla znikac myszka. Wroci po poprawce.', en: 'The recorder is off for now, because the mouse could disappear in fullscreen. It will be back after a fix.' } },
@@ -3268,13 +3278,13 @@ const RARITIES = [
   { id: 'uncommon', price: 150 },
   { id: 'common', price: 100 },
   { id: 'default', price: 0 }, // free for everyone
+  { id: 'limited', price: 0 }, // limited edition: only for the first players
 ];
 const COSMETIC_SUBS = ['pets', 'statrack'];
 // Cosmetics. "ready" = it has a model and can be worn (free for now); the others show as "Wkrotce".
 const CATALOG = [
-  { id: 'dog', sub: 'pets', rarity: 'default', name: { pl: 'Piesek', en: 'Puppy' }, img: 'img/cosmetics-dog.png', ready: true,
-    desc: { pl: 'Maly piesek, ktory chodzi za Toba w grze kilka kratek z tylu.', en: 'A little puppy that follows you in game a few blocks behind.' } },
-  { id: 'chibi', sub: 'pets', rarity: 'default', name: { pl: 'Chibi (Ty)', en: 'Chibi (You)' }, chibi: true, ready: true,
+  // the puppy is left out for now; the chibi is the one limited-edition item, for the first players of Creator Client
+  { id: 'chibi', sub: 'pets', rarity: 'limited', name: { pl: 'Chibi (Ty)', en: 'Chibi (You)' }, chibi: true, ready: true,
     desc: { pl: 'Mala wersja Ciebie w stylu chibi, zrobiona z Twojego skina. Chodzi za Toba w grze.', en: 'A tiny chibi version of you, made from your skin. It follows you in game.' } },
   { id: 'fox', sub: 'pets', rarity: 'legendary', name: { pl: 'Maly Lisek', en: 'Little Fox' } },
   { id: 'axolotl', sub: 'pets', rarity: 'epic', name: { pl: 'Aksolotl', en: 'Axolotl' } },
@@ -3289,7 +3299,10 @@ const CATALOG = [
 ];
 const wr = { cat: 'cosmetics', sub: null, item: null };
 const rarityPrice = (r) => (RARITIES.find((x) => x.id === r) || RARITIES[4]).price;
-const wornPet = () => (state.settings && state.settings.pet) || '';
+const wornPet = () => (state.settings && state.settings.pet === 'chibi' ? 'chibi' : '');
+// A rarity as a pixel tag (coloured bar with a light top and a dark bottom edge), e.g. LEGENDARNE in gold, DOMYSLNE in grey.
+const rarityTag = (r) => `<span class="rtag r-${r}">${esc(t(`rarity.${r}`))}</span>`;
+const rarityNote = (r) => (r === 'default' ? t('wr.defaultNote') : r === 'limited' ? t('wr.limitedNote') : '');
 // The pet in the Wardrobe's 3D preview, next to your character (only there: not on the home screen): the puppy,
 // or the 2D chibi of your skin. It shows while it is worn, or while you look at it in the list.
 let previewDog = null;
@@ -3378,12 +3391,12 @@ function wrCard(it) {
     ? `<span class="wr-price${worn ? ' worn' : ''}">${esc(t(worn ? 'wr.worn' : 'wr.free'))}</span>`
     : `<span class="wr-price"><img src="img/shop/dollar.png" alt="">${rarityPrice(it.rarity).toLocaleString('pl-PL')}</span>`;
   // card: picture, name, a short description, and at the bottom how rare it is
-  const note = it.rarity === 'default' ? `<small>${esc(t('wr.defaultNote'))}</small>` : '';
+  const note = rarityNote(it.rarity) ? `<small>${esc(rarityNote(it.rarity))}</small>` : '';
   return `<button class="wr-item r-${it.rarity}${wr.item === it.id ? ' on' : ''}${worn ? ' worn' : ''}${it.ready ? '' : ' soon'}" data-item="${it.id}">
     <span class="wr-art">${art}${price}</span>
     <span class="wr-body"><span class="wr-name">${esc(it.name[lang])}</span>
       <span class="wr-desc">${esc(it.desc ? it.desc[lang] : t('wr.descSoon'))}</span></span>
-    <span class="wr-foot"><b>${esc(t(`rarity.${it.rarity}`))}</b>${note}</span></button>`;
+    <span class="wr-foot">${rarityTag(it.rarity)}${note}</span></button>`;
 }
 // the side panel of the chosen item: price and the wear / take off button for ready items
 function paintBuy() {
@@ -3394,8 +3407,8 @@ function paintBuy() {
   $('wr-buy').className = `wr-buy r-${it.rarity}`;
   $('wr-buy-name').textContent = it.name[lang];
   $('wr-buy-desc').textContent = it.desc ? it.desc[lang] : t('wr.descSoon');
-  $('wr-buy-rarity').textContent = t(`rarity.${it.rarity}`);
-  $('wr-buy-note').textContent = it.rarity === 'default' ? t('wr.defaultNote') : '';
+  $('wr-buy-rarity').innerHTML = rarityTag(it.rarity);
+  $('wr-buy-note').textContent = rarityNote(it.rarity);
   // a price only for what will be sold; free items just have the button
   $('wr-buy-price-box').hidden = Boolean(it.ready);
   $('wr-buy-price').textContent = rarityPrice(it.rarity).toLocaleString('pl-PL');

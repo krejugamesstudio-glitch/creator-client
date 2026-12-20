@@ -1,0 +1,6 @@
+{
+  "providers": [
+    { "type": "bitmap", "file": "creatorbadges:font/youtube.png", "ascent": 7, "height": 8, "chars": ["\ue001"] },
+    { "type": "bitmap", "file": "creatorbadges:font/tiktok.png", "ascent": 8, "height": 10, "chars": ["\ue002"] }
+  ]
+}

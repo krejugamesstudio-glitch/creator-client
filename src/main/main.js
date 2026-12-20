@@ -102,7 +102,7 @@ function readSettings() {
     music: true, // quiet background music in the launcher (silent while the game runs)
     musicVolume: 30, // 0-100 (100 is still quiet: background level)
     showOwnBadge: true,
-    pet: '', // the pet worn in the game ('dog', 'chibi' or '')
+    pet: '', // the pet worn in the game ('chibi' or ''; the puppy is left out for now)
     showAllVersions: false,
     recorderEnabled: true,
     recorderPreset: '1080p',
@@ -130,6 +130,8 @@ function readSettings() {
     stored = {};
   }
   const merged = { ...defaults, ...stored };
+  // 0.15.30: the puppy left the wardrobe for now, so it is not worn any more
+  if (merged.pet === 'dog') merged.pet = '';
   // 0.6.0: OBS presets ("1080p60") became resolution presets of the built-in recorder.
   const preset = String(merged.recorderPreset || '').replace(/p60$/, 'p');
   merged.recorderPreset = ['720p', '1080p', '1440p', '2160p', 'vertical'].includes(preset) ? preset : '1080p';
@@ -1468,10 +1470,22 @@ function startBridge() {
     if (url.pathname === '/cosmetics') {
       if (req.method === 'POST') {
         const want = url.searchParams.get('pet');
-        const saved = writeSettings({ pet: want === 'dog' || want === 'chibi' ? want : '' });
+        const saved = writeSettings({ pet: want === 'chibi' ? want : '' });
         send('settings:changed', saved);
       }
       return reply(200, { pet: readSettings().pet || '' });
+    }
+    // the badge settings, changed from the game's "Ustawienia" screen too (the same values as Settings > Plakietka here)
+    if (url.pathname === '/settings') {
+      if (req.method === 'POST') {
+        const patch = {};
+        const show = url.searchParams.get('showOwnBadge');
+        if (show === '1' || show === '0') patch.showOwnBadge = show === '1';
+        const plat = url.searchParams.get('badgePlatform');
+        if (BADGE_PLATFORMS.includes(plat)) patch.badgePlatform = plat;
+        if (Object.keys(patch).length) send('settings:changed', writeSettings(patch));
+      }
+      return reply(200, gameBadgeSettings(readSettings()));
     }
     if (req.method === 'POST' && url.pathname === '/open') {
       const page = url.searchParams.get('page') === 'skin' ? 'skin' : 'shop';
@@ -1483,6 +1497,18 @@ function startBridge() {
   server.listen(0, '127.0.0.1');
   bridge = { server, token, ready: new Promise((r) => server.once('listening', () => r(server.address().port))) };
   return bridge;
+}
+// What the game's settings screen needs: the badge switch, the chosen platform, the linked accounts and your own badge entry.
+function gameBadgeSettings(settings) {
+  const linked = BADGE_PLATFORMS.filter((id) => settings.socials && settings.socials[id] && settings.socials[id].verified);
+  const platform = badgePlatform(settings);
+  const me = publicProfile(currentAccount);
+  let self = null;
+  if (settings.showOwnBadge && me && platform) {
+    const url = (settings.socials[platform] && settings.socials[platform].url) || '';
+    self = { uuid: me.id, name: me.name, platform, url: PLATFORM_LINK[platform].test(url) ? url : '' };
+  }
+  return { showOwnBadge: Boolean(settings.showOwnBadge), badgePlatform: platform || '', linked, self };
 }
 async function writeBridgeConfig(gameDir) {
   const b = startBridge();

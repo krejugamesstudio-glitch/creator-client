@@ -326,6 +326,8 @@
   "rarity.uncommon": "Niepospolite",
   "rarity.common": "Pospolite",
   "rarity.default": "Domyslne",
+  "rarity.limited": "Edycja limitowana",
+  "wr.limitedNote": "Dla pierwszych graczy",
   "wr.defaultNote": "Kazdy to dostaje",
   "wr.descSoon": "Juz wkrotce w Szafce.",
   "shop.firstGift": "Pierwszy prezent: 250 monet!",

@@ -326,6 +326,8 @@
   "rarity.uncommon": "Uncommon",
   "rarity.common": "Common",
   "rarity.default": "Default",
+  "rarity.limited": "Limited edition",
+  "wr.limitedNote": "For the first players",
   "wr.defaultNote": "Everyone gets it",
   "wr.descSoon": "Coming to the Wardrobe soon.",
   "shop.firstGift": "First gift: 250 coins!",

@@ -2039,3 +2039,51 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 .wr-foot { flex-direction: column; align-items: flex-start; gap: 2px; }
 .wr-buy-row { flex-wrap: wrap; gap: 8px 12px; }
 .wr-buy-price { font-size: 16px; }
+
+/* ================= rarity tags: pixel bars with the name in capitals (gold LEGENDARNE, grey DOMYSLNE, ...) ================= */
+.wr-item.r-legendary, .wr-buy.r-legendary { --rc: #f2b01e; }
+.wr-item.r-epic, .wr-buy.r-epic { --rc: #a33ee8; }
+.wr-item.r-rare, .wr-buy.r-rare { --rc: #3a6cf0; }
+.wr-item.r-uncommon, .wr-buy.r-uncommon { --rc: #3cbf3c; }
+.wr-item.r-common, .wr-buy.r-common { --rc: #b9b9b9; }
+.wr-item.r-default, .wr-buy.r-default { --rc: #8a8a8a; }
+.wr-item.r-limited, .wr-buy.r-limited { --rc: #19b7a6; }
+.rtag { --tc: #8a8a8a; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 19px; padding: 0 8px 3px 6px; box-sizing: border-box;
+  background: var(--tc); color: #fff; font-size: 10.5px; letter-spacing: .8px; line-height: 1; text-transform: uppercase; white-space: nowrap;
+  text-shadow: 1px 1px 0 rgba(0,0,0,.6);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.3), inset 2px 0 0 rgba(255,255,255,.14), inset 0 -3px 0 rgba(0,0,0,.34), inset -2px 0 0 rgba(0,0,0,.24), 0 2px 0 rgba(0,0,0,.5); }
+.rtag::before { content: ""; flex: none; width: 4px; height: 4px; background: rgba(255,255,255,.8); box-shadow: 1px 1px 0 rgba(0,0,0,.35); }
+.rtag.r-legendary { --tc: #e09a12; }
+.rtag.r-epic { --tc: #9636d8; }
+.rtag.r-rare { --tc: #3260e0; }
+.rtag.r-uncommon { --tc: #32a536; }
+.rtag.r-common { --tc: #a3a3a3; }
+.rtag.r-default { --tc: #767676; }
+.rtag.r-limited { --tc: #13a596; }
+.wr-foot { gap: 4px; padding: 7px 8px; }
+.wr-foot .rtag { font-size: 10px; letter-spacing: .5px; }
+.wr-buy-rar { gap: 5px; }
+.wr-buy-rar small { font-size: 12px; }
+
+/* ================= limited edition (the chibi): the whole card glows and a shine runs over the picture ================= */
+.wr-item.r-limited { animation: limGlow 1.8s ease-in-out infinite; }
+.wr-item.r-limited .wr-art::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.34) 46%, rgba(255,255,255,.08) 53%, transparent 60%);
+  background-size: 260% 100%; animation: limShine 2.6s linear infinite; }
+.wr-item.r-limited .wr-art::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(2px 2px at 18% 22%, #fff 60%, transparent), radial-gradient(2px 2px at 80% 30%, #fff 60%, transparent),
+    radial-gradient(2px 2px at 70% 78%, #fff 60%, transparent), radial-gradient(2px 2px at 26% 70%, #fff 60%, transparent);
+  animation: limTwinkle 1.6s steps(2) infinite; }
+.wr-buy.r-limited { animation: limGlowSoft 1.8s ease-in-out infinite; }
+@keyframes limGlow {
+  0%, 100% { box-shadow: 0 0 0 3px #19b7a6, 0 0 10px 2px rgba(25,183,166,.45), 4px 4px 0 3px rgba(0,0,0,.5); }
+  50% { box-shadow: 0 0 0 3px #6ff3e3, 0 0 24px 7px rgba(70,240,220,.65), 4px 4px 0 3px rgba(0,0,0,.5); }
+}
+@keyframes limGlowSoft {
+  0%, 100% { box-shadow: 0 0 8px 1px rgba(25,183,166,.35); }
+  50% { box-shadow: 0 0 18px 4px rgba(70,240,220,.55); }
+}
+@keyframes limShine { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+@keyframes limTwinkle { 0% { opacity: .2; } 50% { opacity: 1; } 100% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .wr-item.r-limited, .wr-item.r-limited .wr-art::after, .wr-item.r-limited .wr-art::before, .wr-buy.r-limited { animation: none; } }

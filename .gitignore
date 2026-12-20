@@ -5,3 +5,4 @@ src/renderer/app.bundle.js
 src/renderer/preview.bundle.js
 # the real config (keys) comes from the CONFIG_JSON secret in GitHub Actions, never from the repository
 resources/config.json
+mod/creatorbadges-26.2/build/
