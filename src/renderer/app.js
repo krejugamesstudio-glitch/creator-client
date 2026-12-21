@@ -2171,6 +2171,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.42', date: '2026-12-21', cat: 'game',
+    text: { pl: 'Komenda /statrack poziom <0-10> dziala teraz u kazdego: pokazuje wybrany poziom zalozonego statracka (Midas albo Glitch) tylko na Twoim ekranie. /statrack reset wraca do prawdziwych zabojstw.',
+      en: 'The /statrack level <0-10> command now works for everyone: it shows that level of the statrack you wear (Midas or Glitch), only on your screen. /statrack reset goes back to your real kills.' } },
   { ver: '0.15.41', date: '2026-12-21', cat: 'look',
     text: { pl: 'Nowy krotki samouczek przy pierwszym uruchomieniu: pokazuje, co gdzie jest. Mozna go pominac, a w Ustawieniach obejrzec jeszcze raz.',
       en: 'A short tour on the first start shows where everything is. You can skip it, and watch it again in Settings.' } },

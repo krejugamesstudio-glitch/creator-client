@@ -36,16 +36,23 @@ public final class CreatorBadges implements ClientModInitializer {
       ClientCommandRegistrationCallback.EVENT
          .register(
             (ClientCommandRegistrationCallback)(dispatcher, buildContext) -> {
-               if (Midas.isDev()) {
-                  // developer only: /statrack ustaw <0-10> shows that gold level at once, /statrack reset goes back to your kills
+               {
+                  // for everyone (for now): /statrack poziom <0-10> shows that level of the statrack you wear at once,
+                  // only on your own screen (others still see your real kills); /statrack reset goes back to your kills
                   LiteralArgumentBuilder<FabricClientCommandSource> st = ClientCommands.literal("statrack");
-                  for (String verb : new String[]{"ustaw", "set"}) {
+                  for (String verb : new String[]{"poziom", "ustaw", "set", "level"}) {
                      st.then(ClientCommands.literal(verb)
                         .then(ClientCommands.argument("poziom", com.mojang.brigadier.arguments.IntegerArgumentType.integer(0, Midas.LEVELS.length))
                            .executes(ctx -> {
                               int lvl = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "poziom");
+                              String worn = LauncherLink.statrack();
+                              if (!"midas".equals(worn) && !"glitch".equals(worn)) {
+                                 ctx.getSource().sendFeedback(net.minecraft.network.chat.Component.translatable("creatorbadges.dev.noStatrack").withColor(0xFF7B7B));
+                                 return 1;
+                              }
                               Midas.devLevel = lvl;
-                              ctx.getSource().sendFeedback(net.minecraft.network.chat.Component.translatable("creatorbadges.dev.set", lvl, Midas.LEVELS.length).withColor(0xFFD24A));
+                              ctx.getSource().sendFeedback(net.minecraft.network.chat.Component.translatable("creatorbadges.dev.set",
+                                 net.minecraft.network.chat.Component.translatable("creatorbadges.item." + worn), lvl, Midas.LEVELS.length).withColor(0xFFD24A));
                               return 1;
                            })));
                   }

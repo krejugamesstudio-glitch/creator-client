@@ -63,9 +63,9 @@ public final class Midas {
       return l;
    }
 
-   /** Developer accounts (nick, lower case): they get /statrack to set their own gold level for testing. */
+   /** Developer accounts (nick, lower case). /statrack is open to everyone for now, so nothing uses this at the moment. */
    private static final java.util.Set<String> DEVS = java.util.Set.of("monaszi");
-   /** Gold level set with /statrack (-1 = off: your real kills count). Only on your screen. */
+   /** Statrack level set with /statrack poziom (-1 = off: your real kills count). Only on your screen. */
    public static volatile int devLevel = -1;
 
    public static boolean isDev() {
@@ -93,10 +93,10 @@ public final class Midas {
       if (id == null) {
          return 0;
       } else if (id.equals(self())) {
-         if (devLevel >= 0) {
-            return devLevel;
+         if (!worn()) {
+            return 0;
          }
-         return worn() ? level(LauncherLink.midasKills()) : 0;
+         return devLevel >= 0 ? devLevel : level(LauncherLink.midasKills());
       } else {
          return OTHERS.getOrDefault(id, 0);
       }

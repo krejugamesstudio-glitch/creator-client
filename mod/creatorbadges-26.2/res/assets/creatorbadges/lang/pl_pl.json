@@ -66,9 +66,9 @@
   "creatorbadges.set.badNick": "Nick ma 3-16 znaków: litery, cyfry i _.",
   "creatorbadges.midas.stage0": "Podgląd: bez złota",
   "creatorbadges.midas.stage": "Podgląd: poziom %s/%s",
-  "creatorbadges.dev.set": "Statrack Midasa: poziom %s/%s (tylko u Ciebie, do testów). /statrack reset wraca do prawdziwych zabójstw.",
+  "creatorbadges.dev.set": "%s: poziom %s/%s (tylko u Ciebie, inni widzą Twoje prawdziwe zabójstwa). /statrack reset wraca do prawdziwych zabójstw.",
   "creatorbadges.dev.reset": "Statrack Midasa liczy znowu Twoje prawdziwe zabójstwa.",
-  "creatorbadges.dev.help": "/statrack ustaw <0-%s> ustawia poziom złota, /statrack reset wraca do prawdziwych zabójstw.",
+  "creatorbadges.dev.help": "/statrack poziom <0-%s> pokazuje ten poziom założonego statracka, /statrack reset wraca do prawdziwych zabójstw.",
   "creatorbadges.rarity.very_rare": "Bardzo rzadki",
   "creatorbadges.item.glitch": "Statrack Glitch",
   "creatorbadges.desc.glitch": "Twój skin psuje się jak zepsuty obraz: przesunięte paski, martwe piksele, niebieski ekran na twarzy. Z każdym zabójstwem coraz częściej i mocniej. Widzą go wszyscy gracze Creator Client.",
@@ -141,5 +141,6 @@
   "creatorbadges.buySure": "Na pewno? Kup",
   "creatorbadges.bought": "Kupione!",
   "creatorbadges.notEnough": "Brakuje %s monet",
-  "creatorbadges.shopSoon": "Kupowanie ruszy ze sklepem"
+  "creatorbadges.shopSoon": "Kupowanie ruszy ze sklepem",
+  "creatorbadges.dev.noStatrack": "Najpierw załóż statrack (Midas albo Glitch) w Szafce."
 }
