@@ -29,6 +29,16 @@ public final class WardrobeScreen extends Screen {
    private int y0;
    private int pw;
    private int ph;
+   // the statrack preview: each level shown for a while; a click on the level label picks the next level by hand
+   private static final long LEVEL_HOLD = 2800L;
+   private String previewFor = "";
+   private long previewStart;
+   private int manualLevel = -1;
+   private int previewLevel;
+   private int previewLevels = 10;
+   private int labelX0;
+   private int labelX1;
+   private int labelY0;
 
    public WardrobeScreen(Screen parent) {
       super(Component.translatable("creatorbadges.wardrobe"));
@@ -212,11 +222,21 @@ public final class WardrobeScreen extends Screen {
       boolean glitchShow = !chibiShow && (this.selected != null && this.selected.id().equals("glitch") || this.selected == null && Glitch.worn());
       boolean midasShow = !chibiShow && !glitchShow && (this.selected != null && this.selected.id().equals("midas") || Midas.worn());
       float stageProgress = -1.0F;
+      this.labelX1 = this.labelX0;
       if (midasShow || glitchShow) {
-         // 0.6 s plain, 4.4 s smoothly to all gold, 1.5 s all gold, again
-         float t = System.currentTimeMillis() % 6500L / 1000.0F;
-         float k = Math.max(0.0F, Math.min(1.0F, (t - 0.6F) / 4.4F));
-         stageProgress = k * k * (3.0F - 2.0F * k);
+         // level by level, each one held for a while (or the one picked by hand with a click on the label)
+         long now = System.currentTimeMillis();
+         String showing = glitchShow ? "glitch" : "midas";
+         if (!showing.equals(this.previewFor)) {
+            this.previewFor = showing;
+            this.manualLevel = -1;
+            this.previewStart = now;
+         }
+         this.previewLevels = glitchShow ? Glitch.STAGES.length : Midas.LEVELS.length;
+         this.previewLevel = this.manualLevel >= 0 ? this.manualLevel : (int)((now - this.previewStart) / LEVEL_HOLD % (this.previewLevels + 1));
+         stageProgress = this.previewLevel / (float)this.previewLevels;
+      } else {
+         this.previewFor = "";
       }
 
       Midas.previewProgress = midasShow ? stageProgress : -1.0F;
@@ -231,22 +251,38 @@ public final class WardrobeScreen extends Screen {
       }
 
       if (glitchShow && stageProgress >= 0.0F) {
-         int l = (int)(stageProgress * Glitch.STAGES.length + 0.001F);
+         int l = this.previewLevel;
          Component stage = l == 0
             ? Component.translatable("creatorbadges.glitch.stage0")
             : Component.translatable("creatorbadges.glitch.stage", l, Glitch.STAGES.length);
+         stage = Component.literal("◀ ").append(stage).append(" ▶");
          int sw = this.font.width(stage) + 8;
-         g.fill(rx + RIGHT / 2 - sw / 2, infoTop - 16, rx + RIGHT / 2 + sw / 2, infoTop - 5, 0xAA000000);
+         this.labelX0 = rx + RIGHT / 2 - sw / 2;
+         this.labelX1 = rx + RIGHT / 2 + sw / 2;
+         this.labelY0 = infoTop - 16;
+         boolean hot = mouseX >= this.labelX0 && mouseX < this.labelX1 && mouseY >= this.labelY0 && mouseY < this.labelY0 + 11;
+         g.fill(rx + RIGHT / 2 - sw / 2, infoTop - 16, rx + RIGHT / 2 + sw / 2, infoTop - 5, hot ? 0xDD333333 : 0xAA000000);
+         if (this.manualLevel >= 0) {
+            Ui.outline(g, this.labelX0 - 1, this.labelY0 - 1, sw + 2, 13, 0xFFFFFFFF);
+         }
          g.centeredText(this.font, stage, rx + RIGHT / 2, infoTop - 14, 0xFFFF6AD5);
       }
 
       if (midasShow && stageProgress >= 0.0F) {
-         int l = (int)(stageProgress * Midas.LEVELS.length + 0.001F);
+         int l = this.previewLevel;
          Component stage = l == 0
             ? Component.translatable("creatorbadges.midas.stage0")
             : Component.translatable("creatorbadges.midas.stage", l, Midas.LEVELS.length);
+         stage = Component.literal("◀ ").append(stage).append(" ▶");
          int sw = this.font.width(stage) + 8;
-         g.fill(rx + RIGHT / 2 - sw / 2, infoTop - 16, rx + RIGHT / 2 + sw / 2, infoTop - 5, 0xAA000000);
+         this.labelX0 = rx + RIGHT / 2 - sw / 2;
+         this.labelX1 = rx + RIGHT / 2 + sw / 2;
+         this.labelY0 = infoTop - 16;
+         boolean hot = mouseX >= this.labelX0 && mouseX < this.labelX1 && mouseY >= this.labelY0 && mouseY < this.labelY0 + 11;
+         g.fill(rx + RIGHT / 2 - sw / 2, infoTop - 16, rx + RIGHT / 2 + sw / 2, infoTop - 5, hot ? 0xDD333333 : 0xAA000000);
+         if (this.manualLevel >= 0) {
+            Ui.outline(g, this.labelX0 - 1, this.labelY0 - 1, sw + 2, 13, 0xFFFFFFFF);
+         }
          g.centeredText(this.font, stage, rx + RIGHT / 2, infoTop - 14, 0xFFFFD24A);
       }
 
@@ -408,6 +444,13 @@ public final class WardrobeScreen extends Screen {
          int button = ev.button();
          if (button != 0) {
             return false;
+         }
+         // the level label: left half = previous level, right half = next level
+         if (this.labelX1 > this.labelX0 && mx >= this.labelX0 && mx < this.labelX1 && my >= this.labelY0 && my < this.labelY0 + 11) {
+            int step = mx < (this.labelX0 + this.labelX1) / 2.0 ? -1 : 1;
+            this.manualLevel = (this.previewLevel + step + this.previewLevels + 1) % (this.previewLevels + 1);
+            net.minecraft.client.gui.components.AbstractWidget.playButtonClickSound(net.minecraft.client.Minecraft.getInstance().getSoundManager());
+            return true;
          } else {
             int bx = this.balanceX();
             if (mx >= bx && mx < bx + this.balanceW() && my >= this.y0 + 3 && my < this.y0 + 19) {

@@ -8,6 +8,7 @@ import { createChibi, chibiIcon } from './pet-chibi.js';
 import { gildPixels, midasCard, midasLevel, MIDAS_LEVELS } from './midas-skin.js';
 import { glitchPixels, glitchCard, glitchStage, GLITCH_STAGES } from './glitch-skin.js';
 import { voxelizeOuterLayer } from './voxel-layer.js';
+import { createGlitchFx } from './glitch-fx.js';
 import { hasBadWords } from '../core/badwords.js';
 import pl from './i18n/pl.json';
 import en from './i18n/en.json';
@@ -151,7 +152,7 @@ for (const btn of document.querySelectorAll('.navbtn')) btn.insertAdjacentHTML('
 let currentView = 'home';
 // Text that must stay inside its frame (menu labels, tags, item names): if a label is wider than its box
 // (a long word, another language, a computer that draws the font a bit wider), it gets smaller, down to 70%.
-const FIT = '.pc-item b, .sidebar .navbtn > span, .wr-cat > span, .wr-item .wr-name, .midas-stage, .rtag, .htab, .fr-tabs button, .wr-buy-name, .skin-preview .nametag, .pc-name span, .wr-style b';
+const FIT = '.pc-item b, .sidebar .navbtn > span, .wr-cat > span, .wr-item .wr-name, #ms-text, .rtag, .htab, .fr-tabs button, .wr-buy-name, .skin-preview .nametag, .pc-name span, .wr-style b';
 function fitOne(el) {
   el.style.fontSize = '';
   if (!el.offsetParent || el.scrollWidth <= el.clientWidth + 0.5) return;
@@ -174,7 +175,7 @@ window.addEventListener('resize', fitSoon);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
 // anything re-drawn on the page (a list, a language change, another page) is checked again
 new MutationObserver((list) => {
-  if (list.some((m) => m.type === 'childList' && !(m.target.id === 'midas-stage'))) fitSoon();
+  if (list.some((m) => m.type === 'childList' && !(m.target.id === 'ms-text'))) fitSoon();
 }).observe(document.body, { childList: true, subtree: true });
 
 function showView(name) {
@@ -2170,6 +2171,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.39', date: '2026-12-21', cat: 'cosmetics',
+    text: { pl: 'Podglad Glitcha w Szafce ma znow wszystkie efekty z pierwszego projektu: rozdwojenie na rozowo i niebiesko, odskakujace czesci ciala, ostry niebieski ekran albo znak ostrzezenia na twarzy i paski na obrazie. Podglad statrackow pokazuje kazdy poziom po kilka sekund, a strzalkami przy napisie wybierzesz poziom sam.',
+      en: 'The Glitch preview in the Wardrobe has all the effects of the first design again: a pink and blue split, body parts that jump, a sharp blue screen or warning sign on the face and lines over the picture. The statrack preview shows each level for a few seconds, and the arrows by the label let you pick a level yourself.' } },
   { ver: '0.15.38', date: '2026-12-21', cat: 'cosmetics',
     text: { pl: 'Statrack Glitch ma teraz 10 etapow, tak jak Midas. Na wizytowce widac cala szafke gracza: kafelki w kolorach rzadkosci, a po kliknieciu opis, rzadkosc i zabojstwa statracka.',
       en: 'The Glitch statrack now has 10 stages, like Midas. The player card shows the whole wardrobe: tiles in rarity colours, and a click shows the description, rarity and statrack kills.' } },
@@ -3463,16 +3467,33 @@ $('wr-nick').addEventListener('submit', async (e) => {
 });
 // Midas in the Wardrobe works like a progressive skin: while it is chosen or worn, the 3D preview turns smoothly from
 // your plain skin to all gold (with a shine running over the metal), holds a moment and starts again.
-const midasAnim = { key: '', raf: 0, src: null, img: null, start: 0, lastFrame: 0, lastVox: 0 };
-const MIDAS_CYCLE = 6.5; // s: 0.6 plain, 4.4 turning gold, 1.5 all gold
-function midasCycleProgress(t) {
-  const k = Math.max(0, Math.min(1, ((t % MIDAS_CYCLE) - 0.6) / 4.4));
-  return k * k * (3 - 2 * k);
+const midasAnim = { key: '', raf: 0, src: null, img: null, start: 0, lastFrame: 0, lastVox: 0, manual: -1, manualAt: 0, levels: 10, fx: null };
+// The preview goes through the levels one by one and stays on each for a while, so every level can be seen;
+// the arrows by the label pick a level by hand (then it stays there).
+const LEVEL_HOLD = 2.8; // s on each level
+$('ms-prev').addEventListener('click', () => pickPreviewLevel(-1));
+$('ms-next').addEventListener('click', () => pickPreviewLevel(1));
+function previewLevel(sec) {
+  if (midasAnim.manual >= 0) return midasAnim.manual;
+  return Math.floor(sec / LEVEL_HOLD) % (midasAnim.levels + 1);
+}
+function pickPreviewLevel(step) {
+  if (!midasAnim.key) return;
+  const sec = (performance.now() - midasAnim.start) / 1000;
+  const now = previewLevel(sec);
+  midasAnim.manual = (now + step + midasAnim.levels + 1) % (midasAnim.levels + 1);
+  midasAnim.manualAt = sec;
+  midasAnim.lastFrame = 0;
 }
 function stopMidasAnim() {
   cancelAnimationFrame(midasAnim.raf);
   midasAnim.raf = 0;
   midasAnim.key = '';
+  midasAnim.manual = -1;
+  if (midasAnim.fx) {
+    midasAnim.fx.dispose();
+    midasAnim.fx = null;
+  }
   $('midas-stage').hidden = true;
 }
 async function updatePreviewMidas() {
@@ -3499,6 +3520,9 @@ async function updatePreviewMidas() {
   midasAnim.img = g.getImageData(0, 0, 64, 64);
   midasAnim.src = new Uint8ClampedArray(midasAnim.img.data);
   midasAnim.start = performance.now();
+  midasAnim.levels = kind === 'glitch' ? GLITCH_STAGES.length : MIDAS_LEVELS.length;
+  midasAnim.manual = -1;
+  if (kind === 'glitch') midasAnim.fx = createGlitchFx(viewer, document.querySelector('#view-skin .skin-preview'));
   viewer.blink = null; // no blinking while the face is being gilded
   const frame = (now) => {
     if (midasAnim.key !== key) return;
@@ -3511,9 +3535,15 @@ async function updatePreviewMidas() {
     if (now - midasAnim.lastFrame < 33) return; // about 30 frames a second is plenty
     midasAnim.lastFrame = now;
     const sec = (now - midasAnim.start) / 1000;
-    const p = midasCycleProgress(sec);
-    if (kind === 'glitch') glitchPixels(midasAnim.src, midasAnim.img.data, p, sec);
-    else gildPixels(midasAnim.src, midasAnim.img.data, p, sec);
+    const lvl = previewLevel(sec);
+    const p = lvl / midasAnim.levels;
+    // right after a level comes up it glitches at once, so you see that level straight away
+    const since = midasAnim.manual >= 0 ? sec - midasAnim.manualAt : sec % LEVEL_HOLD;
+    const force = since < 0.9;
+    if (kind === 'glitch') {
+      glitchPixels(midasAnim.src, midasAnim.img.data, p, sec, { face: false, force });
+      if (midasAnim.fx) midasAnim.fx.update(p, sec, force);
+    } else gildPixels(midasAnim.src, midasAnim.img.data, p, sec);
     g.putImageData(midasAnim.img, 0, 0);
     viewer.skinTexture.needsUpdate = true;
     // the 3D outer layer is made of small blocks with their own colours: refresh it a few times a second
@@ -3522,18 +3552,19 @@ async function updatePreviewMidas() {
       voxelizeOuterLayer(viewer);
       toonify(viewer);
     }
-    const box = $('midas-stage');
-    box.hidden = false;
-    box.classList.toggle('glitch', kind === 'glitch');
+    const box = $('ms-text');
+    $('midas-stage').hidden = false;
+    $('midas-stage').classList.toggle('manual', midasAnim.manual >= 0);
+    $('midas-stage').classList.toggle('glitch', kind === 'glitch');
     if (kind === 'glitch') {
-      const l = Math.floor(p * GLITCH_STAGES.length + 0.001);
+      const l = lvl;
       const txt = l === 0 ? t('wr.glitchStage0') : t('wr.glitchStage', { stage: l, max: GLITCH_STAGES.length, kills: GLITCH_STAGES[l - 1] });
       if (box.textContent !== txt) {
         box.textContent = txt;
         fitOne(box);
       }
     } else {
-      const l = Math.floor(p * MIDAS_LEVELS.length + 0.001);
+      const l = lvl;
       const txt = l === 0 ? t('wr.midasStage0') : t('wr.midasStage', { level: l, max: MIDAS_LEVELS.length, kills: MIDAS_LEVELS[l - 1] });
       if (box.textContent !== txt) {
         box.textContent = txt;

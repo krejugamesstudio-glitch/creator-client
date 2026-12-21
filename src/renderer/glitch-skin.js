@@ -23,11 +23,12 @@ const COL = { b: [10, 79, 214], w: [255, 255, 255], k: [32, 24, 32], y: [240, 22
  * rarely at the start, often at the end; rows jump sideways, pixels turn into noise, and now and then the face shows a
  * blue screen or the warning sign.
  */
-export function glitchPixels(src, out, progress, t) {
+export function glitchPixels(src, out, progress, t, { face = true, force = false } = {}) {
   out.set(src);
   if (progress <= 0) return;
   const slot = Math.floor(t * 1.25);
-  const burst = hash(slot) < 0.14 + 0.3 * progress ? 0.55 + 0.45 * hash(slot + 0.5) : 0;
+  let burst = hash(slot) < 0.14 + 0.3 * progress ? 0.55 + 0.45 * hash(slot + 0.5) : 0;
+  if (force) burst = Math.max(burst, 0.35 + 0.55 * progress);
   const level = Math.max(0, (progress - 0.55) / 0.45) * 0.3;
   const g = Math.min(1, burst * (0.5 + 0.5 * progress) + level);
   const pslot = Math.floor(t * 3);
@@ -53,7 +54,8 @@ export function glitchPixels(src, out, progress, t) {
       }
     }
   }
-  // the face picture
+  // the face picture (the 3D preview draws its own, sharper one)
+  if (!face) return;
   const os = Math.floor(t / 3.2);
   const since = t - os * 3.2;
   const start = hash(os + 0.3) * 1.8;

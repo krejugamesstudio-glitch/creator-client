@@ -2303,3 +2303,15 @@ a.pc-social:hover { background: rgba(0,0,0,.65); }
 /* the card window never runs off the screen: it scrolls inside */
 .pc-modal-box { max-height: calc(100vh - 70px); overflow-y: auto; scrollbar-width: thin; }
 .pc-modal-box .shop2-x { position: sticky; top: 6px; float: right; margin: 6px 6px -40px 0; right: auto; }
+
+/* the level label under the name: arrows to pick a level by hand */
+.midas-stage { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
+.midas-stage[hidden] { display: none; }
+#ms-text { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-align: center; }
+.ms-arrow { flex: none; width: 20px; height: 20px; padding: 0; border: 2px solid #000; background: #3a3a3a; color: #fff; font: inherit; font-size: 10px; line-height: 1; cursor: pointer; box-shadow: inset 2px 2px 0 rgba(255,255,255,.2); }
+.ms-arrow:hover { background: #4a4a4a; }
+.midas-stage.manual { border-color: #fff; }
+#view-skin .skin-preview { position: relative; }
+.glitch-scan { position: absolute; pointer-events: none; opacity: 0; z-index: 2;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.26) 0 2px, transparent 2px 6px); background-size: 100% 6px; animation: glitchScan .4s linear infinite; }
+@keyframes glitchScan { from { background-position: 0 0; } to { background-position: 0 6px; } }
