@@ -16,8 +16,8 @@ Repo jest **publiczne**. Właściciel pisze po polsku; odpowiadaj po polsku.
 
 ## Bezpieczeństwo (zawsze)
 - `resources/config.json` (klucze: Azure client ID, YouTube client ID/secret) **nigdy** nie trafia do repo. Workflow tworzy go z sekretu GitHuba `CONFIG_JSON`. Wzór: `resources/config.example.json`. Gdy potrzebny prawdziwy klucz, poproś właściciela; nie wpisuj kluczy do kodu.
-- Przed każdym commitem: `git grep -nIE "GOCSPX|whsec_|sk_live"` musi nic nie wypisać.
-- Nigdy nie proś o hasło do konta Microsoft ani o sekrety webhooków (Tebex/Stripe `whsec_`). Tokenów (Discord, Cloudflare) nie wklejaj do repo.
+- Przed każdym commitem: `git grep -nIE "GOCSPX|whsec_|sk_live" -- ':!CLAUDE.md'` musi nic nie wypisać.
+- Nigdy nie proś o hasło do konta Microsoft ani o sekrety webhooków (Tebex/Stripe). Tokenów (Discord, Cloudflare) nie wklejaj do repo.
 - Tylko konta premium (bez trybu offline/cracked). Nie używaj cudzych client ID. Bez fałszywych FPS. Nie sprzedawaj peleryn ani przewag w grze. Nie rozpowszechniaj kodu Flashback/OBS ani grafik Mojanga/Marketplace w plikach launchera.
 - Właściciel ma mniej niż 18 lat: konta płatnicze (Stripe/Tebex/Cloudflare) zakłada rodzic/opiekun.
 - Mody dodane ręcznie przez gracza nie są rozsyłane w kodach profili.
