@@ -9,13 +9,18 @@ public final class Cosmetics {
    // first players of Creator Client; Midas is a statrack (the skin turns to gold with kills). The puppy is left out for now.
    public static final List<Cosmetics.Item> ITEMS = List.of(
       new Cosmetics.Item("chibi", "pets", Cosmetics.Rarity.LIMITED, true),
-      new Cosmetics.Item("midas", "statrack", Cosmetics.Rarity.LEGENDARY, true),
-      new Cosmetics.Item("glitch", "statrack", Cosmetics.Rarity.EPIC, true)
+      new Cosmetics.Item("midas", "statrack", Cosmetics.Rarity.EPIC, true),
+      new Cosmetics.Item("glitch", "statrack", Cosmetics.Rarity.LEGENDARY, true)
    );
 
    /** Is this item worn now? Pets and statracks each have their own slot. */
    public static boolean worn(Cosmetics.Item it) {
       return it.sub().equals("pets") ? LauncherLink.pet().equals(it.id()) : LauncherLink.statrack().equals(it.id());
+   }
+
+   /** Is it yours? The chibi is everyone's; the rest is bought with coins (in the launcher or the game's wardrobe). */
+   public static boolean owned(Cosmetics.Item it) {
+      return it.id().equals("chibi") || LauncherLink.owned().contains(it.id());
    }
 
    /** Puts the item on, or takes it off if it is worn. */

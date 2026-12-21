@@ -29,6 +29,7 @@ public final class LauncherLink {
    private static volatile int midasKills;
    private static volatile int glitchKills;
    private static volatile String cosmeticsUrl = "";
+   private static volatile java.util.Set<String> owned = java.util.Set.of("chibi");
    private static volatile boolean offline;
    private static volatile LauncherLink.Settings settings;
 
@@ -171,10 +172,34 @@ public final class LauncherLink {
             glitchKills = Math.max(glitchKills, o.get("glitchKills").getAsInt());
          }
 
+         if (o.get("owned") instanceof JsonArray arr) {
+            java.util.Set<String> set = new java.util.HashSet<>();
+            for (JsonElement e : arr) {
+               set.add(e.getAsString());
+            }
+            owned = java.util.Set.copyOf(set);
+         }
+
          if (o.has("cosmeticsUrl")) {
             cosmeticsUrl = o.get("cosmeticsUrl").getAsString();
          }
       }
+   }
+
+   public static java.util.Set<String> owned() {
+      return owned;
+   }
+
+   /** Buys with coins (the launcher takes them). Answers "" when bought, else the error code (NOT_ENOUGH, ...). */
+   public static CompletableFuture<String> buy(String id) {
+      return social("POST", "/buy?id=" + enc(id), null).thenApply(o -> {
+         if (o == null) {
+            return "OFFLINE";
+         }
+         applyCosmetics(o);
+         refresh();
+         return o.has("ok") ? "" : o.has("error") ? o.get("error").getAsString() + (o.has("need") ? ":" + o.get("need").getAsInt() : "") : "OFFLINE";
+      });
    }
 
    public static CompletableFuture<String> refreshCosmetics() {

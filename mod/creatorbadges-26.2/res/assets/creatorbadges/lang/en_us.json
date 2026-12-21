@@ -135,5 +135,11 @@
   "creatorbadges.card.style.nether": "Style: Nether",
   "creatorbadges.card.style.end": "Style: The End",
   "creatorbadges.card.style.gold": "Style: Golden",
-  "creatorbadges.card.style.glitch": "Style: Glitch"
+  "creatorbadges.card.style.glitch": "Style: Glitch",
+  "creatorbadges.owned": "Owned",
+  "creatorbadges.buy": "Buy: %s",
+  "creatorbadges.buySure": "Sure? Buy",
+  "creatorbadges.bought": "Bought!",
+  "creatorbadges.notEnough": "You need %s more coins",
+  "creatorbadges.shopSoon": "Buying starts with the shop"
 }

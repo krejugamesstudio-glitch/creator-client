@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld('launcher', {
   redeemCode: invoke('coins:redeem'),
   giftStatus: invoke('coins:giftStatus'),
   claimGift: invoke('coins:gift'),
+  buyCosmetic: invoke('cosmetics:buy'),
   myCard: invoke('social:myCard'),
   cardOf: invoke('social:card'),
   friends: invoke('social:friends'),

@@ -135,5 +135,11 @@
   "creatorbadges.card.style.nether": "Styl: Nether",
   "creatorbadges.card.style.end": "Styl: Kraina Endu",
   "creatorbadges.card.style.gold": "Styl: Złota",
-  "creatorbadges.card.style.glitch": "Styl: Glitch"
+  "creatorbadges.card.style.glitch": "Styl: Glitch",
+  "creatorbadges.owned": "Masz",
+  "creatorbadges.buy": "Kup: %s",
+  "creatorbadges.buySure": "Na pewno? Kup",
+  "creatorbadges.bought": "Kupione!",
+  "creatorbadges.notEnough": "Brakuje %s monet",
+  "creatorbadges.shopSoon": "Kupowanie ruszy ze sklepem"
 }

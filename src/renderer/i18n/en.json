@@ -315,7 +315,7 @@
   "rank.empty": "Nobody has bought anything yet. The first purchase shows up here!",
   "shop.resetDone": "Balance reset.",
   "wr.title": "Wardrobe",
-  "wr.outfits": "Outfits",
+  "wr.outfits": "Owned",
   "wr.skins": "Skins",
   "wr.emotes": "Emotes",
   "wr.cosmetics": "Cosmetics",
@@ -490,5 +490,17 @@
   "card.type.statrack": "statrack",
   "card.wornNow": "worn",
   "card.statLevel": "Kills: {kills} · Level {level}/{max}",
-  "card.statStage": "Kills: {kills} · Stage {stage}/{max}"
+  "card.statStage": "Kills: {kills} · Stage {stage}/{max}",
+  "wr.owned": "Owned",
+  "wr.buy": "Buy",
+  "wr.buySure": "Sure? Buy",
+  "wr.bought": "Bought! You can wear it now.",
+  "wr.notEnough": "You need {n} more coins.",
+  "wr.shopSoon": "Buying will work once the shop opens.",
+  "wr.allOwned": "You own everything in this category. Find it in Owned.",
+  "wr.ownedEmpty": "No cosmetics yet. Buy something in Cosmetics.",
+  "wr.ownedStyles": "Card styles",
+  "card.styleUse": "Use",
+  "card.styleBuyHint": "Buy this style for {n} coins (a second click buys).",
+  "card.styleBuySure": "Click again to buy for {n} coins."
 }

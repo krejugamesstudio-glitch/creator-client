@@ -98,6 +98,11 @@ const social = require('../core/social').createSocial({
 });
 // card styles: 'default' is free, the others are cosmetics bought in the Wardrobe
 const CARD_STYLES = ['default', 'nether', 'ocean', 'end', 'gold', 'glitch'];
+// What the cosmetics cost (coins). Glitch is legendary, Midas epic; card styles by their rarity.
+// The chibi is the limited edition every player of Creator Client has.
+const COSMETIC_PRICES = { midas: 1000, glitch: 2000 };
+const STYLE_PRICES = { ocean: 100, nether: 250, end: 500, gold: 1000, glitch: 2000 };
+const ownsCosmetic = (s, id) => id === 'chibi' || (Array.isArray(s.ownedCosmetics) && s.ownedCosmetics.includes(id));
 
 // ---------- online shop (shop server + Stripe); empty serverUrl = local test mode ----------
 const shop = createShop({
@@ -181,6 +186,7 @@ function readSettings() {
     // the player card (Wardrobe > Wizytowka): style, short bio, pronouns, linked accounts left off the card
     card: { style: 'default', bio: '', pronouns: '', hideSocials: [] },
     ownedCardStyles: ['default'],
+    ownedCosmetics: [], // cosmetics bought with coins (the chibi is everyone's)
     playMinutes: 0, // minutes in games started from this launcher (the playtime badge)
     coinsSpent: 0, // coins spent on cosmetics (the coins badge)
     giftClaims: 0, // free gifts claimed (the gift streak badge)
@@ -582,7 +588,8 @@ function registerIpc() {
     const allowedKeys = ['language', 'versionId', 'memoryMb', 'hideLauncher', 'showOwnBadge', 'showAllVersions', 'recorderEnabled', 'recorderPreset', 'recorderReplay', 'recorderMic',
       'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet', 'music', 'musicVolume', 'statrack', 'chibiNick', 'uiSounds'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowedKeys.includes(k)));
-    if ('statrack' in clean) clean.statrack = STATRACKS.includes(clean.statrack) ? clean.statrack : '';
+    if ('statrack' in clean) clean.statrack = STATRACKS.includes(clean.statrack) && ownsCosmetic(readSettings(), clean.statrack) ? clean.statrack : '';
+    if ('pet' in clean) clean.pet = clean.pet === 'chibi' ? 'chibi' : '';
     if ('chibiNick' in clean) clean.chibiNick = /^[A-Za-z0-9_]{3,16}$/.test(String(clean.chibiNick)) ? String(clean.chibiNick) : '';
     if (patch && patch.card && typeof patch.card === 'object') clean.card = cleanCardSettings(patch.card, readSettings());
     const saved = writeSettings(clean);
@@ -1095,6 +1102,7 @@ function registerIpc() {
       return { error: err.code || 'OFFLINE', status: err.status || 0 };
     }
   };
+  ipcMain.handle('cosmetics:buy', (e, { id } = {}) => buyCosmetic(id));
   ipcMain.handle('social:myCard', () => {
     const me = publicProfile(currentAccount);
     return me ? { uuid: me.id.replace(/-/g, ''), name: me.name, online: true, self: true, ...myCard(readSettings()) } : null;
@@ -1611,7 +1619,10 @@ function startBridge() {
       if (req.method === 'POST') {
         const patch = {};
         if (url.searchParams.has('pet')) patch.pet = url.searchParams.get('pet') === 'chibi' ? 'chibi' : '';
-        if (url.searchParams.has('statrack')) patch.statrack = STATRACKS.includes(url.searchParams.get('statrack')) ? url.searchParams.get('statrack') : '';
+        if (url.searchParams.has('statrack')) {
+          const st = url.searchParams.get('statrack');
+          patch.statrack = STATRACKS.includes(st) && ownsCosmetic(readSettings(), st) ? st : '';
+        }
         if (url.searchParams.has('chibiNick')) {
           const nick = String(url.searchParams.get('chibiNick') || '');
           patch.chibiNick = /^[A-Za-z0-9_]{3,16}$/.test(nick) ? nick : '';
@@ -1665,6 +1676,11 @@ function startBridge() {
       }
       return reply(404, { error: 'NOT_FOUND' });
     }
+    // buying a cosmetic from the game's wardrobe (the same as in the launcher: the coins really go)
+    if (req.method === 'POST' && url.pathname === '/buy') {
+      const r = buyCosmetic(url.searchParams.get('id'));
+      return reply(200, { ...r, ...cosmeticsState(readSettings()) });
+    }
     if (req.method === 'POST' && url.pathname === '/open') {
       const page = url.searchParams.get('page') === 'skin' ? 'skin' : 'shop';
       showLauncherPage(page);
@@ -1676,6 +1692,27 @@ function startBridge() {
   bridge = { server, token, ready: new Promise((r) => server.once('listening', () => r(server.address().port))) };
   return bridge;
 }
+// Buys a cosmetic or a card style ("card-<style>") with coins: the coins are taken, the item is yours for good.
+// For now the coins are kept by this launcher (test mode with codes); with the shop server it waits for its own endpoint.
+function buyCosmetic(rawId) {
+  const id = String(rawId || '');
+  const style = id.startsWith('card-') ? id.slice(5) : '';
+  const price = style ? STYLE_PRICES[style] : COSMETIC_PRICES[id];
+  if (!price) return { error: 'BAD_ITEM' };
+  const s = readSettings();
+  if (style ? (s.ownedCardStyles || []).includes(style) : ownsCosmetic(s, id)) return { error: 'OWNED' };
+  if (shop.enabled) return { error: 'SHOP_SOON' };
+  const coins = Number(s.coins) || 0;
+  if (coins < price) return { error: 'NOT_ENOUGH', need: price - coins, coins };
+  const patch = { coins: coins - price, coinsSpent: (Number(s.coinsSpent) || 0) + price };
+  if (style) patch.ownedCardStyles = [...new Set([...(s.ownedCardStyles || ['default']), style])];
+  else patch.ownedCosmetics = [...new Set([...(s.ownedCosmetics || []), id])];
+  const saved = writeSettings(patch);
+  send('settings:changed', saved);
+  scheduleCardSync(1500);
+  return { ok: true, id, price, coins: saved.coins };
+}
+
 // a request body as text (the chat line the game sends), at most 2 KB
 function readBody(req) {
   return new Promise((resolve) => {
@@ -1721,11 +1758,10 @@ function myCard(s) {
     equipped: { pet: s.pet || '', statrack: s.statrack || '', statrackKills: Number(kills) || 0, inventory: myInventory(s) },
   };
 }
-// The whole wardrobe for the card (like an inventory): every cosmetic the player has, statracks with their kills,
-// and the card styles they own. For now every ready cosmetic is free, so everyone has all of them.
-const FREE_COSMETICS = ['chibi', 'midas', 'glitch'];
+// The whole wardrobe for the card (like an inventory): every cosmetic the player has (the chibi and what they bought),
+// statracks with their kills, and the card styles they own.
 function myInventory(s) {
-  const items = FREE_COSMETICS.map((id) => (id === 'midas' ? { id, kills: Number(s.midasKills) || 0 } : id === 'glitch' ? { id, kills: Number(s.glitchKills) || 0 } : { id }));
+  const items = ['chibi', ...(s.ownedCosmetics || [])].filter((id, i, a) => a.indexOf(id) === i).map((id) => (id === 'midas' ? { id, kills: Number(s.midasKills) || 0 } : id === 'glitch' ? { id, kills: Number(s.glitchKills) || 0 } : { id }));
   for (const st of s.ownedCardStyles || ['default']) if (CARD_STYLES.includes(st)) items.push({ id: `card-${st}` });
   return items;
 }
@@ -1778,7 +1814,7 @@ function startFriendsPoll() {
 
 // What the game reads about cosmetics: the worn pet and statrack, the chibi's nick, the Midas kills and the cosmetics server.
 function cosmeticsState(s) {
-  return { pet: s.pet || '', statrack: s.statrack || '', chibiNick: s.chibiNick || '', midasKills: Number(s.midasKills) || 0, glitchKills: Number(s.glitchKills) || 0, cosmeticsUrl: cosmetics.url };
+  return { owned: ['chibi', ...(s.ownedCosmetics || [])], prices: COSMETIC_PRICES, coins: Number(s.coins) || 0, pet: s.pet || '', statrack: s.statrack || '', chibiNick: s.chibiNick || '', midasKills: Number(s.midasKills) || 0, glitchKills: Number(s.glitchKills) || 0, cosmeticsUrl: cosmetics.url };
 }
 // The Midas kills go to the cosmetics server (signed in through Mojang, like a server join), so other players see the gold.
 let lastMidasKill = 0;
@@ -1850,6 +1886,11 @@ if (!app.requestSingleInstanceLock()) {
     setupUpdater();
     setTimeout(refreshWindowsIcons, 4000);
     startFriendsPoll();
+    // a statrack worn but not bought (they used to be free) comes off
+    {
+      const s = readSettings();
+      if (s.statrack && !ownsCosmetic(s, s.statrack)) writeSettings({ statrack: '' });
+    }
     // started by a creatorlauncher:// link: open the right page once the window has loaded
     mainWindow.webContents.once('did-finish-load', () => setTimeout(() => {
       const link = process.argv.find((a) => /^creatorlauncher:\/\//i.test(a));

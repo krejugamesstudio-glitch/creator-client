@@ -2171,6 +2171,12 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.40', date: '2026-12-21', cat: 'shop',
+    text: { pl: 'Kosmetyki kupujesz teraz za monety: Statrack Glitch jest legendarny (2000), Statrack Midasa epicki (1000), a style wizytowki kosztuja wedlug rzadkosci. Monety naprawde schodza z konta.',
+      en: 'Cosmetics are now bought with coins: the Glitch statrack is legendary (2000), the Midas statrack epic (1000), and card styles cost by rarity. The coins really leave your balance.' } },
+  { ver: '0.15.40', date: '2026-12-21', cat: 'cosmetics',
+    text: { pl: 'Zakladka Stroje w Szafce to teraz Posiadane: wszystko, co masz, w jednym miejscu. W Kosmetykach widzisz tylko to, czego jeszcze nie masz.',
+      en: 'The Outfits tab in the Wardrobe is now Owned: everything you have in one place. Cosmetics shows only what you do not have yet.' } },
   { ver: '0.15.39', date: '2026-12-21', cat: 'cosmetics',
     text: { pl: 'Podglad Glitcha w Szafce ma znow wszystkie efekty z pierwszego projektu: rozdwojenie na rozowo i niebiesko, odskakujace czesci ciala, ostry niebieski ekran albo znak ostrzezenia na twarzy i paski na obrazie. Podglad statrackow pokazuje kazdy poziom po kilka sekund, a strzalkami przy napisie wybierzesz poziom sam.',
       en: 'The Glitch preview in the Wardrobe has all the effects of the first design again: a pink and blue split, body parts that jump, a sharp blue screen or warning sign on the face and lines over the picture. The statrack preview shows each level for a few seconds, and the arrows by the label let you pick a level yourself.' } },
@@ -3223,11 +3229,11 @@ const CATALOG = [
   { id: 'chibi', sub: 'pets', rarity: 'limited', name: { pl: 'Chibi (Ty)', en: 'Chibi (You)' }, chibi: true, ready: true,
     desc: { pl: 'Mala wersja Ciebie w stylu chibi. Chodzi za Toba w grze. Mozesz dac mu skina dowolnego gracza.', en: 'A tiny chibi version of you that follows you in game. You can give it any player\'s skin.' } },
   // the skin slowly turns to gold with every mob killed (other Creator Client players see it too)
-  { id: 'midas', sub: 'statrack', rarity: 'legendary', name: { pl: 'Statrack Midasa', en: 'Midas Statrack' }, midas: true, ready: true,
+  { id: 'midas', sub: 'statrack', rarity: 'epic', name: { pl: 'Statrack Midasa', en: 'Midas Statrack' }, midas: true, ready: true,
     desc: { pl: 'Kazde zabojstwo sie liczy, a Twoj skin powoli staje sie zloty, od dloni az po glowe. Widza to gracze z Creator Client.',
       en: 'Every kill counts and your skin slowly turns gold, from the hands up to the head. Creator Client players see it.' } },
   // the skin breaks up like a bad signal, more often with every kill (other Creator Client players see it too)
-  { id: 'glitch', sub: 'statrack', rarity: 'epic', name: { pl: 'Statrack Glitch', en: 'Glitch Statrack' }, glitch: true, ready: true,
+  { id: 'glitch', sub: 'statrack', rarity: 'legendary', name: { pl: 'Statrack Glitch', en: 'Glitch Statrack' }, glitch: true, ready: true,
     desc: { pl: 'Twoj skin psuje sie jak zepsuty obraz: przesuniete paski, martwe piksele, niebieski ekran na twarzy. Z kazdym zabojstwem coraz czesciej. Widza to gracze z Creator Client.',
       en: 'Your skin breaks up like a bad signal: shifted rows, dead pixels, a blue screen on your face. More often with every kill. Creator Client players see it.' } },
 ];
@@ -3235,8 +3241,24 @@ const wr = { cat: 'cosmetics', sub: null, item: null };
 const rarityPrice = (r) => (RARITIES.find((x) => x.id === r) || RARITIES[4]).price;
 const glitchKills = () => (state.settings && Number(state.settings.glitchKills)) || 0;
 const wornPet = () => (state.settings && state.settings.pet === 'chibi' ? 'chibi' : '');
-const slotOf = (it) => (it.sub === 'pets' ? 'pet' : 'statrack');
-const isWorn = (it) => Boolean(it.ready && state.settings && state.settings[slotOf(it)] === it.id);
+const slotOf = (it) => (it.sub === 'pets' ? 'pet' : it.sub === 'style' ? 'card' : 'statrack');
+const cardStyleNow = () => ((state.settings && state.settings.card && state.settings.card.style) || 'default');
+const isWorn = (it) => Boolean(it.ready && state.settings && (it.sub === 'style' ? cardStyleNow() === it.style : state.settings[slotOf(it)] === it.id));
+// What you own: the chibi (everyone's limited edition), the cosmetics bought with coins and your card styles.
+function ownsItem(it) {
+  if (!it) return false;
+  const s = state.settings || {};
+  if (it.sub === 'style') return (s.ownedCardStyles || ['default']).includes(it.style);
+  return it.id === 'chibi' || (s.ownedCosmetics || []).includes(it.id);
+}
+// card styles as wardrobe items (id "card-<style>"), so they can be shown and bought like the other cosmetics
+function styleItem(st) {
+  return { id: `card-${st.id}`, style: st.id, sub: 'style', rarity: st.rarity, ready: true,
+    name: { pl: `Styl wizytowki: ${st.name.pl}`, en: `Card style: ${st.name.en}` },
+    desc: { pl: 'Wyglad Twojej wizytowki: tlo, kolory i efekty karty. Widza go wszyscy, ktorzy otworza Twoja wizytowke.',
+      en: 'How your player card looks: background, colours and effects. Everyone who opens your card sees it.' } };
+}
+const wrItemById = (id) => CATALOG.find((x) => x.id === id) || (String(id).startsWith('card-') ? (CARD_STYLES.find((s) => `card-${s.id}` === id) && styleItem(CARD_STYLES.find((s) => `card-${s.id}` === id))) : null);
 const midasKills = () => (state.settings && Number(state.settings.midasKills)) || 0;
 // the chibi can wear another player's skin (Wardrobe > Chibi > nick); this is that skin once it is downloaded
 let chibiNickSkin = { nick: '', dataUrl: '', slim: false, busy: false };
@@ -3387,9 +3409,11 @@ function wrCard(it) {
   const lang = state.lang === 'pl' ? 'pl' : 'en';
   const worn = isWorn(it);
   const img = it.chibi ? chibiCardUrl() : it.midas ? midasCardUrl() : it.glitch ? glitchCardUrl() : it.img;
-  const art = it.img || it.chibi || it.midas || it.glitch ? `<img class="wr-img${it.chibi || it.midas || it.glitch ? ' wr-chibi' : ''}" src="${img}" alt="">` : '<span class="wr-q">?</span>';
-  const price = it.ready
-    ? `<span class="wr-price${worn ? ' worn' : ''}">${esc(t(worn ? 'wr.worn' : 'wr.free'))}</span>`
+  const art = it.style ? `<i class="wr-style-big st-${it.style}"></i>`
+    : it.img || it.chibi || it.midas || it.glitch ? `<img class="wr-img${it.chibi || it.midas || it.glitch ? ' wr-chibi' : ''}" src="${img}" alt="">` : '<span class="wr-q">?</span>';
+  const owned = ownsItem(it);
+  const price = owned
+    ? `<span class="wr-price${worn ? ' worn' : ''}">${esc(t(worn ? (it.sub === 'style' ? 'card.styleOn' : 'wr.worn') : 'wr.owned'))}</span>`
     : `<span class="wr-price"><img src="img/shop/dollar.png" alt="">${rarityPrice(it.rarity).toLocaleString('pl-PL')}</span>`;
   // card: picture, name, a short description, and at the bottom how rare it is
   const note = rarityNote(it.rarity) ? `<small>${esc(rarityNote(it.rarity))}</small>` : '';
@@ -3401,8 +3425,8 @@ function wrCard(it) {
 }
 // the side panel of the chosen item: price and the wear / take off button for ready items
 function paintBuy() {
-  const it = CATALOG.find((x) => x.id === wr.item);
-  $('wr-buy').hidden = !it || wr.cat !== 'cosmetics';
+  const it = wrItemById(wr.item);
+  $('wr-buy').hidden = !it || (wr.cat !== 'cosmetics' && wr.cat !== 'outfits');
   // with the item's box open, the 3D character gets smaller so everything fits in the column
   $('view-skin').classList.toggle('has-buy', !$('wr-buy').hidden);
   if (!it) return;
@@ -3412,13 +3436,20 @@ function paintBuy() {
   $('wr-buy-desc').textContent = it.desc ? it.desc[lang] : t('wr.descSoon');
   $('wr-buy-rarity').innerHTML = rarityTag(it.rarity);
   $('wr-buy-note').textContent = rarityNote(it.rarity);
-  // a price only for what will be sold; free items just have the button
-  $('wr-buy-price-box').hidden = Boolean(it.ready);
+  // not yours yet: the price and "Kup" (a second click buys); yours: put on / take off
+  const owned = ownsItem(it);
+  $('wr-buy-price-box').hidden = owned;
   $('wr-buy-price').textContent = rarityPrice(it.rarity).toLocaleString('pl-PL');
   const btn = $('wr-buy-btn');
-  btn.disabled = !it.ready;
+  btn.disabled = !it.ready || (owned && it.sub === 'style' && isWorn(it));
   btn.classList.toggle('wear', Boolean(it.ready));
-  btn.textContent = !it.ready ? t('locker.soon') : isWorn(it) ? t('wr.takeOff') : t('wr.wear');
+  btn.classList.toggle('buy', !owned);
+  btn.classList.toggle('sure', !owned && buyArmed === it.id);
+  btn.textContent = !it.ready ? t('locker.soon')
+    : !owned ? (buyArmed === it.id ? t('wr.buySure') : t('wr.buy'))
+    : it.sub === 'style' ? t(isWorn(it) ? 'card.styleOn' : 'card.styleUse')
+    : isWorn(it) ? t('wr.takeOff') : t('wr.wear');
+  if (buyMsg.id !== it.id) $('wr-buy-msg').textContent = '';
   // Midas: kills, gold level and how far the next level is
   const extra = $('wr-buy-extra');
   extra.hidden = !it.midas && !it.glitch;
@@ -3437,10 +3468,49 @@ function paintBuy() {
   if (it.chibi && document.activeElement !== $('wr-nick-input')) $('wr-nick-input').value = (state.settings && state.settings.chibiNick) || '';
   updatePreviewMidas();
 }
+// buying: the first click asks "Na pewno?", the second (within 4 s) takes the coins
+let buyArmed = '';
+let buyArmTimer = 0;
+const buyMsg = { id: '' };
+function sayBuy(id, text, good) {
+  buyMsg.id = id;
+  $('wr-buy-msg').textContent = text;
+  $('wr-buy-msg').classList.toggle('good', Boolean(good));
+}
 $('wr-buy-btn').addEventListener('click', async () => {
-  const it = CATALOG.find((x) => x.id === wr.item);
+  const it = wrItemById(wr.item);
   if (!it || !it.ready) return;
-  state.settings = await api.setSettings({ [slotOf(it)]: isWorn(it) ? '' : it.id });
+  if (!ownsItem(it)) {
+    if (buyArmed !== it.id) {
+      buyArmed = it.id;
+      clearTimeout(buyArmTimer);
+      buyArmTimer = setTimeout(() => {
+        buyArmed = '';
+        paintBuy();
+      }, 4000);
+      paintBuy();
+      return;
+    }
+    buyArmed = '';
+    const before = Number(state.settings && state.settings.coins) || 0;
+    const r = await api.buyCosmetic({ id: it.id });
+    state.settings = await api.getSettings();
+    if (r && r.ok) {
+      showCoins(r.coins);
+      sayBuy(it.id, t('wr.bought'), true);
+      if (typeof flyCoins === 'function') flyCoins(null, null, before, r.coins);
+    } else {
+      const code = r && r.error;
+      sayBuy(it.id, code === 'NOT_ENOUGH' ? t('wr.notEnough', { n: r.need }) : code === 'SHOP_SOON' ? t('wr.shopSoon') : code === 'OWNED' ? t('wr.owned') : t('friends.offlineErr'));
+    }
+    renderWardrobe();
+    return;
+  }
+  if (it.sub === 'style') {
+    state.settings = await api.setSettings({ card: { ...myCardSettings(), style: it.style } });
+  } else {
+    state.settings = await api.setSettings({ [slotOf(it)]: isWorn(it) ? '' : it.id });
+  }
   renderWardrobe();
   updatePreviewPet();
 });
@@ -3610,9 +3680,19 @@ function renderWardrobe() {
   }
   let html = '';
   if (wr.cat === 'cosmetics') {
-    const list = CATALOG.filter((i) => !wr.sub || i.sub === wr.sub);
+    // the shop: only what you do not have yet (what you own is in Posiadane)
+    const list = CATALOG.filter((i) => (!wr.sub || i.sub === wr.sub) && !ownsItem(i));
     // grouped by rarity, from the most common to the rarest
     for (const r of RARITIES) html += wrSection(t(`rarity.${r.id}`), list.filter((i) => i.rarity === r.id));
+    if (!html) html = `<div class="wr-empty"><b>✔</b><span>${esc(t('wr.allOwned'))}</span></div>`;
+  } else if (wr.cat === 'outfits') {
+    // Posiadane: everything you own, by kind
+    const mine = CATALOG.filter((i) => ownsItem(i));
+    const styles = CARD_STYLES.map(styleItem).filter((i) => ownsItem(i));
+    html = wrSection(t('wr.sub.pets'), mine.filter((i) => i.sub === 'pets'))
+      + wrSection(t('wr.sub.statrack'), mine.filter((i) => i.sub === 'statrack'))
+      + wrSection(t('wr.ownedStyles'), styles);
+    if (!html) html = `<div class="wr-empty"><b>?</b><span>${esc(t('wr.ownedEmpty'))}</span></div>`;
   } else {
     html = `<div class="wr-empty"><b>?</b><span>${esc(t('locker.soon'))}</span></div>`;
   }
@@ -3869,6 +3949,7 @@ async function showCardOf(name, msgEl) {
 }
 
 // ----- Wardrobe > Wizytowka: the card on the left, what you can change on the right -----
+let styleArmed = '';
 let cardSaveTimer = 0;
 function myCardSettings() {
   return { style: 'default', bio: '', pronouns: '', hideSocials: [], ...((state.settings && state.settings.card) || {}) };
@@ -3962,8 +4043,31 @@ function renderCardPane() {
     b.addEventListener('click', () => {
       const id = b.dataset.style;
       if (!owned.includes(id)) {
-        // buying with coins is not open yet (the same as the other cosmetics)
-        $('wr-style-msg').textContent = t('card.styleSoon');
+        // buying with coins: the first click asks, the second takes the coins
+        const st = CARD_STYLES.find((x) => x.id === id);
+        const price = rarityPrice(st.rarity);
+        if (styleArmed !== id) {
+          styleArmed = id;
+          $('wr-style-msg').textContent = t('card.styleBuySure', { n: price });
+          setTimeout(() => {
+            if (styleArmed === id) styleArmed = '';
+          }, 4000);
+          return;
+        }
+        styleArmed = '';
+        api.buyCosmetic({ id: `card-${id}` }).then(async (r) => {
+          state.settings = await api.getSettings();
+          if (r && r.ok) {
+            showCoins(r.coins);
+            await api.setSettings({ card: { ...myCardSettings(), style: id } });
+            state.settings = await api.getSettings();
+            renderCardPane();
+            $('wr-style-msg').textContent = t('wr.bought');
+          } else {
+            const code = r && r.error;
+            $('wr-style-msg').textContent = code === 'NOT_ENOUGH' ? t('wr.notEnough', { n: r.need }) : code === 'SHOP_SOON' ? t('wr.shopSoon') : t('friends.offlineErr');
+          }
+        });
         return;
       }
       $('wr-style-msg').textContent = '';

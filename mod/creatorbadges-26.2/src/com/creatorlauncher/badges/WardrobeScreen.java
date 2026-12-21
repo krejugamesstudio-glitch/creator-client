@@ -52,7 +52,31 @@ public final class WardrobeScreen extends Screen {
       this.y0 = (this.height - this.ph) / 2;
       this.buy = (Button)this.addRenderableWidget(Button.builder(Component.translatable("creatorbadges.soon"), b -> {
          if (this.selected != null && this.selected.ready()) {
-            Cosmetics.toggle(this.selected);
+            if (Cosmetics.owned(this.selected)) {
+               Cosmetics.toggle(this.selected);
+            } else if (!this.selected.id().equals(this.buyArmed)) {
+               // first click: "Na pewno?", the second one buys
+               this.buyArmed = this.selected.id();
+               this.buyArmedAt = System.currentTimeMillis();
+            } else {
+               this.buyArmed = "";
+               Cosmetics.Item it = this.selected;
+               LauncherLink.buy(it.id()).thenAccept(err -> {
+                  if (this.minecraft != null) {
+                     this.minecraft.execute(() -> {
+                        if (err.isEmpty()) {
+                           this.buyMsg = Component.translatable("creatorbadges.bought").withColor(0x6FE07A);
+                        } else if (err.startsWith("NOT_ENOUGH")) {
+                           this.buyMsg = Component.translatable("creatorbadges.notEnough", err.contains(":") ? err.substring(err.indexOf(':') + 1) : "?").withColor(0xFF7B7B);
+                        } else {
+                           this.buyMsg = Component.translatable(err.equals("SHOP_SOON") ? "creatorbadges.shopSoon" : "creatorbadges.set.needLauncher").withColor(0xFF7B7B);
+                        }
+                        this.buyMsgFor = it.id();
+                        this.updateBuy();
+                     });
+                  }
+               });
+            }
          }
 
          this.updateBuy();
@@ -66,19 +90,36 @@ public final class WardrobeScreen extends Screen {
       });
    }
 
+   private String buyArmed = "";
+   private long buyArmedAt;
+   private Component buyMsg;
+   private String buyMsgFor = "";
+
    private void updateBuy() {
       if (this.buy != null) {
+         if (!this.buyArmed.isEmpty() && System.currentTimeMillis() - this.buyArmedAt > 4000L) {
+            this.buyArmed = "";
+         }
          this.buy.visible = this.selected != null;
          this.buy.active = this.selected != null && this.selected.ready();
-         this.buy
-            .setMessage(
-               Component.translatable(
-                  this.selected != null && this.selected.ready()
-                     ? (Cosmetics.worn(this.selected) ? "creatorbadges.unequip" : "creatorbadges.equip")
-                     : "creatorbadges.soon"
-               )
-            );
+         Component msg;
+         if (this.selected == null || !this.selected.ready()) {
+            msg = Component.translatable("creatorbadges.soon");
+         } else if (!Cosmetics.owned(this.selected)) {
+            msg = this.selected.id().equals(this.buyArmed)
+               ? Component.translatable("creatorbadges.buySure")
+               : Component.translatable("creatorbadges.buy", this.selected.rarity().price);
+         } else {
+            msg = Component.translatable(Cosmetics.worn(this.selected) ? "creatorbadges.unequip" : "creatorbadges.equip");
+         }
+         this.buy.setMessage(msg);
       }
+   }
+
+   @Override
+   public void tick() {
+      super.tick();
+      this.updateBuy();
    }
 
    private List<Cosmetics.Item> items() {
@@ -204,7 +245,12 @@ public final class WardrobeScreen extends Screen {
             }
 
             boolean worn = Cosmetics.worn(it);
-            g.text(this.font, Component.translatable(worn ? "creatorbadges.equipped" : "creatorbadges.free"), cx + 3, cy + 36, worn ? -8586116 : -1, true);
+            if (Cosmetics.owned(it)) {
+               g.text(this.font, Component.translatable(worn ? "creatorbadges.equipped" : "creatorbadges.owned"), cx + 3, cy + 36, worn ? -8586116 : -1, true);
+            } else {
+               g.blit(RenderPipelines.GUI_TEXTURED, DOLLAR, cx + 3, cy + 36, 0.0F, 0.0F, 6, 8, 32, 32, 32, 32);
+               g.text(this.font, String.valueOf(it.rarity().price), cx + 11, cy + 36, -1, true);
+            }
          } else {
             g.centeredText(this.font, "?", cx + 25, cy + 15, 1728053247);
             g.blit(RenderPipelines.GUI_TEXTURED, DOLLAR, cx + 3, cy + 36, 0.0F, 0.0F, 6, 8, 32, 32, 32, 32);
@@ -339,7 +385,11 @@ public final class WardrobeScreen extends Screen {
             ly += 10;
          }
 
-         if (!this.selected.ready()) {
+         if (this.buyMsg != null && this.selected.id().equals(this.buyMsgFor)) {
+            g.text(this.font, this.buyMsg, bx0 + 4, this.y0 + this.ph - 38, 0xFFFFFFFF, true);
+         }
+
+         if (!this.selected.ready() || !Cosmetics.owned(this.selected)) {
             String price = String.valueOf(r.price);
             int pwid = this.font.width(price) + 10;
             g.blit(RenderPipelines.GUI_TEXTURED, DOLLAR, bx1 - pwid - 3, infoTop + 16, 0.0F, 0.0F, 6, 8, 32, 32, 32, 32);

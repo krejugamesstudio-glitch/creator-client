@@ -315,7 +315,7 @@
   "rank.empty": "Nikt jeszcze nic nie kupil. Pierwszy zakup trafi tutaj!",
   "shop.resetDone": "Saldo wyzerowane.",
   "wr.title": "Szafka",
-  "wr.outfits": "Stroje",
+  "wr.outfits": "Posiadane",
   "wr.skins": "Skiny",
   "wr.emotes": "Emotki",
   "wr.cosmetics": "Kosmetyki",
@@ -490,5 +490,17 @@
   "card.type.statrack": "statrack",
   "card.wornNow": "zalozone",
   "card.statLevel": "Zabojstwa: {kills} · Poziom {level}/{max}",
-  "card.statStage": "Zabojstwa: {kills} · Etap {stage}/{max}"
+  "card.statStage": "Zabojstwa: {kills} · Etap {stage}/{max}",
+  "wr.owned": "Masz",
+  "wr.buy": "Kup",
+  "wr.buySure": "Na pewno? Kup",
+  "wr.bought": "Kupione! Mozesz to teraz zalozyc.",
+  "wr.notEnough": "Brakuje Ci {n} monet.",
+  "wr.shopSoon": "Kupowanie bedzie dzialac, gdy ruszy sklep.",
+  "wr.allOwned": "Masz juz wszystko z tej kategorii. Znajdziesz to w Posiadane.",
+  "wr.ownedEmpty": "Nie masz jeszcze kosmetykow. Kup cos w zakladce Kosmetyki.",
+  "wr.ownedStyles": "Style wizytowki",
+  "card.styleUse": "Uzywaj",
+  "card.styleBuyHint": "Kup ten styl za {n} monet (drugie klikniecie kupuje).",
+  "card.styleBuySure": "Kliknij jeszcze raz, aby kupic za {n} monet."
 }
