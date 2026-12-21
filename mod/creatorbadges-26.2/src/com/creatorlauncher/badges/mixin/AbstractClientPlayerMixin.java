@@ -16,6 +16,13 @@ public abstract class AbstractClientPlayerMixin {
       PlayerSkin gold = Midas.apply((AbstractClientPlayer)(Object)this, cir.getReturnValue());
       if (gold != cir.getReturnValue()) {
          cir.setReturnValue(gold);
+         return;
+      }
+
+      // or the Glitch statrack (a player wears one statrack at a time)
+      PlayerSkin glitch = com.creatorlauncher.badges.Glitch.apply((AbstractClientPlayer)(Object)this, cir.getReturnValue());
+      if (glitch != cir.getReturnValue()) {
+         cir.setReturnValue(glitch);
       }
    }
 }

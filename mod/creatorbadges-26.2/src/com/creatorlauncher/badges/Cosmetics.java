@@ -9,7 +9,8 @@ public final class Cosmetics {
    // first players of Creator Client; Midas is a statrack (the skin turns to gold with kills). The puppy is left out for now.
    public static final List<Cosmetics.Item> ITEMS = List.of(
       new Cosmetics.Item("chibi", "pets", Cosmetics.Rarity.LIMITED, true),
-      new Cosmetics.Item("midas", "statrack", Cosmetics.Rarity.LEGENDARY, true)
+      new Cosmetics.Item("midas", "statrack", Cosmetics.Rarity.LEGENDARY, true),
+      new Cosmetics.Item("glitch", "statrack", Cosmetics.Rarity.EPIC, true)
    );
 
    /** Is this item worn now? Pets and statracks each have their own slot. */
@@ -53,11 +54,12 @@ public final class Cosmetics {
    }
 
    public static enum Rarity {
+      // prices in coins: Zwykły 100, Rzadki 250, Bardzo rzadki 500, Epicki 1000, Legendarny 2000
       LIMITED(0, 0xFF19B7A6),
-      LEGENDARY(1500, 0xFFF2B01E),
-      EPIC(700, 0xFFA33EE8),
-      RARE(250, 0xFF3A6CF0),
-      UNCOMMON(150, 0xFF3CBF3C),
+      LEGENDARY(2000, 0xFFF2B01E),
+      EPIC(1000, 0xFFA33EE8),
+      VERY_RARE(500, 0xFF3A6CF0),
+      RARE(250, 0xFF3CBF3C),
       COMMON(100, 0xFFB9B9B9),
       DEFAULT(0, 0xFF8A8A8A);
 
@@ -69,8 +71,8 @@ public final class Cosmetics {
          return switch (this) {
             case DEFAULT -> 0;
             case COMMON -> 1;
-            case UNCOMMON -> 2;
-            case RARE -> 3;
+            case RARE -> 2;
+            case VERY_RARE -> 3;
             case EPIC -> 4;
             case LEGENDARY -> 5;
             case LIMITED -> 6;

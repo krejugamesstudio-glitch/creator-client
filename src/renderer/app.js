@@ -6,6 +6,7 @@ import { DirectionalLight, MeshToonMaterial, DataTexture, RedFormat, LinearFilte
 import { createDog } from './pet-dog.js';
 import { createChibi, chibiIcon } from './pet-chibi.js';
 import { gildPixels, midasCard, midasLevel, MIDAS_LEVELS } from './midas-skin.js';
+import { glitchPixels, glitchCard, glitchStage, GLITCH_STAGES, GLITCH_FULL } from './glitch-skin.js';
 import { voxelizeOuterLayer } from './voxel-layer.js';
 import pl from './i18n/pl.json';
 import en from './i18n/en.json';
@@ -1550,7 +1551,7 @@ if (api.onUpdate) {
 
 api.onSettingsChanged((next) => {
   const prev = state.settings || {};
-  const wardrobeChanged = ['pet', 'statrack', 'chibiNick', 'midasKills'].some((k) => prev[k] !== next[k]);
+  const wardrobeChanged = ['pet', 'statrack', 'chibiNick', 'midasKills', 'glitchKills'].some((k) => prev[k] !== next[k]);
   state.settings = next;
   fillRecorderSettings();
   // something was put on / taken off in the game's wardrobe, or a Midas kill was counted
@@ -2151,151 +2152,32 @@ $('bg-switch').addEventListener('click', async () => {
 showBackground('birch', false);
 
 // Newest first. Text in both languages; pictures come from the shop art.
+// "Co nowego": every update is split into categories. The title of a card is the category, the text says what was
+// added or fixed in it. New entries go on top; every release adds one card per category it touches.
+const NEWS_CATS = {
+  cosmetics: { pl: 'Kosmetyki', en: 'Cosmetics', img: 'img/nav/skin.png', bg: 'gold' },
+  look: { pl: 'Wyglad', en: 'Look', img: 'img/ui/logo-square.png', bg: 'blue' },
+  game: { pl: 'W grze', en: 'In game', img: 'img/icon.png', bg: 'green' },
+  social: { pl: 'Znajomi i wizytowka', en: 'Friends and card', img: 'img/nav/profiles.png', bg: 'purple' },
+  shop: { pl: 'Sklep', en: 'Shop', img: 'img/shop/v2/skarbiec.png', bg: 'gold' },
+  fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
+};
 const NEWS = [
-  { ver: '0.15.35', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
-    title: { pl: 'Nowa ikonka na pulpicie i zloto takze w nocy', en: 'The new icon on your desktop, and gold at night too' },
-    text: { pl: 'Skroty na pulpicie, w menu Start i na pasku zadan dostaja nowe logo (Windows trzymal stara ikonke w pamieci). Zloto Midasa zostaje zlote takze w nocy i w ciemnych miejscach.',
-      en: 'Shortcuts on the desktop, in the Start menu and on the taskbar get the new logo (Windows kept the old icon in its cache). Midas gold stays gold at night and in dark places too.' } },
-  { ver: '0.15.34', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
-    title: { pl: 'Ostre logo w kazdym rozmiarze', en: 'A sharp logo at every size' },
-    text: { pl: 'Logo ma osobno przygotowane rozmiary, wiec nie pikselizuje sie ani w kliencie, ani na pasku zadan i pulpicie Windows, takze przy powiekszonym ekranie.',
-      en: 'The logo now comes in sizes made one by one, so it stays sharp in the client, on the Windows taskbar and desktop, also on scaled displays.' } },
-  { ver: '0.15.33', date: '2026-12-20', img: 'img/icon.png', bg: 'gold',
-    title: { pl: 'Nowe logo i prawdziwe zloto Midasa', en: 'A new logo and real Midas gold' },
-    text: { pl: 'Creator Client ma nowe logo ze szklanym polyskiem. Statrack Midasa wyglada w grze jak metal: prawdziwe zloto z blyskami, ktore przesuwaja sie po skinie, bez bialych pikseli. Zmiana etapow jest plynna, a po kliknieciu chibi w szafce widzisz duze chibi zamiast swojego skina.',
-      en: 'Creator Client has a new logo with a glass shine. In game the Midas statrack looks like metal: real gold with glints running over the skin, no white pixels. The stages change smoothly, and clicking the chibi in the Wardrobe shows a big chibi instead of your skin.' } },
-  { ver: '0.15.32', date: '2026-12-20', img: 'img/nav/skin.png', bg: 'gold',
-    title: { pl: 'Podglad Midasa jak w Fortnite', en: 'Fortnite-style Midas preview' },
-    text: { pl: 'W szafce Statrack Midasa pokazuje po kolei wszystkie etapy zlocenia skina, od zwyklego do calego zlotego. Zloty skin widza teraz wszyscy gracze z Creator Client.',
-      en: 'In the Wardrobe the Midas statrack shows every gold stage in turn, from the plain skin to all gold. Every Creator Client player now sees the gold skins.' } },
-  { ver: '0.15.31', date: '2026-12-20', img: 'img/nav/skin.png', bg: 'gold',
-    title: { pl: 'Statrack Midasa, nick dla chibi i nowy ekran startowy', en: 'Midas statrack, a nick for the chibi and a new start screen' },
-    text: { pl: 'Nowy kosmetyk: Statrack Midasa. Za zabite moby Twoj skin powoli staje sie zloty, od dloni az po glowe. Chibi moze nosic skina dowolnego gracza. Szafka idzie od pospolitych do legendarnych, bez pustych pol. Ekran startowy z blokami, ktore spadaja, dzwieki klikniec i nowe ikonki YouTube i TikTok przy nicku w grze.',
-      en: 'New cosmetic: the Midas statrack. With every mob you kill your skin slowly turns gold, from the hands up to the head. The chibi can wear any player\'s skin. The Wardrobe goes from common to legendary, with no empty slots. A start screen with falling blocks, click sounds and new YouTube and TikTok icons next to your name in game.' } },
-  { ver: '0.15.30', date: '2026-12-20', img: 'img/nav/skin.png', bg: 'purple',
-    title: { pl: 'Szafka i Ustawienia w grze, chibi z edycji limitowanej', en: 'Wardrobe and Settings in game, limited-edition chibi' },
-    text: { pl: 'W menu glownym i w menu pauzy sa teraz guziki Szafka i Ustawienia (plakietki ustawisz tez w grze). Karty w szafce maja opis i plakietke rzadkosci. Chibi to edycja limitowana dla pierwszych graczy, a do Ciebie teleportuje sie jak Enderman, z fioletowymi partiklami.',
-      en: 'The main menu and the pause menu now have Wardrobe and Settings buttons (badges can be set in game too). Wardrobe cards show a description and a rarity tag. The chibi is a limited edition for the first players and teleports to you like an Enderman, with purple particles.' } },
-  { ver: '0.15.29', date: '2026-12-20', img: 'img/nav/profiles.png', bg: 'blue',
-    title: { pl: 'Wybor wersji moda', en: 'Pick a mod version' },
-    text: { pl: 'W profilu, w zakladce Zawartosc, kliknij wersje moda, zeby wybrac starsza (albo nowsza), gdy najnowsza psuje gre.', en: 'In a profile, on the Content tab, click a mod version to pick an older (or newer) one when the newest breaks the game.' } },
-  { ver: '0.15.28', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Nagrywarka chwilowo wylaczona', en: 'Recorder paused for now' },
-    text: { pl: 'Wylaczylismy nagrywarke, bo na pelnym ekranie mogla znikac myszka. Wroci po poprawce.', en: 'The recorder is off for now, because the mouse could disappear in fullscreen. It will be back after a fix.' } },
-  { ver: '0.15.27', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Nowy instalator', en: 'New installer' },
-    text: { pl: 'Nowy, prosty instalator w naszym stylu. Aktualizacje instaluja sie teraz po cichu, bez okienek.', en: 'A new, simple installer in our style. Updates now install quietly, with no windows.' } },
-  { ver: '0.15.26', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Muzyka w tle', en: 'Background music' },
-    text: { pl: 'Cicha muzyka w tle od ekranu startowego. W grze cichnie do zera, po grze wraca. Wylaczysz ja w Ustawieniach.', en: 'Quiet background music from the start screen. It fades out in game and comes back after. Turn it off in Settings.' } },
-  { ver: '0.15.25', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Pobieranie jednym linkiem', en: 'One-link download' },
-    text: { pl: 'Instalator ma stala nazwe, wiec jeden link zawsze pobiera najnowsza wersje.', en: 'The installer has a fixed name, so one link always downloads the newest version.' } },
-  { ver: '0.15.24', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Automatyczne aktualizacje', en: 'Automatic updates' },
-    text: { pl: 'Launcher sam pobiera nowe wersje z GitHuba i instaluje je po kliknieciu Uruchom ponownie.', en: 'The launcher downloads new versions from GitHub by itself and installs them when you click Restart.' } },
-  { ver: '0.15.22', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Chibi: skiny slim', en: 'Chibi: slim skins' },
-    text: { pl: 'Chibi rozpoznaje skiny slim (Alex), jest wiekszy (1,3 bloku) i nie odsuwa sie, gdy ruszasz z miejsca.', en: 'The Chibi recognises slim (Alex) skins, is bigger (1.3 blocks) and no longer steps back when you start walking.' } },
-  { ver: '0.15.21', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Chibi: losowe animacje', en: 'Chibi: random moves' },
-    text: { pl: 'Chibi nie siada, tylko robi losowe animacje, plywa, lepiej skacze, pali sie w ogniu i trzyma blok jak ty.', en: 'The Chibi no longer sits: it plays random moves, swims, jumps better, burns in fire and holds a block like you.' } },
-  { ver: '0.15.20', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Chibi z animacjami nogard.dev', en: 'Chibi with nogard.dev animations' },
-    text: { pl: 'Chibi ma animacje ze strony nogard.dev, rysowane z twojego skina: chodzenie, bieg, kucanie, skok, siadanie, palenie po lawie, teleport endermana, void i znikanie, gdy umierasz.', en: 'The Chibi now uses the nogard.dev animations, drawn from your skin: walking, running, crouching, jumping, sitting, burning after lava, the enderman teleport, the void and vanishing when you die.' } },
-  { ver: '0.15.19', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Nowy pupil: Chibi', en: 'New pet: Chibi' },
-    text: { pl: 'Twoj wlasny skin jako maly ruchomy ludzik 2D, ktory chodzi za toba w grze. Plywa, pali sie po lawie, tanczy przy szafie grajacej, macha i nasladuje to, co robisz.', en: 'Your own skin as a small moving 2D chibi that follows you in the game. It swims, burns after lava, dances by a jukebox, waves and copies what you do.' } },
-  { ver: '0.15.18', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Piesek podchodzi do ciebie', en: 'The Puppy comes to you' },
-    text: { pl: 'Gdy sie zatrzymasz, piesek podchodzi az do ciebie i nie wchodzi glowa w bloki. Kursor w pelnym ekranie znowu widac.', en: 'When you stop, the Puppy walks all the way to you and keeps its head out of blocks. The cursor shows again in full screen.' } },
-  { ver: '0.15.17', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Piesek skacze w pore', en: 'The Puppy jumps in time' },
-    text: { pl: 'Piesek skacze, zanim dotknie bloku glowa, chodzi po skosie prosto i nie robi bunny hopa.', en: 'The Puppy jumps before its head touches a block, walks diagonals straight and no longer bunny hops.' } },
-  { ver: '0.15.16', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Piesek jak prawdziwe zwierze', en: 'The Puppy acts like a real animal' },
-    text: { pl: 'Stoi na ziemi, szuka drogi, obchodzi sciany, biega spokojniej, a po kliknieciu robi serduszka.', en: 'It stands on the ground, finds its way round walls, runs calmer and shows hearts when you click it.' } },
-  { ver: '0.15.15', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Piesek chodzi lepiej', en: 'The Puppy walks better' },
-    text: { pl: 'Piesek nie skacze razem z toba, wchodzi na plyty i sciezki bez skakania i nie wisi nad trawa.', en: 'The Puppy no longer jumps with you, walks up slabs and paths and no longer floats over grass.' } },
-  { ver: '0.15.14', date: '2026-12-20', img: 'img/cosmetics-dog.png', bg: 'green',
-    title: { pl: 'Pierwszy pupil: Piesek', en: 'First pet: the Puppy' },
-    text: { pl: 'Zaloz Pieska w Szafce: w grze chodzi za toba, siada, gdy stoisz, i biegnie, gdy sprintujesz.', en: 'Wear the Puppy in the Wardrobe: in the game it follows you, sits when you stand and runs when you sprint.' } },
-  { ver: '0.15.13', date: '2026-12-19', img: 'img/nav/board.png', bg: 'gold',
-    title: { pl: 'Profil i Tablica w stylu lobby', en: 'Profile and Board in the lobby style' },
-    text: { pl: 'Profil i Tablica wygladaja jak ekran glowny, a kopiowanie kodu profilu dziala.', en: 'The profile page and the Board look like the home screen, and copying a profile code works.' } },
-  { ver: '0.15.12', date: '2026-12-19', img: 'img/nav/profiles.png', bg: 'purple',
-    title: { pl: 'Kody profili bez logowania', en: 'Profile codes without sign-in' },
-    text: { pl: 'Kody profili tworza sie od razu, bez sprawdzania konta w Mojangu.', en: 'Profile codes are made straight away, without checking the account with Mojang.' } },
-  { ver: '0.15.11', date: '2026-12-19', img: 'img/nav/profiles.png', bg: 'purple',
-    title: { pl: 'Dokladniejsze bledy kodow', en: 'Clearer code errors' },
-    text: { pl: 'Pod kodem profilu widac, dlaczego nie udalo sie go utworzyc.', en: 'The profile code shows why it could not be made.' } },
-  { ver: '0.15.10', date: '2026-12-19', img: 'img/nav/skin.png', bg: 'green',
-    title: { pl: 'Steve bez logowania', en: 'Steve when signed out' },
-    text: { pl: 'Bez zalogowania widac skin Steve. Profil z kodu ma swoja prawdziwa nazwe.', en: 'Signed out you see the Steve skin. A profile from a code keeps its real name.' } },
-  { ver: '0.15.9', date: '2026-12-19', img: 'img/nav/profiles.png', bg: 'purple',
-    title: { pl: 'Poprawka kodow profili', en: 'Profile code fix' },
-    text: { pl: 'Kody profili nie prosza juz bez powodu o logowanie, tylko mowia, co poszlo nie tak.', en: 'Profile codes no longer ask you to sign in for no reason; they say what went wrong.' } },
-  { ver: '0.15.8', date: '2026-12-19', img: 'img/nav/profiles.png', bg: 'purple',
-    title: { pl: 'Kody profili dzialaja', en: 'Profile codes work' },
-    text: { pl: 'Kody profili lacza sie z serwerem kodow, wiec mozesz juz dzielic sie profilami. Wiekszy napis na ekranie startowym.', en: 'Profile codes now connect to the code server, so you can share profiles. Bigger text on the start screen.' } },
-  { ver: '0.15.7', date: '2026-12-19', img: 'img/shop/v2/skarbiec.png', bg: 'blue',
-    title: { pl: 'Ekran startowy i sklep Stripe', en: 'Start screen and Stripe shop' },
-    text: { pl: 'Niebieski ekran z kafelkami na start, Gosc z logo Microsoftu, szare logowanie i platnosci przez Stripe.', en: 'A blue tiled start screen, Guest with the Microsoft logo, a grey sign-in window and payments through Stripe.' } },
-  { ver: '0.15.6', date: '2026-12-18', img: 'img/ui/logo-square.png', bg: 'green',
-    title: { pl: 'Nowe okno logowania', en: 'New sign-in window' },
-    text: { pl: 'Okno logowania w stylu gry: tlo ze swiata, duzy zielony przycisk Zaloguj przez Microsoft.', en: 'Game-style sign-in window: world backdrop and a big green Sign in with Microsoft button.' } },
-  { ver: '0.15.5', date: '2026-12-18', img: 'img/ui/i-shirt.png', bg: 'blue',
-    title: { pl: 'Nowy wyglad', en: 'New look' },
-    text: { pl: 'Nowe ikonki menu, jasniejsze tlo, kwadratowe ramki z cieniem jak URUCHOM i skin stojacy przodem.', en: 'New menu icons, lighter background, square frames with URUCHOM-style shadows and a front-facing skin.' } },
-  { ver: '0.15.4', date: '2026-12-18', img: 'img/fx/news-tlo.png', bg: 'green',
-    title: { pl: 'Zywe tlo', en: 'Living background' },
-    text: { pl: 'Kwiatki i trawa kolysza sie na wietrze, spadaja liscie, a w Netherze plynie lawa i unosza sie iskry.', en: 'Flowers and grass sway in the wind, leaves fall, and in the Nether the lava flows and sparks rise.' } },
-  { ver: '0.15.3', date: '2026-12-18', img: 'img/nav/skin.png', bg: 'green',
-    title: { pl: 'Skin w stylu kreskowki', en: 'Cartoon style skin' },
-    text: { pl: 'Kreskowkowe cienie w kolorze tla, nowa poza, mruganie i losowe odruchy postaci.', en: 'Cartoon shading in the colours of the background, a new stance, blinking and random idle moves.' } },
-  { ver: '0.15.2', date: '2026-12-18', img: 'img/nav/board.png', bg: 'gold',
-    title: { pl: 'Kody profili, kilka kont i Tablica', en: 'Profile codes, several accounts and the Board' },
-    text: { pl: 'Udostepniaj profil krotkim kodem, dodaj kilka kont Minecraft, nowe ikonki menu i nowa zakladka Tablica.', en: 'Share a profile with a short code, add several Minecraft accounts, new menu icons and the new Board tab.' } },
-  { ver: '0.15.1', date: '2026-12-18', img: 'img/icon.png', bg: 'blue',
-    title: { pl: 'Odswiezony wyglad i skin 3D', en: 'Refreshed look and 3D skin' },
-    text: { pl: 'Druga warstwa skina w 3D, swiatlo zalezne od tla, nowe profile, skin po nicku, launcher zostaje w tle podczas gry.', en: '3D second skin layer, light that follows the background, new profile page, skin by nick, the launcher stays in the background while playing.' } },
-  { ver: '0.15.0', date: '2026-12-17', img: 'img/shop/v2/skarbiec.png', bg: 'gold',
-    title: { pl: 'Prawdziwy sklep (Tebex)', en: 'Real shop (Tebex)' },
-    text: { pl: 'Pakiety monet kupisz przez Tebex: BLIK, przelew, karta. Saldo, prezent i kody sa na serwerze sklepu.', en: 'Buy coin packs through Tebex: BLIK, bank transfer, card. Balance, gift and codes live on the shop server.' } },
-  { ver: '0.14.1', date: '2026-12-17', img: 'img/icon.png', bg: 'blue',
-    title: { pl: 'Creator Client: nowy wyglad', en: 'Creator Client: new look' },
-    text: { pl: 'Szafka i sklep w grze pod Esc, logo w menu, konto pod social mediami, saldo zamiast sklepu, klik w postac otwiera Szafke.', en: 'Wardrobe and shop in the game under Esc, logo in the menu, account under the socials, balance instead of the shop sign, clicking the character opens the Wardrobe.' } },
-  { ver: '0.14.0', date: '2026-12-17', img: 'img/shop/v2/prezent.png', bg: 'green',
-    title: { pl: 'Nowa Szafka i prezent 250 monet', en: 'New Wardrobe and a 250-coin gift' },
-    text: { pl: 'Szafka z kolorami rzadkosci, przycisk Szafka w menu pauzy w grze, pierwszy prezent daje 250 monet.', en: 'Wardrobe with rarity colours, a Wardrobe button in the in-game pause menu, the first gift gives 250 coins.' } },
-  { ver: '0.11.0', date: '2026-12-16', img: 'img/shop/v2/prezent.png', bg: 'green',
-    title: { pl: 'Mojang zatwierdzil launcher!', en: 'Mojang approved the launcher!' },
-    text: { pl: 'Mozna juz grac. Nowe tlo, serpentyny przy prezencie, ciche dzwieki i wiekszy sklep.', en: 'You can play now. New background, streamers for the gift, quiet sounds and a bigger shop.' } },
-  { ver: '0.10.2', date: '2026-12-16', img: 'img/shop/v2/lock.png', bg: 'gold',
-    title: { pl: 'Kupione oferty z klodka', en: 'Bought offers get a padlock' },
-    text: { pl: 'Kupiona oferta obraca sie, szarzeje i dostaje klodke na 20 minut. Kod ODSWIEZ odblokowuje wszystko.', en: 'A bought offer flips, turns grey and gets a padlock for 20 minutes. The code ODSWIEZ unlocks everything.' } },
-  { ver: '0.10.1', date: '2026-12-16', img: 'img/shop/v2/prezent.png', bg: 'green',
-    title: { pl: 'Animacje i dzwieki', en: 'Animations and sounds' },
-    text: { pl: 'Confetti i obrot karty przy prezencie, dzwieki klikniec, nowe ikonki Discord, YouTube i TikTok.', en: 'Confetti and a card flip for the gift, click sounds, new Discord, YouTube and TikTok icons.' } },
-  { ver: '0.10.0', date: '2026-12-16', img: 'img/shop/v2/skarbiec.png', bg: 'gold',
-    title: { pl: 'Nowy wyglad i nowy sklep', en: 'New look and new shop' },
-    text: { pl: 'Nowy ekran glowny, sklep z darmowym prezentem co 6 godzin i okno informacji.', en: 'A new home screen, a shop with a free gift every 6 hours and an info window.' } },
-  { ver: '0.9.1', date: '2026-12-16', img: 'img/shop/v2/prezent.png', bg: 'green',
-    title: { pl: 'Profile i kody', en: 'Profiles and codes' },
-    text: { pl: 'Profile z wlasnymi ikonkami i kolorami, kody promocyjne do monet, Szafka z zakladkami.', en: 'Profiles with their own icons and colours, promo codes for coins, a Wardrobe with tabs.' } },
-  { ver: '0.8.0', date: '2026-12-16', img: 'img/shop/v2/maly.png', bg: 'blue',
-    title: { pl: 'Nowe guziki i odznaki', en: 'New buttons and badges' },
-    text: { pl: 'Guziki URUCHOM / ZATRZYMAJ i odznaka YouTube lub TikTok przy nicku w grze.', en: 'START / STOP buttons and a YouTube or TikTok badge next to your in-game name.' } },
-  { ver: '0.7.0', date: '2026-12-15', img: 'img/shop/v2/beczka.png', bg: 'purple',
-    title: { pl: 'Wbudowane nagrywanie', en: 'Built-in recording' },
-    text: { pl: 'Nagrywaj gre bez OBS i zapisuj powtorke ostatnich sekund jednym klawiszem.', en: 'Record without OBS and save a replay of the last seconds with one key.' } },
+  { ver: '0.15.36', date: '2026-12-21', cat: 'cosmetics',
+    text: { pl: 'Nowy statrack Glitch: Twoj skin psuje sie jak zepsuty obraz, a na twarzy co jakis czas pojawia sie niebieski ekran albo znak ostrzezenia. Kazdy statrack liczy teraz zabojstwa mobow i graczy. Nowe rzadkosci i ceny: Zwykly 100, Rzadki 250, Bardzo rzadki 500, Epicki 1000, Legendarny 2000 monet.',
+      en: 'New Glitch statrack: your skin breaks up like a bad signal, and now and then a blue screen or a warning sign shows on your face. Every statrack now counts kills of mobs and players. New rarities and prices: Common 100, Rare 250, Very rare 500, Epic 1000, Legendary 2000 coins.' } },
+  { ver: '0.15.36', date: '2026-12-21', cat: 'look',
+    text: { pl: 'Caly klient ma nowa czcionke Minecraft Five Bold z cieniem za literami. Zakladka Co nowego dzieli zmiany na kategorie.',
+      en: 'The whole client uses the Minecraft Five Bold font with a shadow behind the letters. What\'s new now groups the changes by category.' } },
+  { ver: '0.15.36', date: '2026-12-21', cat: 'game',
+    text: { pl: 'Komenda /yt zostala usunieta.', en: 'The /yt command is gone.' } },
 ];
-function newsCard(n, i) {
+function newsCard(n) {
   const lang = state.lang === 'pl' ? 'pl' : 'en';
+  const cat = NEWS_CATS[n.cat] || NEWS_CATS.game;
   const d = new Date(`${n.date}T12:00:00`).toLocaleDateString(lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  const tag = i === 0 ? `<span class="news-new">${esc(t('news.new'))}</span>` : '';
-  return `<article class="news-card"><div class="news-pic ${n.bg}"><img src="${n.img}" alt=""></div><div class="news-body"><div class="news-top"><b>${esc(n.title[lang])}</b>${tag}</div><span class="news-date">v${n.ver} · ${esc(d)}</span><p>${esc(n.text[lang])}</p></div></article>`;
+  const tag = n.ver === NEWS[0].ver ? `<span class="news-new">${esc(t('news.new'))}</span>` : '';
+  return `<article class="news-card"><div class="news-pic ${cat.bg}"><img src="${cat.img}" alt=""></div><div class="news-body"><div class="news-top"><b>${esc(cat[lang])}</b>${tag}</div><span class="news-date">v${n.ver} · ${esc(d)}</span><p>${esc(n.text[lang])}</p></div></article>`;
 }
 function renderNews() {
   $('news-strip').innerHTML = NEWS.slice(0, 2).map(newsCard).join('');
@@ -3298,13 +3180,14 @@ for (const b of document.querySelectorAll('#locker-tabs button')) {
 }
 // ---------- wardrobe (laid out like a cosmetics wardrobe: categories, rarity colours, sections) ----------
 // From the most common to the rarest: the Wardrobe lists them in this order (legendary near the bottom, limited last).
+// Prices in coins: Zwykly 100, Rzadki 250, Bardzo rzadki 500, Epicki 1000, Legendarny 2000.
 const RARITIES = [
   { id: 'default', price: 0 }, // free for everyone
   { id: 'common', price: 100 },
-  { id: 'uncommon', price: 150 },
   { id: 'rare', price: 250 },
-  { id: 'epic', price: 700 },
-  { id: 'legendary', price: 1500 },
+  { id: 'veryrare', price: 500 },
+  { id: 'epic', price: 1000 },
+  { id: 'legendary', price: 2000 },
   { id: 'limited', price: 0 }, // limited edition: only for the first players
 ];
 const COSMETIC_SUBS = ['pets', 'statrack'];
@@ -3315,11 +3198,16 @@ const CATALOG = [
     desc: { pl: 'Mala wersja Ciebie w stylu chibi. Chodzi za Toba w grze. Mozesz dac mu skina dowolnego gracza.', en: 'A tiny chibi version of you that follows you in game. You can give it any player\'s skin.' } },
   // the skin slowly turns to gold with every mob killed (other Creator Client players see it too)
   { id: 'midas', sub: 'statrack', rarity: 'legendary', name: { pl: 'Statrack Midasa', en: 'Midas Statrack' }, midas: true, ready: true,
-    desc: { pl: 'Kazdy zabity mob sie liczy, a Twoj skin powoli staje sie zloty, od dloni az po glowe. Widza to gracze z Creator Client.',
-      en: 'Every mob you kill counts and your skin slowly turns gold, from the hands up to the head. Creator Client players see it.' } },
+    desc: { pl: 'Kazde zabojstwo sie liczy, a Twoj skin powoli staje sie zloty, od dloni az po glowe. Widza to gracze z Creator Client.',
+      en: 'Every kill counts and your skin slowly turns gold, from the hands up to the head. Creator Client players see it.' } },
+  // the skin breaks up like a bad signal, more often with every kill (other Creator Client players see it too)
+  { id: 'glitch', sub: 'statrack', rarity: 'epic', name: { pl: 'Statrack Glitch', en: 'Glitch Statrack' }, glitch: true, ready: true,
+    desc: { pl: 'Twoj skin psuje sie jak zepsuty obraz: przesuniete paski, martwe piksele, niebieski ekran na twarzy. Z kazdym zabojstwem coraz czesciej. Widza to gracze z Creator Client.',
+      en: 'Your skin breaks up like a bad signal: shifted rows, dead pixels, a blue screen on your face. More often with every kill. Creator Client players see it.' } },
 ];
 const wr = { cat: 'cosmetics', sub: null, item: null };
 const rarityPrice = (r) => (RARITIES.find((x) => x.id === r) || RARITIES[4]).price;
+const glitchKills = () => (state.settings && Number(state.settings.glitchKills)) || 0;
 const wornPet = () => (state.settings && state.settings.pet === 'chibi' ? 'chibi' : '');
 const slotOf = (it) => (it.sub === 'pets' ? 'pet' : 'statrack');
 const isWorn = (it) => Boolean(it.ready && state.settings && state.settings[slotOf(it)] === it.id);
@@ -3452,11 +3340,28 @@ function midasCardUrl() {
   }
   return midasCardImg.url;
 }
+// the Glitch card: you, glitching (a blue screen on the face, shifted rows, split colours)
+let glitchCardImg = { key: '', url: '' };
+function glitchCardUrl() {
+  const skin = activeSkin();
+  const key = `${skin.slim}|${skin.dataUrl}`;
+  if (glitchCardImg.key !== key) {
+    glitchCardImg = { key, url: glitchCardImg.url };
+    glitchCard(skin.dataUrl, skin.slim)
+      .then((url) => {
+        if (glitchCardImg.key !== key) return;
+        glitchCardImg.url = url;
+        for (const img of document.querySelectorAll('[data-item="glitch"] .wr-img')) img.src = url;
+      })
+      .catch(() => {});
+  }
+  return glitchCardImg.url;
+}
 function wrCard(it) {
   const lang = state.lang === 'pl' ? 'pl' : 'en';
   const worn = isWorn(it);
-  const img = it.chibi ? chibiCardUrl() : it.midas ? midasCardUrl() : it.img;
-  const art = it.img || it.chibi || it.midas ? `<img class="wr-img${it.chibi || it.midas ? ' wr-chibi' : ''}" src="${img}" alt="">` : '<span class="wr-q">?</span>';
+  const img = it.chibi ? chibiCardUrl() : it.midas ? midasCardUrl() : it.glitch ? glitchCardUrl() : it.img;
+  const art = it.img || it.chibi || it.midas || it.glitch ? `<img class="wr-img${it.chibi || it.midas || it.glitch ? ' wr-chibi' : ''}" src="${img}" alt="">` : '<span class="wr-q">?</span>';
   const price = it.ready
     ? `<span class="wr-price${worn ? ' worn' : ''}">${esc(t(worn ? 'wr.worn' : 'wr.free'))}</span>`
     : `<span class="wr-price"><img src="img/shop/dollar.png" alt="">${rarityPrice(it.rarity).toLocaleString('pl-PL')}</span>`;
@@ -3488,7 +3393,12 @@ function paintBuy() {
   btn.textContent = !it.ready ? t('locker.soon') : isWorn(it) ? t('wr.takeOff') : t('wr.wear');
   // Midas: kills, gold level and how far the next level is
   const extra = $('wr-buy-extra');
-  extra.hidden = !it.midas;
+  extra.hidden = !it.midas && !it.glitch;
+  if (it.glitch) {
+    const k = glitchKills();
+    const l = glitchStage(k);
+    extra.textContent = `${t('wr.glitchStats', { kills: k, stage: l, max: GLITCH_STAGES.length })} · ${l >= GLITCH_STAGES.length ? t('wr.glitchMax') : t('wr.glitchNext', { n: GLITCH_STAGES[l] - k })}`;
+  }
   if (it.midas) {
     const k = midasKills();
     const l = midasLevel(k);
@@ -3545,9 +3455,12 @@ async function updatePreviewMidas() {
   const viewer = state.previewer;
   if (!viewer) return;
   const sel = CATALOG.find((x) => x.id === wr.item);
-  const on = currentView === 'skin' && wr.cat === 'cosmetics' && !(sel && sel.chibi) && Boolean((sel && sel.midas) || (state.settings && state.settings.statrack === 'midas'));
+  const worn = state.settings && state.settings.statrack;
+  // which statrack the preview shows: the chosen card, else the one worn
+  const kind = sel && sel.midas ? 'midas' : sel && sel.glitch ? 'glitch' : !sel && (worn === 'midas' || worn === 'glitch') ? worn : sel && !sel.chibi && (worn === 'midas' || worn === 'glitch') ? worn : '';
+  const on = currentView === 'skin' && wr.cat === 'cosmetics' && !(sel && sel.chibi) && Boolean(kind);
   const skin = activeSkin();
-  const key = on ? `${skin.slim}|${skin.dataUrl}` : '';
+  const key = on ? `${kind}|${skin.slim}|${skin.dataUrl}` : '';
   if (key === midasAnim.key) return;
   const wasOn = Boolean(midasAnim.key);
   stopMidasAnim();
@@ -3575,7 +3488,8 @@ async function updatePreviewMidas() {
     midasAnim.lastFrame = now;
     const sec = (now - midasAnim.start) / 1000;
     const p = midasCycleProgress(sec);
-    gildPixels(midasAnim.src, midasAnim.img.data, p, sec);
+    if (kind === 'glitch') glitchPixels(midasAnim.src, midasAnim.img.data, p, sec);
+    else gildPixels(midasAnim.src, midasAnim.img.data, p, sec);
     g.putImageData(midasAnim.img, 0, 0);
     viewer.skinTexture.needsUpdate = true;
     // the 3D outer layer is made of small blocks with their own colours: refresh it a few times a second
@@ -3584,10 +3498,16 @@ async function updatePreviewMidas() {
       voxelizeOuterLayer(viewer);
       toonify(viewer);
     }
-    const l = Math.floor(p * MIDAS_LEVELS.length + 0.001);
     const box = $('midas-stage');
     box.hidden = false;
-    box.textContent = l === 0 ? t('wr.midasStage0') : t('wr.midasStage', { level: l, max: MIDAS_LEVELS.length, kills: MIDAS_LEVELS[l - 1] });
+    box.classList.toggle('glitch', kind === 'glitch');
+    if (kind === 'glitch') {
+      const l = glitchStage(Math.round(p * GLITCH_FULL));
+      box.textContent = p <= 0 ? t('wr.glitchStage0') : t('wr.glitchStage', { stage: Math.max(1, l), max: GLITCH_STAGES.length, kills: GLITCH_STAGES[Math.max(1, l) - 1] });
+    } else {
+      const l = Math.floor(p * MIDAS_LEVELS.length + 0.001);
+      box.textContent = l === 0 ? t('wr.midasStage0') : t('wr.midasStage', { level: l, max: MIDAS_LEVELS.length, kills: MIDAS_LEVELS[l - 1] });
+    }
   };
   midasAnim.raf = requestAnimationFrame(frame);
 }

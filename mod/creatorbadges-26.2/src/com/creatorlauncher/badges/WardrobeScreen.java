@@ -187,6 +187,8 @@ public final class WardrobeScreen extends Screen {
          if (it.ready()) {
             if (it.id().equals("midas")) {
                this.drawMidas(g, cx + 25, cy + 2);
+            } else if (it.id().equals("glitch")) {
+               this.drawGlitch(g, cx + 25, cy + 2);
             } else {
                this.drawChibi(g, cx + 25, cy + 2);
             }
@@ -207,16 +209,18 @@ public final class WardrobeScreen extends Screen {
       int infoTop = this.y0 + this.ph - 128;
       // Midas chosen or worn: like a progressive skin, your preview runs through the gold stages every ~5 s
       boolean chibiShow = this.selected != null && this.selected.id().equals("chibi");
-      boolean midasShow = !chibiShow && (this.selected != null && this.selected.id().equals("midas") || Midas.worn());
+      boolean glitchShow = !chibiShow && (this.selected != null && this.selected.id().equals("glitch") || this.selected == null && Glitch.worn());
+      boolean midasShow = !chibiShow && !glitchShow && (this.selected != null && this.selected.id().equals("midas") || Midas.worn());
       float stageProgress = -1.0F;
-      if (midasShow) {
+      if (midasShow || glitchShow) {
          // 0.6 s plain, 4.4 s smoothly to all gold, 1.5 s all gold, again
          float t = System.currentTimeMillis() % 6500L / 1000.0F;
          float k = Math.max(0.0F, Math.min(1.0F, (t - 0.6F) / 4.4F));
          stageProgress = k * k * (3.0F - 2.0F * k);
       }
 
-      Midas.previewProgress = stageProgress;
+      Midas.previewProgress = midasShow ? stageProgress : -1.0F;
+      Glitch.previewProgress = glitchShow ? stageProgress : -1.0F;
       if (this.minecraft != null && this.selected != null && this.selected.id().equals("chibi")) {
          // the chibi chosen: show it big instead of your character
          com.creatorlauncher.badges.pet.ChibiClient.drawGui(g, rx + RIGHT / 2, infoTop - 8, Math.max(40, infoTop - 8 - (this.y0 + 30)));
@@ -224,6 +228,16 @@ public final class WardrobeScreen extends Screen {
          InventoryScreen.extractEntityInInventoryFollowsMouse(
             g, rx + 5, this.y0 + 28, rx + RIGHT - 5, infoTop - 4, 30, 0.0625F, mouseX, mouseY, this.minecraft.player
          );
+      }
+
+      if (glitchShow && stageProgress >= 0.0F) {
+         int l = Glitch.stage((int)(stageProgress * Glitch.FULL + 0.5F));
+         Component stage = stageProgress <= 0.0F
+            ? Component.translatable("creatorbadges.glitch.stage0")
+            : Component.translatable("creatorbadges.glitch.stage", Math.max(1, l), Glitch.STAGES.length);
+         int sw = this.font.width(stage) + 8;
+         g.fill(rx + RIGHT / 2 - sw / 2, infoTop - 16, rx + RIGHT / 2 + sw / 2, infoTop - 5, 0xAA000000);
+         g.centeredText(this.font, stage, rx + RIGHT / 2, infoTop - 14, 0xFFFF6AD5);
       }
 
       if (midasShow && stageProgress >= 0.0F) {
@@ -254,6 +268,17 @@ public final class WardrobeScreen extends Screen {
          List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>(this.font.split(Component.translatable(this.selected.descKey()), bx1 - bx0 - 8));
          if (r == Cosmetics.Rarity.LIMITED) {
             lines.addAll(this.font.split(Component.translatable("creatorbadges.limitedNote").withColor(r.color & 0xFFFFFF), bx1 - bx0 - 8));
+         }
+
+         if (this.selected.id().equals("glitch")) {
+            int kills = LauncherLink.glitchKills();
+            int st = Glitch.stage(kills);
+            List<net.minecraft.util.FormattedCharSequence> top = new ArrayList<>(this.font.split(Component.translatable("creatorbadges.glitch.stats", kills, st, Glitch.STAGES.length).withColor(0xFF6AD5), bx1 - bx0 - 8));
+            top.addAll(this.font.split((st >= Glitch.STAGES.length
+                  ? Component.translatable("creatorbadges.glitch.max")
+                  : Component.translatable("creatorbadges.glitch.next", Glitch.STAGES[st] - kills))
+               .withColor(0x2BE8FF), bx1 - bx0 - 8));
+            lines.addAll(0, top);
          }
 
          if (this.selected.id().equals("midas")) {
@@ -323,6 +348,16 @@ public final class WardrobeScreen extends Screen {
    }
 
    private static final java.util.UUID CARD = java.util.UUID.nameUUIDFromBytes("creatorbadges-midas-card".getBytes());
+   private static final java.util.UUID GLITCH_CARD = java.util.UUID.nameUUIDFromBytes("creatorbadges-glitch-card".getBytes());
+
+   /** The Glitch card: you, glitching at stage III (the shader animates it). */
+   private void drawGlitch(GuiGraphicsExtractor g, int mx, int top) {
+      if (this.minecraft != null) {
+         PlayerSkin s = mySkin();
+         Identifier marked = Glitch.card(GLITCH_CARD, this.minecraft.getUser().getProfileId(), this.myPlainSkin(s), 0.6F);
+         this.drawFigure(g, mx, top, marked != null ? marked : s.body().texturePath(), s.model() == PlayerModelType.SLIM);
+      }
+   }
 
    private PlayerSkin mySkin() {
       // in the main menu there is no player yet: the default skin for your account stands in
@@ -419,6 +454,7 @@ public final class WardrobeScreen extends Screen {
    public void removed() {
       // back to your real gold level once the Wardrobe closes
       Midas.previewProgress = -1.0F;
+      Glitch.previewProgress = -1.0F;
       super.removed();
    }
 }

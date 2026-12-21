@@ -329,11 +329,10 @@
   "wr.chibiNickSet": "Ustaw",
   "wr.chibiNickBad": "Nie ma takiego gracza.",
   "settings.uiSounds": "Dzwieki klikniec i animacji",
-  "rarity.legendary": "Legendarne",
-  "rarity.epic": "Epickie",
-  "rarity.rare": "Rzadkie",
-  "rarity.uncommon": "Niepospolite",
-  "rarity.common": "Pospolite",
+  "rarity.legendary": "Legendarny",
+  "rarity.epic": "Epicki",
+  "rarity.rare": "Rzadki",
+  "rarity.common": "Zwykly",
   "rarity.default": "Domyslne",
   "rarity.limited": "Edycja limitowana",
   "wr.limitedNote": "Dla pierwszych graczy",
@@ -415,5 +414,11 @@
   "wr.takeOff": "Zdejmij",
   "wr.available": "Do zalozenia",
   "settings.music": "Muzyka w tle",
-  "settings.musicVolume": "Glosnosc muzyki"
+  "settings.musicVolume": "Glosnosc muzyki",
+  "rarity.veryrare": "Bardzo rzadki",
+  "wr.glitchStats": "Zabojstwa: {kills} · Etap: {stage}/{max}",
+  "wr.glitchNext": "nastepny etap za {n}",
+  "wr.glitchMax": "pelny glitch!",
+  "wr.glitchStage0": "Podglad: bez glitcha",
+  "wr.glitchStage": "Podglad: etap {stage}/{max} ({kills} zabojstw)"
 }

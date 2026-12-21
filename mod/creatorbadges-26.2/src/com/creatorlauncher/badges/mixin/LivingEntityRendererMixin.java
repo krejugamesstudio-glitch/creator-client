@@ -18,7 +18,12 @@ public abstract class LivingEntityRendererMixin {
    private void creatorbadges$midasMetal(LivingEntityRenderState state, boolean bodyVisible, boolean translucent, boolean glowing,
       CallbackInfoReturnable<RenderType> cir) {
       if (cir.getReturnValue() != null && !translucent && state instanceof AvatarRenderState) {
-         RenderType metal = MidasRender.typeFor(((LivingEntityRenderer)(Object)this).getTextureLocation(state));
+         net.minecraft.resources.Identifier tex = ((LivingEntityRenderer)(Object)this).getTextureLocation(state);
+         RenderType metal = MidasRender.typeFor(tex);
+         if (metal == null) {
+            metal = com.creatorlauncher.badges.GlitchRender.typeFor(tex);
+         }
+
          if (metal != null) {
             cir.setReturnValue(metal);
          }

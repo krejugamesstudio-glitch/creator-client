@@ -1,4 +1,12 @@
 @font-face {
+  /* Minecraft Five Bold (AngelloENF2, SIL Open Font License 1.1, see img/minecraft-five-bold-LICENSE.txt): the font of
+     the whole launcher. Its capitals are a full em tall, so it is scaled down to match normal text sizes.
+     It has no Polish letters except ó: those come from Pixelify (CreatorPixelPL). */
+  font-family: 'MC5';
+  src: url('img/minecraft-five-bold.otf') format('opentype');
+  size-adjust: 70%;
+}
+@font-face {
   font-family: 'CreatorPixelDark';
   src: url('img/creator-pixel-black.ttf') format('truetype');
   unicode-range: U+0020-007E, U+00A0-00D2, U+00D4-00F2, U+00F4-00FF, U+2010-2027;
@@ -68,7 +76,8 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif;
+  text-shadow: 0.14em 0.14em 0 rgba(0,0,0,.45);
+  font-family: 'MC5', 'CreatorPixelPL', sans-serif;
   font-size: 14px;
   overflow: hidden;
   user-select: none;
@@ -77,7 +86,7 @@ button, select, input { font-family: inherit; font-size: inherit; color: inherit
 img { image-rendering: pixelated; }
 [hidden] { display: none !important; }
 /* The pixel font is only used where it is big enough to stay readable. */
-.pixel, .brand span, .login-card h1, .settings h2, .nameplate #player-name, .play .label, .btn-primary { font-family: 'Pixelify', 'Segoe UI', sans-serif; }
+.pixel, .brand span, .login-card h1, .settings h2, .nameplate #player-name, .play .label, .btn-primary { font-family: 'MC5', 'CreatorPixelPL', sans-serif; }
 
 #app { height: 100vh; display: flex; flex-direction: column; }
 
@@ -263,7 +272,7 @@ input[type=range] { width: 100%; accent-color: var(--green); }
 }
 #skin-preview { width: 340px; height: 440px; }
 .skin-controls { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; align-self: start; }
-.skin-controls h2 { margin: 0; font-size: 30px; font-weight: 400; font-family: 'Pixelify', 'Segoe UI', sans-serif; }
+.skin-controls h2 { margin: 0; font-size: 30px; font-weight: 400; font-family: 'MC5', 'CreatorPixelPL', sans-serif; }
 .skin-controls p { margin: 0; line-height: 1.45; }
 .skin-controls .btn-primary { margin: 0; font-size: 18px; }
 .skin-controls .btn-primary:disabled { cursor: not-allowed; }
@@ -278,7 +287,7 @@ input[type=range] { width: 100%; accent-color: var(--green); }
 .mods-layout { display: grid; grid-template-columns: 1fr 320px; gap: 22px; height: 100%; min-height: 0; }
 .mods-browse { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .mods-head { display: flex; align-items: center; gap: 12px; }
-.mods-head h2, .rec-main h2 { margin: 0; font-size: 30px; font-weight: 400; font-family: 'Pixelify', 'Segoe UI', sans-serif; }
+.mods-head h2, .rec-main h2 { margin: 0; font-size: 30px; font-weight: 400; font-family: 'MC5', 'CreatorPixelPL', sans-serif; }
 .version-chip { background: var(--panel-hi); border: 2px solid #000; padding: 3px 9px; font-size: 12px; color: var(--muted); }
 #mods-search {
   background: #0f1217; border: 2px solid #000; box-shadow: inset 0 0 0 2px var(--line);
@@ -325,7 +334,7 @@ input[type=range] { width: 100%; accent-color: var(--green); }
 .rec-settings .row { padding: 8px 0; }
 .keys { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; }
 .keys div { display: flex; align-items: center; gap: 10px; }
-kbd { font-family: 'Pixelify', monospace; background: var(--panel-hi); border: 2px solid #000; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); padding: 3px 8px; min-width: 38px; text-align: center; }
+kbd { font-family: 'MC5', 'CreatorPixelPL'; background: var(--panel-hi); border: 2px solid #000; box-shadow: inset 0 -3px 0 rgba(0,0,0,.35); padding: 3px 8px; min-width: 38px; text-align: center; }
 
 /* ---------- Discord button (title bar): just the logo ---------- */
 .discord-btn {
@@ -350,7 +359,7 @@ kbd { font-family: 'Pixelify', monospace; background: var(--panel-hi); border: 2
 /* ---------- linked accounts ---------- */
 .settings-layout { display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 22px; align-items: start; }
 .socials { padding: 22px 24px; }
-.socials h2 { margin: 0 0 6px; font-size: 30px; font-weight: 400; font-family: 'Pixelify', 'Segoe UI', sans-serif; }
+.socials h2 { margin: 0 0 6px; font-size: 30px; font-weight: 400; font-family: 'MC5', 'CreatorPixelPL', sans-serif; }
 .socials > p { margin: 0 0 14px; line-height: 1.45; }
 .social-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 2px solid #12151b; }
 .social-row img { width: 40px; height: 40px; image-rendering: auto; }
@@ -374,7 +383,7 @@ kbd { font-family: 'Pixelify', monospace; background: var(--panel-hi); border: 2
 /* ---------- official launcher ---------- */
 .side-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .official { padding: 22px 24px; }
-.official h2 { margin: 0 0 6px; font-size: 26px; font-weight: 400; font-family: 'Pixelify', 'Segoe UI', sans-serif; }
+.official h2 { margin: 0 0 6px; font-size: 26px; font-weight: 400; font-family: 'MC5', 'CreatorPixelPL', sans-serif; }
 .official > p { margin: 0 0 12px; line-height: 1.45; }
 .official-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .official-form input, .promo-row input {
@@ -412,7 +421,7 @@ body { background: #121418; }
   box-shadow: inset 3px 3px 0 var(--bevel-hi), inset -3px -3px 0 var(--bevel-lo), 0 4px 0 rgba(0, 0, 0, .45);
 }
 .navbtn span, .btn, .btn-primary, .segmented button, .acc-text b, .skin-library h3, .mods-installed h3, .rec-settings h3, .field > label:first-child, .tag {
-  font-family: 'Pixelify', 'Segoe UI', sans-serif;
+  font-family: 'MC5', 'CreatorPixelPL', sans-serif;
 }
 .navbtn span { font-size: 13px; }
 .navbtn.active { background: var(--panel-hi); box-shadow: inset 4px 0 0 var(--green), inset -3px -3px 0 var(--bevel-lo); }
@@ -478,7 +487,7 @@ select, #mods-search, .official-form input, .social-form input, .promo-row input
 /* ---------- skin library ---------- */
 .skin-layout { grid-template-columns: 330px 1fr; align-items: start; }
 .skin-preview { flex-direction: column; gap: 10px; padding: 16px; background: var(--panel); }
-.skin-preview .nametag { font-family: 'Pixelify', sans-serif; font-size: 20px; background: rgba(0,0,0,.45); padding: 3px 10px; }
+.skin-preview .nametag { font-family: 'MC5', 'CreatorPixelPL', sans-serif; font-size: 20px; background: rgba(0,0,0,.45); padding: 3px 10px; }
 #skin-preview { width: 300px; height: 400px; cursor: grab; }
 .skin-preview .segmented { width: 100%; }
 .skin-preview .btn-primary { margin: 0; font-size: 17px; }
@@ -496,7 +505,7 @@ select, #mods-search, .official-form input, .social-form input, .promo-row input
 .skin-tile canvas { width: 56px; height: 112px; image-rendering: pixelated; }
 .skin-tile.on { box-shadow: inset 0 0 0 3px var(--green); }
 .skin-tile.on::after { content: '✔'; position: absolute; top: 6px; right: 8px; color: var(--green-hi); font-size: 14px; }
-.skin-tile.add b { font-size: 30px; font-weight: 400; font-family: 'Pixelify', sans-serif; }
+.skin-tile.add b { font-size: 30px; font-weight: 400; font-family: 'MC5', 'CreatorPixelPL', sans-serif; }
 .skin-tile.add span { font-size: 12.5px; color: var(--muted); }
 .tile-x { position: absolute; top: 4px; left: 6px; font-size: 12px; color: var(--muted); padding: 1px 4px; }
 .tile-x:hover { background: var(--red); color: #fff; }
@@ -505,7 +514,7 @@ select, #mods-search, .official-form input, .social-form input, .promo-row input
 body, button, select, input, .pixel, .brand span, .login-card h1, .settings h2, .socials h2, .official h2, .mods-head h2, .rec-main h2, .skin-controls h2,
 .nameplate #player-name, .play .label, .btn-primary, .btn, .navbtn span, .segmented button, .acc-text b, .skin-library h3, .mods-installed h3,
 .rec-settings h3, .field > label:first-child, .tag, .skin-preview .nametag, kbd {
-  font-family: 'CreatorPixel', 'CreatorPixelPL', 'Segoe UI', sans-serif;
+  font-family: 'MC5', 'CreatorPixelPL', sans-serif;
 }
 body { font-size: 15px; letter-spacing: .2px; }
 .small, .muted.small, .hint { font-size: 13px; }
@@ -695,7 +704,7 @@ body.modal-open .layout, body.modal-open .titlebar .brand { filter: blur(4px) br
 .pnav:hover { color: var(--text); }
 .pnav.active .p-icon { outline: 3px solid var(--green); outline-offset: 1px; }
 .p-icon { display: grid; place-items: center; color: #fff; border: 3px solid #000; flex: none;
-  box-shadow: inset 3px 3px 0 rgba(255,255,255,.28), inset -3px -3px 0 rgba(0,0,0,.3); text-shadow: 2px 2px 0 rgba(0,0,0,.45); font-family: 'CreatorPixel', 'CreatorPixelPL', sans-serif; }
+  box-shadow: inset 3px 3px 0 rgba(255,255,255,.28), inset -3px -3px 0 rgba(0,0,0,.3); text-shadow: 2px 2px 0 rgba(0,0,0,.45); font-family: 'MC5', 'CreatorPixelPL', sans-serif; }
 .p-icon.plus { width: 34px; height: 34px; background: #2a2e36; font-size: 22px; color: var(--muted); }
 #nav-profiles.open { color: var(--text); }
 
@@ -842,7 +851,7 @@ body, #app { background: #262626; }
   flex-direction: row; justify-content: flex-start; gap: 12px; width: 100%; height: 50px; padding: 0 14px;
   border-left: 4px solid transparent; color: #e8e8e8; font-size: 15px; text-align: left; box-shadow: none;
 }
-.sidebar .navbtn span { font-size: 15px; font-family: 'CreatorPixel', 'CreatorPixelPL', sans-serif; text-shadow: 2px 2px 0 rgba(0,0,0,.45); }
+.sidebar .navbtn span { font-size: 15px; font-family: 'MC5', 'CreatorPixelPL', sans-serif; text-shadow: 2px 2px 0 rgba(0,0,0,.45); }
 .sidebar .navbtn:hover:not(:disabled) { background: #2c2c2c; }
 .sidebar .navbtn.active { background: #3a3a3a; border-left-color: #fff; box-shadow: none; color: #fff; }
 .sidebar .navbtn svg {
@@ -1135,7 +1144,7 @@ body, #app { background: #262626; }
 .promo-err { z-index: 3; }
 .promo-field.err input::placeholder { color: transparent; }
 /* red version of our pixel font: same glyphs, palette colour 1 (the white face) swapped for red */
-@font-palette-values --cp-red { font-family: 'CreatorPixel'; override-colors: 1 #ff3b3b; }
+@font-palette-values --cp-red { font-family: 'MC5', 'CreatorPixelPL'; override-colors: 1 #ff3b3b; }
 .promo-err { font-palette: --cp-red; color: #ff3b3b; }
 
 /* ---------- 0.11.1: backgrounds you can switch (birch is the default) ---------- */
@@ -1226,7 +1235,7 @@ main > .home-head[hidden] { display: none; }
 .gain-label { position: fixed; z-index: 310; pointer-events: none; font-size: 30px; font-weight: 400; white-space: nowrap; }
 .gain-label.up { font-palette: --cp-gold; color: #ffd23f; }
 .gain-label.down { font-palette: --cp-red; color: #ff3b3b; }
-@font-palette-values --cp-gold { font-family: 'CreatorPixel'; override-colors: 1 #ffd23f; }
+@font-palette-values --cp-gold { font-family: 'MC5', 'CreatorPixelPL'; override-colors: 1 #ffd23f; }
 .gain-spark { position: fixed; z-index: 305; width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #ffd23f; box-shadow: 0 0 6px #ffe680; pointer-events: none; }
 
 /* ranking page */
@@ -1353,7 +1362,7 @@ main > .home-head { align-items: center; padding: 0 22px; }
 .coin-balance { transition: color .25s; }
 .coin-balance.up { color: #4fe36a !important; font-palette: --cp-green; }
 .coin-balance.down { color: #ff4b4b !important; font-palette: --cp-red; }
-@font-palette-values --cp-green { font-family: 'CreatorPixel'; override-colors: 1 #4fe36a; }
+@font-palette-values --cp-green { font-family: 'MC5', 'CreatorPixelPL'; override-colors: 1 #4fe36a; }
 .shop2-balance.gain, .shop2-balance.loss, .balance.gain { animation: none; }
 /* much bigger skin on the home screen (feet go behind the play button) */
 #view-home { grid-template-rows: minmax(0, 1fr) 62px 96px 26px; }
@@ -1374,9 +1383,9 @@ main > .home-head { align-items: center; padding: 0 22px; }
 .wr-cat.c-featured { color: #4aa3ff; } .wr-cat.c-outfits { color: #45d3ff; } .wr-cat.c-skins { color: #5ee36a; } .wr-cat.c-emotes { color: #ffd23f; } .wr-cat.c-cosmetics { color: #ff9f1c; }
 .wr-cat span { font-palette: inherit; }
 .wr-cat.c-featured span { font-palette: --cp-blue; } .wr-cat.c-outfits span { font-palette: --cp-cyan; } .wr-cat.c-skins span { font-palette: --cp-green; } .wr-cat.c-emotes span { font-palette: --cp-gold; } .wr-cat.c-cosmetics span { font-palette: --cp-orange; }
-@font-palette-values --cp-blue { font-family: 'CreatorPixel'; override-colors: 1 #4aa3ff; }
-@font-palette-values --cp-cyan { font-family: 'CreatorPixel'; override-colors: 1 #45d3ff; }
-@font-palette-values --cp-orange { font-family: 'CreatorPixel'; override-colors: 1 #ff9f1c; }
+@font-palette-values --cp-blue { font-family: 'MC5', 'CreatorPixelPL'; override-colors: 1 #4aa3ff; }
+@font-palette-values --cp-cyan { font-family: 'MC5', 'CreatorPixelPL'; override-colors: 1 #45d3ff; }
+@font-palette-values --cp-orange { font-family: 'MC5', 'CreatorPixelPL'; override-colors: 1 #ff9f1c; }
 .wr-subs { display: flex; flex-direction: column; padding: 4px 0 10px; }
 .wr-subs[hidden] { display: none; }
 .wr-sub { height: 32px; padding: 0 18px 0 30px; border: 0; background: none; color: #bdbdbd; text-align: left; font-size: 15px; cursor: pointer; transition: color .15s, padding .2s; }
@@ -1431,7 +1440,7 @@ main > .home-head { align-items: center; padding: 0 22px; }
 /* sidebar: logo + "Creator Client" where the account used to be */
 .side-brand { height: 76px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 2px solid #111; background: #1a1a1a; }
 .side-brand img { width: 46px; height: 46px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.45)); }
-.side-brand span { font-family: 'CreatorPixel', 'CreatorPixelPL', sans-serif; font-size: 21px; line-height: 1.05; color: #fff; text-transform: uppercase; text-shadow: 2px 2px 0 rgba(0,0,0,.45); }
+.side-brand span { font-family: 'MC5', 'CreatorPixelPL', sans-serif; font-size: 21px; line-height: 1.05; color: #fff; text-transform: uppercase; text-shadow: 2px 2px 0 rgba(0,0,0,.45); }
 /* account: top right of the home screen, right under the social icons */
 .hero .account-select { position: absolute; top: 12px; right: 18px; left: auto; width: 230px; z-index: 6; }
 .hero .acc-btn { height: 52px; padding: 0 12px; gap: 10px; background: rgba(20,20,20,.82); border: 3px solid #000; box-shadow: 3px 3px 0 rgba(0,0,0,.35); border-radius: 0; }
@@ -1857,7 +1866,7 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 #btn-login {
   display: flex; align-items: center; justify-content: center; gap: 12px;
   width: 100%; margin: 8px 0 14px; padding: 16px 18px; cursor: pointer;
-  font-family: 'Pixelify','Segoe UI',sans-serif; font-size: 21px; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.4);
+  font-family: 'MC5', 'CreatorPixelPL', sans-serif; font-size: 21px; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.4);
   background: #3faa46 !important; border: 4px solid #000 !important; border-radius: 0 !important;
   box-shadow: inset 4px 4px 0 rgba(255,255,255,.28), inset -4px -5px 0 rgba(0,0,0,.33), 5px 5px 0 rgba(0,0,0,.5) !important;
   transition: transform .1s, filter .12s;
@@ -2043,8 +2052,8 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 /* ================= rarity tags: pixel bars with the name in capitals (gold LEGENDARNE, grey DOMYSLNE, ...) ================= */
 .wr-item.r-legendary, .wr-buy.r-legendary { --rc: #f2b01e; }
 .wr-item.r-epic, .wr-buy.r-epic { --rc: #a33ee8; }
-.wr-item.r-rare, .wr-buy.r-rare { --rc: #3a6cf0; }
-.wr-item.r-uncommon, .wr-buy.r-uncommon { --rc: #3cbf3c; }
+.wr-item.r-veryrare, .wr-buy.r-veryrare { --rc: #3a6cf0; }
+.wr-item.r-rare, .wr-buy.r-rare { --rc: #3cbf3c; }
 .wr-item.r-common, .wr-buy.r-common { --rc: #b9b9b9; }
 .wr-item.r-default, .wr-buy.r-default { --rc: #8a8a8a; }
 .wr-item.r-limited, .wr-buy.r-limited { --rc: #19b7a6; }
@@ -2055,8 +2064,8 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 .rtag::before { content: ""; flex: none; width: 4px; height: 4px; background: rgba(255,255,255,.8); box-shadow: 1px 1px 0 rgba(0,0,0,.35); }
 .rtag.r-legendary { --tc: #e09a12; }
 .rtag.r-epic { --tc: #9636d8; }
-.rtag.r-rare { --tc: #3260e0; }
-.rtag.r-uncommon { --tc: #32a536; }
+.rtag.r-veryrare { --tc: #3260e0; }
+.rtag.r-rare { --tc: #32a536; }
 .rtag.r-common { --tc: #a3a3a3; }
 .rtag.r-default { --tc: #767676; }
 .rtag.r-limited { --tc: #13a596; }
@@ -2120,3 +2129,12 @@ body.quiet *, body.quiet *::before, body.quiet *::after { animation-play-state: 
 }
 @keyframes logo-shine { 0% { background-position: 130% 0; } 24% { background-position: -30% 0; } 100% { background-position: -30% 0; } }
 @media (prefers-reduced-motion: reduce) { .logo-glass::after { animation: none; opacity: 0; } }
+
+/* Glitch preview label: magenta with a cyan split */
+.midas-stage.glitch { color: #ff6ad5; text-shadow: -1px 0 0 rgba(43,232,255,.8), 1px 0 0 rgba(255,43,208,.6); }
+
+/* Minecraft Five Bold is wider than the old pixel font: smaller sidebar labels, and the full news text on the news page */
+.sidebar .nav-main .navbtn span { font-size: 17px; letter-spacing: 0.5px; }
+.sidebar .nav-bottom .navbtn span { font-size: 14px; letter-spacing: 0.5px; }
+.news-list .news-card { height: auto; min-height: 120px; }
+.news-list .news-body { padding: 12px 16px; }

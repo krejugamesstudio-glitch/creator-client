@@ -27,6 +27,7 @@ public final class LauncherLink {
    private static volatile String statrack = "";
    private static volatile String chibiNick = "";
    private static volatile int midasKills;
+   private static volatile int glitchKills;
    private static volatile String cosmeticsUrl = "";
    private static volatile boolean offline;
    private static volatile LauncherLink.Settings settings;
@@ -139,6 +140,10 @@ public final class LauncherLink {
       return midasKills;
    }
 
+   public static int glitchKills() {
+      return glitchKills;
+   }
+
    /** The cosmetics server that shares the Midas gold with other players ("" = not set up). */
    public static String cosmeticsUrl() {
       return cosmeticsUrl;
@@ -160,6 +165,10 @@ public final class LauncherLink {
 
          if (o.has("midasKills")) {
             midasKills = Math.max(midasKills, o.get("midasKills").getAsInt());
+         }
+
+         if (o.has("glitchKills")) {
+            glitchKills = Math.max(glitchKills, o.get("glitchKills").getAsInt());
          }
 
          if (o.has("cosmeticsUrl")) {
@@ -191,12 +200,25 @@ public final class LauncherLink {
       });
    }
 
-   /** One more mob killed with Midas on: counted at once here, saved by the launcher. */
-   public static void addMidasKill() {
-      midasKills++;
-      call("POST", "/midas?add=1").thenAccept(o -> {
-         if (o != null && o.has("midasKills")) {
-            midasKills = Math.max(midasKills, o.get("midasKills").getAsInt());
+   /** One more kill for the statrack worn: counted at once here, saved by the launcher. */
+   public static void addKill() {
+      if ("glitch".equals(statrack)) {
+         glitchKills++;
+      } else if ("midas".equals(statrack)) {
+         midasKills++;
+      } else {
+         return;
+      }
+
+      call("POST", "/kill?add=1").thenAccept(o -> {
+         if (o != null) {
+            if (o.has("midasKills")) {
+               midasKills = Math.max(midasKills, o.get("midasKills").getAsInt());
+            }
+
+            if (o.has("glitchKills")) {
+               glitchKills = Math.max(glitchKills, o.get("glitchKills").getAsInt());
+            }
          }
       });
    }

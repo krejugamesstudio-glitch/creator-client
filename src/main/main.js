@@ -84,6 +84,8 @@ function loadConfig() {
 }
 const CONFIG = loadConfig();
 // The cosmetics server (shares the Midas gold between players). Set in config.json, or the default worker address.
+// the statracks there are (each counts its own kills)
+const STATRACKS = ['midas', 'glitch'];
 const cosmetics = require('../core/cosmetics').createCosmetics({
   serverUrl: (CONFIG.cosmetics && CONFIG.cosmetics.serverUrl) || 'https://creator-cosmetics.creatorclient.workers.dev',
 });
@@ -143,9 +145,10 @@ function readSettings() {
     musicVolume: 30, // 0-100 (100 is still quiet: background level)
     showOwnBadge: true,
     pet: '', // the pet worn in the game ('chibi' or ''; the puppy is left out for now)
-    statrack: '', // the statrack worn ('midas' or '')
+    statrack: '', // the statrack worn ('midas', 'glitch' or '')
     chibiNick: '', // the chibi wears this player's skin ('' = your own account's skin)
-    midasKills: 0, // mobs killed while wearing Midas (the gold level comes from this)
+    midasKills: 0, // kills while wearing Midas (the gold level comes from this)
+    glitchKills: 0, // kills while wearing Glitch (every statrack counts kills)
     uiSounds: true, // click sounds on buttons, sounds of the start screen and background changes
     showAllVersions: false,
     recorderEnabled: true,
@@ -564,7 +567,7 @@ function registerIpc() {
     const allowedKeys = ['language', 'versionId', 'memoryMb', 'hideLauncher', 'showOwnBadge', 'showAllVersions', 'recorderEnabled', 'recorderPreset', 'recorderReplay', 'recorderMic',
       'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet', 'music', 'musicVolume', 'statrack', 'chibiNick', 'uiSounds'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowedKeys.includes(k)));
-    if ('statrack' in clean) clean.statrack = clean.statrack === 'midas' ? 'midas' : '';
+    if ('statrack' in clean) clean.statrack = STATRACKS.includes(clean.statrack) ? clean.statrack : '';
     if ('chibiNick' in clean) clean.chibiNick = /^[A-Za-z0-9_]{3,16}$/.test(String(clean.chibiNick)) ? String(clean.chibiNick) : '';
     const saved = writeSettings(clean);
     if ('statrack' in clean) scheduleMidasReport(2000);
@@ -1548,7 +1551,7 @@ function startBridge() {
       if (req.method === 'POST') {
         const patch = {};
         if (url.searchParams.has('pet')) patch.pet = url.searchParams.get('pet') === 'chibi' ? 'chibi' : '';
-        if (url.searchParams.has('statrack')) patch.statrack = url.searchParams.get('statrack') === 'midas' ? 'midas' : '';
+        if (url.searchParams.has('statrack')) patch.statrack = STATRACKS.includes(url.searchParams.get('statrack')) ? url.searchParams.get('statrack') : '';
         if (url.searchParams.has('chibiNick')) {
           const nick = String(url.searchParams.get('chibiNick') || '');
           patch.chibiNick = /^[A-Za-z0-9_]{3,16}$/.test(nick) ? nick : '';
@@ -1558,16 +1561,18 @@ function startBridge() {
       }
       return reply(200, cosmeticsState(readSettings()));
     }
-    // one more mob killed with Midas on (at most a few per second are counted)
-    if (req.method === 'POST' && url.pathname === '/midas') {
+    // one more kill for the statrack worn (at most a few per second are counted). /midas is the older name.
+    if (req.method === 'POST' && (url.pathname === '/kill' || url.pathname === '/midas')) {
       const now = Date.now();
       const s = readSettings();
-      if (s.statrack === 'midas' && now - lastMidasKill > 200) {
+      const key = s.statrack === 'midas' ? 'midasKills' : s.statrack === 'glitch' ? 'glitchKills' : '';
+      if (key && now - lastMidasKill > 200) {
         lastMidasKill = now;
-        send('settings:changed', writeSettings({ midasKills: (Number(s.midasKills) || 0) + 1 }));
+        send('settings:changed', writeSettings({ [key]: (Number(s[key]) || 0) + 1 }));
         scheduleMidasReport(20000);
       }
-      return reply(200, { midasKills: readSettings().midasKills || 0 });
+      const after = readSettings();
+      return reply(200, { midasKills: after.midasKills || 0, glitchKills: after.glitchKills || 0 });
     }
     // the badge settings, changed from the game's "Ustawienia" screen too (the same values as Settings > Plakietka here)
     if (url.pathname === '/settings') {
@@ -1594,7 +1599,7 @@ function startBridge() {
 }
 // What the game reads about cosmetics: the worn pet and statrack, the chibi's nick, the Midas kills and the cosmetics server.
 function cosmeticsState(s) {
-  return { pet: s.pet || '', statrack: s.statrack || '', chibiNick: s.chibiNick || '', midasKills: Number(s.midasKills) || 0, cosmeticsUrl: cosmetics.url };
+  return { pet: s.pet || '', statrack: s.statrack || '', chibiNick: s.chibiNick || '', midasKills: Number(s.midasKills) || 0, glitchKills: Number(s.glitchKills) || 0, cosmeticsUrl: cosmetics.url };
 }
 // The Midas kills go to the cosmetics server (signed in through Mojang, like a server join), so other players see the gold.
 let lastMidasKill = 0;
@@ -1605,7 +1610,7 @@ function scheduleMidasReport(delay) {
     try {
       const account = await ensureFreshAccount();
       const s = readSettings();
-      if (account) await cosmetics.reportMidas(account, { kills: Number(s.midasKills) || 0, worn: s.statrack === 'midas' });
+      if (account) await cosmetics.reportStatracks(account, { worn: s.statrack || '', kills: { midas: Number(s.midasKills) || 0, glitch: Number(s.glitchKills) || 0 } });
     } catch {
       // offline or the server is not set up: the next kill tries again
     }

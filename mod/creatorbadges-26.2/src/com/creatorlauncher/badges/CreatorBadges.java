@@ -61,72 +61,7 @@ public final class CreatorBadges implements ClientModInitializer {
                   dispatcher.register(st);
                }
 
-               for (String cmd : new String[]{"yt", "creator"}) {
-                  dispatcher.register(
-                     (LiteralArgumentBuilder)ClientCommands.literal(cmd)
-                        .then(
-                           ClientCommands.argument("nick", StringArgumentType.word())
-                              .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(suggestions(), builder))
-                              .executes(CreatorBadges::openChannel)
-                        )
-                  );
-               }
             }
          );
-   }
-
-   private static List<String> suggestions() {
-      List<String> names = new ArrayList<>();
-      Minecraft client = Minecraft.getInstance();
-      if (client.getConnection() != null) {
-         for (PlayerInfo entry : client.getConnection().getOnlinePlayers()) {
-            if (BadgeList.has(entry.getProfile().id())) {
-               names.add(entry.getProfile().name());
-            }
-         }
-      }
-
-      for (String name : BadgeList.names()) {
-         if (!names.contains(name)) {
-            names.add(name);
-         }
-      }
-
-      return names;
-   }
-
-   private static int openChannel(CommandContext<FabricClientCommandSource> ctx) {
-      String nick = StringArgumentType.getString(ctx, "nick");
-      Optional<BadgeList.Entry> entry = Optional.empty();
-      Minecraft client = Minecraft.getInstance();
-      if (client.getConnection() != null) {
-         for (PlayerInfo p : client.getConnection().getOnlinePlayers()) {
-            if (p.getProfile().name().toLowerCase(Locale.ROOT).equals(nick.toLowerCase(Locale.ROOT))) {
-               entry = BadgeList.get(p.getProfile().id());
-               break;
-            }
-         }
-      }
-
-      if (entry.isEmpty()) {
-         entry = BadgeList.byName(nick);
-      }
-
-      if (entry.isEmpty()) {
-         ((FabricClientCommandSource)ctx.getSource()).sendError(Component.translatable("creatorbadges.yt.unknown", new Object[]{nick}));
-         return 0;
-      } else {
-         String url = entry.get().url();
-         if (!BadgeList.isLink(entry.get().platform(), url)) {
-            ((FabricClientCommandSource)ctx.getSource())
-               .sendFeedback(Component.translatable("creatorbadges.yt.nochannel", new Object[]{nick}).withStyle(ChatFormatting.GRAY));
-            return 0;
-         } else {
-            ((FabricClientCommandSource)ctx.getSource())
-               .sendFeedback(Component.translatable("creatorbadges.yt.opening", new Object[]{nick}).withStyle(ChatFormatting.GREEN));
-            Util.getPlatform().openUri(url);
-            return 1;
-         }
-      }
    }
 }

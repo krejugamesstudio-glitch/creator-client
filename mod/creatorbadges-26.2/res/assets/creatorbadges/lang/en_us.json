@@ -1,7 +1,4 @@
 {
-  "creatorbadges.yt.opening": "Opening %s's profile…",
-  "creatorbadges.yt.nochannel": "%s has no profile link yet.",
-  "creatorbadges.yt.unknown": "%s has no creator badge.",
   "creatorbadges.wardrobe": "Wardrobe",
   "creatorbadges.shop": "Shop",
   "creatorbadges.cosmetics": "Cosmetics",
@@ -10,7 +7,6 @@
   "creatorbadges.rarity.legendary": "Legendary",
   "creatorbadges.rarity.epic": "Epic",
   "creatorbadges.rarity.rare": "Rare",
-  "creatorbadges.rarity.uncommon": "Uncommon",
   "creatorbadges.rarity.common": "Common",
   "creatorbadges.soon": "Coming soon",
   "creatorbadges.pick": "Pick a cosmetic",
@@ -61,7 +57,7 @@
   "creatorbadges.limitedNote": "Only for the first players of Creator Client.",
   "creatorbadges.item.midas": "Midas Statrack",
   "creatorbadges.desc.midas": "Every mob you kill turns your skin to gold. Creator Client players see it.",
-  "creatorbadges.midas.stats": "Gold %2$s/%3$s, %1$s mobs",
+  "creatorbadges.midas.stats": "Gold %2$s/%3$s, %1$s kills",
   "creatorbadges.midas.next": "Next level in %s",
   "creatorbadges.midas.max": "All gold!",
   "creatorbadges.midas.levelUp": "Midas: gold level %s/%s!",
@@ -72,5 +68,14 @@
   "creatorbadges.midas.stage": "Preview: level %s/%s",
   "creatorbadges.dev.set": "Midas statrack: level %s/%s (only on your screen, for testing). /statrack reset goes back to your real kills.",
   "creatorbadges.dev.reset": "The Midas statrack counts your real kills again.",
-  "creatorbadges.dev.help": "/statrack set <0-%s> sets the gold level, /statrack reset goes back to your real kills."
+  "creatorbadges.dev.help": "/statrack set <0-%s> sets the gold level, /statrack reset goes back to your real kills.",
+  "creatorbadges.rarity.very_rare": "Very rare",
+  "creatorbadges.item.glitch": "Glitch Statrack",
+  "creatorbadges.desc.glitch": "Your skin breaks up like a bad signal: shifted rows, dead pixels, a blue screen on your face. More often and harder with every kill. Every Creator Client player sees it.",
+  "creatorbadges.glitch.stats": "Stage %2$s/%3$s, %1$s kills",
+  "creatorbadges.glitch.next": "Next stage in %s",
+  "creatorbadges.glitch.max": "Full glitch!",
+  "creatorbadges.glitch.levelUp": "Glitch: stage %s/%s!",
+  "creatorbadges.glitch.stage0": "Preview: no glitch",
+  "creatorbadges.glitch.stage": "Preview: stage %s/%s"
 }

@@ -35,7 +35,24 @@ function createCosmetics({ serverUrl, sessionServer = SESSION_SERVER }) {
     return res.json();
   }
 
-  return { url: base, reportMidas };
+  // Every statrack at once: which one you wear and the kills of each (so others see Midas gold or the Glitch).
+  async function reportStatracks(account, { worn, kills }) {
+    if (!base || !account || !account.profile) return null;
+    const serverId = crypto.randomBytes(16).toString('hex');
+    await join(account, serverId);
+    const clean = {};
+    for (const [k, v] of Object.entries(kills || {})) clean[k] = Math.max(0, Math.floor(Number(v)) || 0);
+    const res = await fetch(`${base}/api/statrack/report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: account.profile.name, serverId, worn: String(worn || ''), kills: clean }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(`cosmetics ${res.status}`);
+    return res.json();
+  }
+
+  return { url: base, reportMidas, reportStatracks };
 }
 
 module.exports = { createCosmetics };

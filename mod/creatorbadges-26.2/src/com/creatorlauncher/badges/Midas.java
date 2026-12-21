@@ -103,9 +103,10 @@ public final class Midas {
    }
 
    public static void init() {
-      // a hit on a mob is remembered for a few seconds; if it dies in that time, it was your kill
+      // a hit on a mob or a player is remembered for a few seconds; if it dies in that time, it was your kill.
+      // Every statrack counts kills (whatever was killed).
       AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-         if (world.isClientSide() && worn() && entity instanceof Mob) {
+         if (world.isClientSide() && (worn() || Glitch.worn()) && (entity instanceof Mob || entity instanceof Player) && entity != player) {
             HIT.put(entity.getId(), System.currentTimeMillis());
          }
 
@@ -154,8 +155,19 @@ public final class Midas {
    }
 
    private static void kill(Minecraft mc) {
+      if (Glitch.worn()) {
+         int before = Glitch.stage(LauncherLink.glitchKills());
+         LauncherLink.addKill();
+         int after = Glitch.stage(LauncherLink.glitchKills());
+         if (after > before && mc.player != null) {
+            mc.player.sendOverlayMessage(Component.translatable("creatorbadges.glitch.levelUp", after, Glitch.STAGES.length).withStyle(ChatFormatting.LIGHT_PURPLE));
+            mc.player.playSound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6F, 0.7F);
+         }
+         return;
+      }
+
       int before = level(LauncherLink.midasKills());
-      LauncherLink.addMidasKill();
+      LauncherLink.addKill();
       int after = level(LauncherLink.midasKills());
       if (after > before && mc.player != null) {
          mc.player.sendOverlayMessage(Component.translatable("creatorbadges.midas.levelUp", after, LEVELS.length).withStyle(ChatFormatting.GOLD));
@@ -163,7 +175,7 @@ public final class Midas {
       }
    }
 
-   /** Reads the gold levels of the players on this server from the cosmetics server. */
+   /** Reads the statracks of the players on this server from the cosmetics server (Midas gold and Glitch). */
    private static void sync(Minecraft mc) {
       String base = LauncherLink.cosmeticsUrl();
       if (base == null || base.isEmpty() || mc.getConnection() == null) {
@@ -184,25 +196,35 @@ public final class Midas {
          return;
       }
 
-      HttpRequest req = HttpRequest.newBuilder(URI.create(base.replaceAll("/+$", "") + "/api/midas?ids=" + String.join(",", ids)))
+      HttpRequest req = HttpRequest.newBuilder(URI.create(base.replaceAll("/+$", "") + "/api/statrack?ids=" + String.join(",", ids)))
          .timeout(Duration.ofSeconds(8L))
          .GET()
          .build();
       HTTP.sendAsync(req, BodyHandlers.ofString()).thenAccept(res -> {
          if (res.statusCode() == 200) {
+            // {uuid: {s: "midas" | "glitch", k: kills}}
             JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
-            OTHERS.clear();
+            Map<UUID, Integer> gold = new java.util.HashMap<>();
+            Map<UUID, Integer> glitch = new java.util.HashMap<>();
 
             for (String key : o.keySet()) {
                try {
                   UUID id = UUID.fromString(key.replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
-                  int l = level(o.get(key).getAsInt());
-                  if (l > 0) {
-                     OTHERS.put(id, l);
+                  JsonObject e = o.getAsJsonObject(key);
+                  String kind = e.get("s").getAsString();
+                  int kills = e.get("k").getAsInt();
+                  if ("midas".equals(kind) && level(kills) > 0) {
+                     gold.put(id, level(kills));
+                  } else if ("glitch".equals(kind) && kills > 0) {
+                     glitch.put(id, kills);
                   }
                } catch (Exception ignored) {
                }
             }
+
+            OTHERS.clear();
+            OTHERS.putAll(gold);
+            Glitch.setOthers(glitch);
          }
       }).exceptionally(err -> null);
    }

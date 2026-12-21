@@ -332,7 +332,6 @@
   "rarity.legendary": "Legendary",
   "rarity.epic": "Epic",
   "rarity.rare": "Rare",
-  "rarity.uncommon": "Uncommon",
   "rarity.common": "Common",
   "rarity.default": "Default",
   "rarity.limited": "Limited edition",
@@ -415,5 +414,11 @@
   "wr.takeOff": "Take off",
   "wr.available": "Ready to wear",
   "settings.music": "Background music",
-  "settings.musicVolume": "Music volume"
+  "settings.musicVolume": "Music volume",
+  "rarity.veryrare": "Very rare",
+  "wr.glitchStats": "Kills: {kills} · Stage: {stage}/{max}",
+  "wr.glitchNext": "next stage in {n}",
+  "wr.glitchMax": "full glitch!",
+  "wr.glitchStage0": "Preview: no glitch",
+  "wr.glitchStage": "Preview: stage {stage}/{max} ({kills} kills)"
 }

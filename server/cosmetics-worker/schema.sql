@@ -5,3 +5,12 @@ CREATE TABLE IF NOT EXISTS midas (
   worn INTEGER NOT NULL DEFAULT 0,
   updated INTEGER NOT NULL DEFAULT 0
 );
+
+-- every statrack: which one is worn and the kills of each (0.15.36+)
+CREATE TABLE IF NOT EXISTS statracks (
+  uuid TEXT PRIMARY KEY,
+  worn TEXT NOT NULL DEFAULT '',
+  midas INTEGER NOT NULL DEFAULT 0,
+  glitch INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL DEFAULT 0
+);
