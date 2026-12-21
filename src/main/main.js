@@ -586,7 +586,7 @@ function registerIpc() {
   });
   ipcMain.handle('settings:set', (e, patch) => {
     const allowedKeys = ['language', 'versionId', 'memoryMb', 'hideLauncher', 'showOwnBadge', 'showAllVersions', 'recorderEnabled', 'recorderPreset', 'recorderReplay', 'recorderMic',
-      'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet', 'music', 'musicVolume', 'statrack', 'chibiNick', 'uiSounds'];
+      'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet', 'music', 'musicVolume', 'statrack', 'chibiNick', 'uiSounds', 'tutorialDone'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowedKeys.includes(k)));
     if ('statrack' in clean) clean.statrack = STATRACKS.includes(clean.statrack) && ownsCosmetic(readSettings(), clean.statrack) ? clean.statrack : '';
     if ('pet' in clean) clean.pet = clean.pet === 'chibi' ? 'chibi' : '';

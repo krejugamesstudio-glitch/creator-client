@@ -2171,6 +2171,12 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.41', date: '2026-12-21', cat: 'look',
+    text: { pl: 'Nowy krotki samouczek przy pierwszym uruchomieniu: pokazuje, co gdzie jest. Mozna go pominac, a w Ustawieniach obejrzec jeszcze raz.',
+      en: 'A short tour on the first start shows where everything is. You can skip it, and watch it again in Settings.' } },
+  { ver: '0.15.41', date: '2026-12-21', cat: 'cosmetics',
+    text: { pl: 'Kupione kosmetyki zostaja w Kosmetykach z napisem Masz. Po kliknieciu chibi widac duzy podglad samego chibi, bez Twojej postaci obok.',
+      en: 'Bought cosmetics stay in Cosmetics, marked Owned. Clicking the chibi shows a big preview of just the chibi, without your character next to it.' } },
   { ver: '0.15.40', date: '2026-12-21', cat: 'shop',
     text: { pl: 'Kosmetyki kupujesz teraz za monety: Statrack Glitch jest legendarny (2000), Statrack Midasa epicki (1000), a style wizytowki kosztuja wedlug rzadkosci. Monety naprawde schodza z konta.',
       en: 'Cosmetics are now bought with coins: the Glitch statrack is legendary (2000), the Midas statrack epic (1000), and card styles cost by rarity. The coins really leave your balance.' } },
@@ -3287,7 +3293,7 @@ let previewChibi = null;
 let previewChibiSkin = '';
 let previewPetLoop = 0;
 function previewPetKind() {
-  if (wr.cat === 'cosmetics' && (wr.item === 'dog' || wr.item === 'chibi')) return wr.item;
+  if ((wr.cat === 'cosmetics' || wr.cat === 'outfits') && (wr.item === 'dog' || wr.item === 'chibi')) return wr.item;
   const worn = wornPet();
   return worn === 'dog' || worn === 'chibi' ? worn : '';
 }
@@ -3313,12 +3319,14 @@ function updatePreviewPet() {
     previewChibi.object.position.set(9, -16, -3);
   }
   // the chibi chosen in the list: it stands alone and big in the preview, your character is hidden
-  const bigChibi = kind === 'chibi' && currentView === 'skin' && wr.cat === 'cosmetics' && wr.item === 'chibi';
+  // (in Kosmetyki and in Posiadane alike)
+  const bigChibi = kind === 'chibi' && currentView === 'skin' && (wr.cat === 'cosmetics' || wr.cat === 'outfits') && wr.item === 'chibi';
   if (viewer.playerObject) viewer.playerObject.visible = !bigChibi;
   if (previewChibi) {
     if (bigChibi) {
-      previewChibi.object.scale.set(76.4, 80.7, 1); // the figure about as tall as your character
-      previewChibi.object.position.set(0, -17, 0);
+      // alone and big, the whole figure (feet included) in the middle of the view
+      previewChibi.object.scale.set(62, 65.5, 1);
+      previewChibi.object.position.set(0, -11, 0);
     } else {
       previewChibi.object.scale.set(40, 42.3, 1);
       previewChibi.object.position.set(9, -16, -3);
@@ -3413,7 +3421,7 @@ function wrCard(it) {
     : it.img || it.chibi || it.midas || it.glitch ? `<img class="wr-img${it.chibi || it.midas || it.glitch ? ' wr-chibi' : ''}" src="${img}" alt="">` : '<span class="wr-q">?</span>';
   const owned = ownsItem(it);
   const price = owned
-    ? `<span class="wr-price${worn ? ' worn' : ''}">${esc(t(worn ? (it.sub === 'style' ? 'card.styleOn' : 'wr.worn') : 'wr.owned'))}</span>`
+    ? `<span class="wr-price${worn ? ' worn' : ' owned'}">${esc(t(worn ? (it.sub === 'style' ? 'card.styleOn' : 'wr.worn') : 'wr.owned'))}</span>`
     : `<span class="wr-price"><img src="img/shop/dollar.png" alt="">${rarityPrice(it.rarity).toLocaleString('pl-PL')}</span>`;
   // card: picture, name, a short description, and at the bottom how rare it is
   const note = rarityNote(it.rarity) ? `<small>${esc(rarityNote(it.rarity))}</small>` : '';
@@ -3573,7 +3581,7 @@ async function updatePreviewMidas() {
   const worn = state.settings && state.settings.statrack;
   // which statrack the preview shows: the chosen card, else the one worn
   const kind = sel && sel.midas ? 'midas' : sel && sel.glitch ? 'glitch' : !sel && (worn === 'midas' || worn === 'glitch') ? worn : sel && !sel.chibi && (worn === 'midas' || worn === 'glitch') ? worn : '';
-  const on = currentView === 'skin' && wr.cat === 'cosmetics' && !(sel && sel.chibi) && Boolean(kind);
+  const on = currentView === 'skin' && (wr.cat === 'cosmetics' || wr.cat === 'outfits') && !(sel && sel.chibi) && Boolean(kind);
   const skin = activeSkin();
   const key = on ? `${kind}|${skin.slim}|${skin.dataUrl}` : '';
   if (key === midasAnim.key) return;
@@ -3680,11 +3688,10 @@ function renderWardrobe() {
   }
   let html = '';
   if (wr.cat === 'cosmetics') {
-    // the shop: only what you do not have yet (what you own is in Posiadane)
-    const list = CATALOG.filter((i) => (!wr.sub || i.sub === wr.sub) && !ownsItem(i));
+    // the shop: everything, what you already have is marked "Masz" (and is also in Posiadane)
+    const list = CATALOG.filter((i) => !wr.sub || i.sub === wr.sub);
     // grouped by rarity, from the most common to the rarest
     for (const r of RARITIES) html += wrSection(t(`rarity.${r.id}`), list.filter((i) => i.rarity === r.id));
-    if (!html) html = `<div class="wr-empty"><b>✔</b><span>${esc(t('wr.allOwned'))}</span></div>`;
   } else if (wr.cat === 'outfits') {
     // Posiadane: everything you own, by kind
     const mine = CATALOG.filter((i) => ownsItem(i));
@@ -4325,6 +4332,119 @@ api.onSocialPoke(() => {
   if (currentView === 'friends') pollChat();
 });
 
+// ---------- first start: a short tour of the launcher (can be skipped; Settings can show it again) ----------
+const TOUR = [
+  { key: 'hello' },
+  { key: 'play', view: 'home', target: '#btn-play' },
+  { key: 'profile', view: 'home', target: '#profile-select' },
+  { key: 'account', view: 'home', target: '#acc-btn' },
+  { key: 'coins', view: 'home', target: '#btn-shop' },
+  { key: 'wardrobe', target: '.navbtn[data-view="skin"]' },
+  { key: 'profiles', target: '#nav-profiles' },
+  { key: 'recorder', target: '.navbtn[data-view="recorder"]' },
+  { key: 'friends', target: '.navbtn[data-view="friends"]' },
+  { key: 'news', target: '.navbtn[data-view="news"]' },
+  { key: 'end' },
+];
+const tour = { step: -1 };
+function tourBuild() {
+  if ($('tour')) return;
+  const el = document.createElement('div');
+  el.id = 'tour';
+  el.className = 'tour';
+  el.innerHTML = `<div class="tour-hole" id="tour-hole"></div>
+    <div class="tour-tip" id="tour-tip">
+      <div class="tour-top"><b id="tour-title"></b><span id="tour-count"></span></div>
+      <p id="tour-text"></p>
+      <div class="tour-buttons">
+        <button class="pv-btn" id="tour-skip"></button><span class="grow"></span>
+        <button class="pv-btn" id="tour-back"></button><button class="pv-btn accent" id="tour-next"></button>
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  $('tour-skip').addEventListener('click', () => tourEnd());
+  $('tour-back').addEventListener('click', () => tourGo(tour.step - 1));
+  $('tour-next').addEventListener('click', () => (tour.step >= TOUR.length - 1 ? tourEnd() : tourGo(tour.step + 1)));
+  window.addEventListener('resize', () => tour.step >= 0 && tourPlace());
+  document.addEventListener('keydown', (e) => {
+    if (tour.step < 0) return;
+    if (e.key === 'Escape') tourEnd();
+    else if (e.key === 'ArrowRight' || e.key === 'Enter') $('tour-next').click();
+    else if (e.key === 'ArrowLeft' && tour.step > 0) tourGo(tour.step - 1);
+  });
+}
+function tourStart() {
+  tourBuild();
+  $('tour').hidden = false;
+  tourGo(0);
+}
+function tourGo(i) {
+  tour.step = Math.max(0, Math.min(TOUR.length - 1, i));
+  const s = TOUR[tour.step];
+  if (s.view && currentView !== s.view) showView(s.view);
+  $('tour-title').textContent = t(`tour.${s.key}.title`);
+  $('tour-text').textContent = t(`tour.${s.key}.text`);
+  $('tour-count').textContent = `${tour.step + 1}/${TOUR.length}`;
+  $('tour-back').textContent = t('tour.back');
+  $('tour-back').hidden = tour.step === 0;
+  $('tour-skip').textContent = t('tour.skip');
+  $('tour-skip').hidden = tour.step === TOUR.length - 1;
+  $('tour-next').textContent = t(tour.step === 0 ? 'tour.start' : tour.step === TOUR.length - 1 ? 'tour.done' : 'tour.next');
+  // after the page has switched
+  requestAnimationFrame(() => requestAnimationFrame(tourPlace));
+}
+function tourPlace() {
+  const s = TOUR[tour.step];
+  const hole = $('tour-hole');
+  const tip = $('tour-tip');
+  const target = s.target ? document.querySelector(s.target) : null;
+  const r = target && target.offsetParent ? target.getBoundingClientRect() : null;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  tip.classList.toggle('center', !r);
+  if (!r) {
+    hole.classList.add('none');
+    tip.style.left = `${Math.round((W - tip.offsetWidth) / 2)}px`;
+    tip.style.top = `${Math.round((H - tip.offsetHeight) / 2)}px`;
+    return;
+  }
+  hole.classList.remove('none');
+  const pad = 6;
+  hole.style.left = `${r.left - pad}px`;
+  hole.style.top = `${r.top - pad}px`;
+  hole.style.width = `${r.width + pad * 2}px`;
+  hole.style.height = `${r.height + pad * 2}px`;
+  // the bubble beside the lit spot: to the right if it fits, else to the left, else above / below
+  const tw = tip.offsetWidth;
+  const th = tip.offsetHeight;
+  let x = r.right + 18;
+  let y = r.top + r.height / 2 - th / 2;
+  if (x + tw > W - 10) x = r.left - tw - 18;
+  if (x < 10) {
+    x = Math.min(W - tw - 10, Math.max(10, r.left + r.width / 2 - tw / 2));
+    y = r.bottom + 18 + th > H - 10 ? r.top - th - 18 : r.bottom + 18;
+  }
+  tip.style.left = `${Math.round(x)}px`;
+  tip.style.top = `${Math.round(Math.max(40, Math.min(H - th - 10, y)))}px`;
+}
+function tourEnd() {
+  tour.step = -1;
+  if ($('tour')) $('tour').hidden = true;
+  showView('home');
+  if (!(state.settings && state.settings.tutorialDone)) api.setSettings({ tutorialDone: true }).then((s) => (state.settings = s));
+}
+// shown once, after the start screen, on the first start of the launcher
+function tourWhenReady() {
+  if (state.settings && state.settings.tutorialDone) return;
+  const wait = setInterval(() => {
+    if (document.getElementById('boot')) return;
+    clearInterval(wait);
+    setTimeout(() => {
+      if (!(state.settings && state.settings.tutorialDone) && tour.step < 0) tourStart();
+    }, 700);
+  }, 300);
+}
+
 // ---------- settings ----------
 function updateRamHint() {
   if (!state.info || !state.settings) return;
@@ -4397,6 +4517,7 @@ $('opt-badge').addEventListener('change', async (e) => {
   renderBadgeSettings();
 });
 $('btn-folder').addEventListener('click', () => api.openGameDir());
+$('btn-tour').addEventListener('click', () => tourStart());
 $('btn-logout').addEventListener('click', async () => {
   await api.logout();
   await setProfile(null);
@@ -4413,6 +4534,7 @@ $('btn-logout').addEventListener('click', async () => {
   fillSettings();
   setupViewer();
   showView('home');
+  tourWhenReady();
   await loadProfiles();
   loadVersions();
   refreshRecorder();
