@@ -34,7 +34,7 @@ mock = """'use strict';
     ['Iris Shaders', '1.8.8', 'iris-fabric-1.8.8+mc1.21.1.jar', true],
   ].map(([title, version, filename, enabled, dependency]) => ({ title, version, filename, enabled, dependency: !!dependency, builtIn: false }));
   const H = {
-    'app:info': () => ({ version: json.load(open(f'{SRC}/package.json'))['version'], hasClientId: true, platform: 'win32', totalMemoryMb: 16384, gameDir: '', socialConfigured: { youtube: true, tiktok: true } }),
+    'app:info': () => ({ version: 'APPVERSION', hasClientId: true, platform: 'win32', totalMemoryMb: 16384, gameDir: '', socialConfigured: { youtube: true, tiktok: true } }),
     'settings:get': () => settings,
     'settings:set': (p) => (settings = { ...settings, ...p }),
     'account:get': () => ({ profile: accounts.find((a) => a.active) || null }),
@@ -118,7 +118,7 @@ mock = """'use strict';
   window.addEventListener('resize', fit);
   document.addEventListener('DOMContentLoaded', fit);
 })();
-""".replace('SKIN', skin).replace('METHODS', json.dumps(methods))
+""".replace('SKIN', skin).replace('APPVERSION', json.load(open(f'{SRC}/package.json'))['version']).replace('METHODS', json.dumps(methods))
 open(f'{OUT}/api-mock.js', 'w').write(mock)
 open(f'{OUT}/preview.css', 'w').write("""html { background: #0b0b0d; overflow: hidden; height: 100%; }
 body { position: absolute; top: 0; left: 0; width: 1280px !important; height: 720px !important; min-width: 0 !important; min-height: 0 !important; margin: 0; transform-origin: 0 0; overflow: hidden; }
