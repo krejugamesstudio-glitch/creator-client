@@ -89,6 +89,15 @@ const STATRACKS = ['midas', 'glitch'];
 const cosmetics = require('../core/cosmetics').createCosmetics({
   serverUrl: (CONFIG.cosmetics && CONFIG.cosmetics.serverUrl) || 'https://creator-cosmetics.creatorclient.workers.dev',
 });
+// Card (wizytowka), friends and chat: the same server, its own 30-day token (signed in like a server join)
+const social = require('../core/social').createSocial({
+  serverUrl: cosmetics.url,
+  getAccount: () => ensureFreshAccount().catch(() => null),
+  loadSession: () => readSettings().socialSession || null,
+  saveSession: (sess) => writeSettings({ socialSession: sess }),
+});
+// card styles: 'default' is free, the others are cosmetics bought in the Wardrobe
+const CARD_STYLES = ['default', 'nether', 'ocean', 'end', 'gold', 'glitch'];
 
 // ---------- online shop (shop server + Stripe); empty serverUrl = local test mode ----------
 const shop = createShop({
@@ -169,6 +178,12 @@ function readSettings() {
     recorderReplay: true,
     recorderMic: false,
     socials: {},
+    // the player card (Wardrobe > Wizytowka): style, short bio, pronouns, linked accounts left off the card
+    card: { style: 'default', bio: '', pronouns: '', hideSocials: [] },
+    ownedCardStyles: ['default'],
+    playMinutes: 0, // minutes in games started from this launcher (the playtime badge)
+    coinsSpent: 0, // coins spent on cosmetics (the coins badge)
+    giftClaims: 0, // free gifts claimed (the gift streak badge)
   };
   let stored = {};
   try {
@@ -569,7 +584,9 @@ function registerIpc() {
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowedKeys.includes(k)));
     if ('statrack' in clean) clean.statrack = STATRACKS.includes(clean.statrack) ? clean.statrack : '';
     if ('chibiNick' in clean) clean.chibiNick = /^[A-Za-z0-9_]{3,16}$/.test(String(clean.chibiNick)) ? String(clean.chibiNick) : '';
+    if (patch && patch.card && typeof patch.card === 'object') clean.card = cleanCardSettings(patch.card, readSettings());
     const saved = writeSettings(clean);
+    if (['card', 'pet', 'statrack'].some((k) => k in clean)) scheduleCardSync(1500);
     if ('statrack' in clean) scheduleMidasReport(2000);
     send('settings:changed', saved);
     return saved;
@@ -751,6 +768,14 @@ function registerIpc() {
     return true;
   });
 
+  // a link from a player card: only a YouTube or TikTok page
+  ipcMain.handle('shell:openSocialLink', (e, url) => {
+    const link = String(url || '');
+    if (!Object.values(PLATFORM_LINK).some((re) => re.test(link))) return false;
+    shell.openExternal(link);
+    return true;
+  });
+
   ipcMain.handle('shell:openGameDir', async () => {
     await fsp.mkdir(DIRS.root, { recursive: true });
     shell.openPath(DIRS.root);
@@ -782,6 +807,10 @@ function registerIpc() {
       gameReady = false;
       stopRequested = false;
       const startedAt = Date.now();
+      // the playtime badge: one more minute for every minute the game started from here is running
+      const playClock = setInterval(() => {
+        writeSettings({ playMinutes: (Number(readSettings().playMinutes) || 0) + 1 });
+      }, 60000);
       if (profile) patchProfile(profile.id, { lastPlayed: new Date().toISOString() });
       const markReady = () => {
         if (gameReady || !gameProcess) return;
@@ -816,6 +845,9 @@ function registerIpc() {
           },
           onExit: (code, tail) => {
             gameProcess = null;
+            clearInterval(playClock);
+            send('settings:changed', readSettings());
+            scheduleCardSync(2000);
             if (profile) {
               const p = readProfiles().find((x) => x.id === profile.id);
               if (p) patchProfile(p.id, { playSeconds: (p.playSeconds || 0) + Math.round((Date.now() - startedAt) / 1000) });
@@ -1054,11 +1086,38 @@ function registerIpc() {
     return { ok: true, added: add, coins, until };
   });
   ipcMain.handle('coins:gift', () => claimGift());
+
+  // ----- card (wizytowka), friends and chat -----
+  const socialCall = (fn) => async (e, arg) => {
+    try {
+      return await fn(arg || {});
+    } catch (err) {
+      return { error: err.code || 'OFFLINE', status: err.status || 0 };
+    }
+  };
+  ipcMain.handle('social:myCard', () => {
+    const me = publicProfile(currentAccount);
+    return me ? { uuid: me.id.replace(/-/g, ''), name: me.name, online: true, self: true, ...myCard(readSettings()) } : null;
+  });
+  ipcMain.handle('social:card', socialCall(({ name }) => cardFor(name)));
+  ipcMain.handle('social:friends', socialCall(async () => {
+    const r = await social.friends();
+    lastUnread = (r.friends || []).reduce((n, f) => n + (f.unread || 0), 0) + (r.friends || []).filter((f) => f.state === 'in').length;
+    return r;
+  }));
+  ipcMain.handle('social:add', socialCall(({ name }) => social.add(name)));
+  ipcMain.handle('social:accept', socialCall(({ uuid }) => social.accept(uuid)));
+  ipcMain.handle('social:remove', socialCall(({ uuid }) => social.remove(uuid)));
+  ipcMain.handle('social:messages', socialCall(({ uuid, after }) => social.messages(uuid, after)));
+  ipcMain.handle('social:send', socialCall(({ uuid, body }) => social.send(uuid, body)));
   claimGift = async () => {
     if (shop.enabled) {
       try {
         const r = await shop.gift();
-        if (r.ok) writeSettings({ coins: r.coins });
+        if (r.ok) {
+          writeSettings({ coins: r.coins, giftClaims: (Number(readSettings().giftClaims) || 0) + 1 });
+          scheduleCardSync(3000);
+        }
         return r.ok ? { ok: true, added: r.added, coins: r.coins, next: r.next, topChance: r.topChance } : { error: r.error || 'NOT_YET', next: r.next };
       } catch (err) {
         return shopError(err);
@@ -1073,6 +1132,7 @@ function registerIpc() {
     const coins = (Number(st.coins) || 0) + added;
     const saved = writeSettings({ coins, giftAt: now, giftClaims: claims + 1 });
     send('settings:changed', saved);
+    scheduleCardSync(3000);
     return { ok: true, added, coins, next: now + GIFT_WAIT, topChance: topChance(claims + 1) };
   };
   walletState = async () => {
@@ -1586,6 +1646,25 @@ function startBridge() {
       }
       return reply(200, gameBadgeSettings(readSettings()));
     }
+    // friends, chat and cards for the game's "Znajomi" and "Wizytowka" screens (the launcher holds the sign-in)
+    if (url.pathname.startsWith('/social/')) {
+      try {
+        if (req.method === 'GET' && url.pathname === '/social/friends') return reply(200, await social.friends());
+        if (req.method === 'GET' && url.pathname === '/social/card') return reply(200, await cardFor(url.searchParams.get('name')));
+        if (req.method === 'GET' && url.pathname === '/social/messages') return reply(200, await social.messages(url.searchParams.get('with'), url.searchParams.get('after')));
+        if (req.method === 'POST' && url.pathname === '/social/send') {
+          const r = await social.send(url.searchParams.get('to'), await readBody(req));
+          send('social:poke');
+          return reply(200, r);
+        }
+        if (req.method === 'POST' && url.pathname === '/social/add') return reply(200, await social.add(url.searchParams.get('name')));
+        if (req.method === 'POST' && url.pathname === '/social/accept') return reply(200, await social.accept(url.searchParams.get('uuid')));
+        if (req.method === 'POST' && url.pathname === '/social/remove') return reply(200, await social.remove(url.searchParams.get('uuid')));
+      } catch (err) {
+        return reply(err.status && err.status < 500 ? err.status : 502, { error: err.code || 'OFFLINE' });
+      }
+      return reply(404, { error: 'NOT_FOUND' });
+    }
     if (req.method === 'POST' && url.pathname === '/open') {
       const page = url.searchParams.get('page') === 'skin' ? 'skin' : 'shop';
       showLauncherPage(page);
@@ -1597,6 +1676,93 @@ function startBridge() {
   bridge = { server, token, ready: new Promise((r) => server.once('listening', () => r(server.address().port))) };
   return bridge;
 }
+// a request body as text (the chat line the game sends), at most 2 KB
+function readBody(req) {
+  return new Promise((resolve) => {
+    let data = '';
+    req.setEncoding('utf8');
+    req.on('data', (c) => {
+      if (data.length < 2048) data += c;
+    });
+    req.on('end', () => resolve(data.slice(0, 2048)));
+    req.on('error', () => resolve(''));
+  });
+}
+
+// ---------- card (wizytowka) ----------
+function cleanCardSettings(c, s) {
+  const owned = s.ownedCardStyles || ['default'];
+  const style = CARD_STYLES.includes(c.style) && owned.includes(c.style) ? c.style : 'default';
+  const oneLine = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, max);
+  return {
+    style,
+    bio: oneLine(c.bio, 160),
+    pronouns: oneLine(c.pronouns, 24),
+    hideSocials: (Array.isArray(c.hideSocials) ? c.hideSocials : []).filter((id) => BADGE_PLATFORMS.includes(id)),
+  };
+}
+// what goes to the server: the card, the badge numbers and what you wear (the server checks it all again)
+function myCard(s) {
+  const card = { style: 'default', bio: '', pronouns: '', hideSocials: [], ...(s.card || {}) };
+  const socials = BADGE_PLATFORMS.filter((id) => s.socials && s.socials[id] && s.socials[id].verified && !card.hideSocials.includes(id)).map((id) => {
+    const a = s.socials[id];
+    const link = String(a.url || '').replace(/\/+$/, '');
+    return { platform: id, name: String(a.handle || a.name || '').slice(0, 40), url: PLATFORM_LINK[id].test(link) ? link : '' };
+  });
+  const kills = s.statrack === 'midas' ? s.midasKills : s.statrack === 'glitch' ? s.glitchKills : 0;
+  return {
+    card: { style: card.style, bio: card.bio, pronouns: card.pronouns, socials },
+    stats: { playMinutes: Number(s.playMinutes) || 0, coinsSpent: Number(s.coinsSpent) || 0, gifts: Number(s.giftClaims) || 0 },
+    equipped: { pet: s.pet || '', statrack: s.statrack || '', statrackKills: Number(kills) || 0 },
+  };
+}
+let cardTimer = null;
+function scheduleCardSync(delay) {
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(async () => {
+    try {
+      if (social.enabled && currentAccount) await social.saveMe(myCard(readSettings()));
+    } catch {
+      // offline: the next change or the next start sends it
+    }
+  }, delay);
+}
+// a card by nick: your own comes from here (always fresh), the others from the server
+async function cardFor(name) {
+  const me = publicProfile(currentAccount);
+  if (me && String(name || '').toLowerCase() === String(me.name).toLowerCase()) {
+    return { uuid: me.id.replace(/-/g, ''), name: me.name, online: true, self: true, ...myCard(readSettings()) };
+  }
+  return social.card(name);
+}
+// friends polled once a minute while signed in: keeps you "online" for them and brings new messages and requests
+let friendsTimer = null;
+let lastUnread = -1;
+let lastCardAccount = '';
+function startFriendsPoll() {
+  clearInterval(friendsTimer);
+  const poll = async () => {
+    if (!social.enabled || !currentAccount) return;
+    // a new account signed in (or the first poll): send its card
+    if (currentAccount.profile.id !== lastCardAccount) {
+      lastCardAccount = currentAccount.profile.id;
+      scheduleCardSync(0);
+    }
+    try {
+      const r = await social.friends();
+      const unread = (r.friends || []).reduce((n, f) => n + (f.unread || 0), 0) + (r.friends || []).filter((f) => f.state === 'in').length;
+      if (unread !== lastUnread) {
+        lastUnread = unread;
+        send('social:update', { unread });
+      }
+    } catch {
+      // offline: try again in a minute
+    }
+  };
+  friendsTimer = setInterval(poll, 60000);
+  setTimeout(poll, 4000);
+}
+
 // What the game reads about cosmetics: the worn pet and statrack, the chibi's nick, the Midas kills and the cosmetics server.
 function cosmeticsState(s) {
   return { pet: s.pet || '', statrack: s.statrack || '', chibiNick: s.chibiNick || '', midasKills: Number(s.midasKills) || 0, glitchKills: Number(s.glitchKills) || 0, cosmeticsUrl: cosmetics.url };
@@ -1670,6 +1836,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     setupUpdater();
     setTimeout(refreshWindowsIcons, 4000);
+    startFriendsPoll();
     // started by a creatorlauncher:// link: open the right page once the window has loaded
     mainWindow.webContents.once('did-finish-load', () => setTimeout(() => {
       const link = process.argv.find((a) => /^creatorlauncher:\/\//i.test(a));

@@ -16,12 +16,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * Our own buttons in the main menu and the pause menu: Szafka (cosmetics) and Ustawienia (settings).
+ * Our own buttons in the main menu and the pause menu: Szafka (cosmetics), Znajomi (friends and chat), Wizytowka (player cards)
+ * and Ustawienia (settings).
  * A column on the right side, or on the left when Essential is installed (it uses the right side) or the player chose so.
  */
 public final class MenuButtons {
    static final Identifier WARDROBE = Identifier.fromNamespaceAndPath("creatorbadges", "textures/gui/menu-wardrobe.png");
    static final Identifier SETTINGS = Identifier.fromNamespaceAndPath("creatorbadges", "textures/gui/menu-settings.png");
+   static final Identifier FRIENDS = Identifier.fromNamespaceAndPath("creatorbadges", "textures/gui/menu-friends.png");
+   static final Identifier CARD = Identifier.fromNamespaceAndPath("creatorbadges", "textures/gui/menu-card.png");
    private static final int W = 104;
    private static final int H = 20;
    private static final int GAP = 4;
@@ -43,10 +46,15 @@ public final class MenuButtons {
       boolean compact = width / 2 - 102 - 8 < W + 6;
       int w = compact ? H : W;
       int x = left ? 6 : width - 6 - w;
-      int y = height / 2 - (2 * H + GAP) / 2;
+      int y = height / 2 - (4 * H + 3 * GAP) / 2;
+      int step = H + GAP;
       Screens.getWidgets(screen).add(new SideButton(x, y, w, H, Component.translatable("creatorbadges.menu.wardrobe"), WARDROBE, compact,
          () -> mc.gui.setScreen(new WardrobeScreen(screen))));
-      Screens.getWidgets(screen).add(new SideButton(x, y + H + GAP, w, H, Component.translatable("creatorbadges.menu.settings"), SETTINGS, compact,
+      Screens.getWidgets(screen).add(new SideButton(x, y + step, w, H, Component.translatable("creatorbadges.menu.friends"), FRIENDS, compact,
+         () -> mc.gui.setScreen(new FriendsScreen(screen))));
+      Screens.getWidgets(screen).add(new SideButton(x, y + 2 * step, w, H, Component.translatable("creatorbadges.menu.card"), CARD, compact,
+         () -> mc.gui.setScreen(new CardScreen(screen, ""))));
+      Screens.getWidgets(screen).add(new SideButton(x, y + 3 * step, w, H, Component.translatable("creatorbadges.menu.settings"), SETTINGS, compact,
          () -> mc.gui.setScreen(new CreatorSettingsScreen(screen))));
    }
 

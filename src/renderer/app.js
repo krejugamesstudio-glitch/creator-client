@@ -148,34 +148,10 @@ for (const btn of document.querySelectorAll('.navbtn')) btn.insertAdjacentHTML('
 
 // ---------- views ----------
 let currentView = 'home';
-// ---------- Tablica (board): posts from the client's author ----------
-// Design preview: example posts. Later they will come from the shop server, written by the author only.
-const BOARD_POSTS = [
-  { pin: true, tag: 'news', date: '2026-12-18', title: { pl: 'Witaj na Tablicy!', en: 'Welcome to the Board!' },
-    text: { pl: 'Tutaj beda pojawiac sie wszystkie wazne informacje o Creator Client: aktualizacje, eventy, konkursy i plany na przyszlosc.', en: 'All important news about Creator Client will show up here: updates, events, contests and plans.' } },
-  { tag: 'event', date: '2026-12-17', title: { pl: 'Zimowy Turniej Youtuberow', en: 'Winter YouTubers Tournament' },
-    text: { pl: 'Szykujemy turniej dla tworcow. Zapisy ruszaja wkrotce na naszym Discordzie, zostaw powiadomienia wlaczone!', en: 'We are preparing a tournament for creators. Sign-ups open soon on our Discord, keep notifications on!' } },
-  { tag: 'idea', date: '2026-12-15', title: { pl: 'Co dodac w nastepnej wersji?', en: 'What should come next?' },
-    text: { pl: 'Piszcie pomysly na Discordzie: nowe kosmetyki, tla do launchera, funkcje dla nagrywajacych.', en: 'Send your ideas on Discord: new cosmetics, launcher backgrounds, features for recording.' } },
-];
-function renderBoard() {
-  const lang = state.lang === 'pl' ? 'pl' : 'en';
-  const box = $('bd-list');
-  box.innerHTML = BOARD_POSTS.map((p) => {
-    const d = new Date(`${p.date}T12:00:00`).toLocaleDateString(lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    return `<article class="bd-post${p.pin ? ' pinned' : ''}">
-      <div class="bd-post-top"><span class="bd-tag ${p.tag}">${esc(t(`board.tag.${p.tag}`))}</span>${p.pin ? `<span class="bd-pin">${esc(t('board.pinned'))}</span>` : ''}<span class="grow"></span><span class="bd-date">${esc(d)}</span></div>
-      <h3>${esc(p.title[lang])}</h3>
-      <p>${esc(p.text[lang])}</p>
-      <div class="bd-author"><canvas class="bd-head-skin" width="8" height="8"></canvas><b>Monaszi</b><span>${esc(t('board.author'))}</span></div>
-    </article>`;
-  }).join('') + `<div class="bd-note">${esc(t('board.sample'))}</div>`;
-  for (const c of box.querySelectorAll('.bd-head-skin')) drawHead(c, activeSkin().dataUrl);
-}
 function showView(name) {
   currentView = name;
-  for (const view of ['home', 'news', 'skin', 'mods', 'recorder', 'settings', 'profile', 'board']) $(`view-${view}`).hidden = view !== name;
-  if (name === 'board') renderBoard();
+  for (const view of ['home', 'news', 'skin', 'mods', 'recorder', 'settings', 'profile', 'friends']) $(`view-${view}`).hidden = view !== name;
+  if (name === 'friends') openFriends();
   for (const btn of document.querySelectorAll('.navbtn[data-view]')) btn.classList.toggle('active', btn.dataset.view === name);
   $('nav-profiles').classList.toggle('active', name === 'profile' || name === 'mods');
   renderProfileNav();
@@ -1552,10 +1528,12 @@ if (api.onUpdate) {
 api.onSettingsChanged((next) => {
   const prev = state.settings || {};
   const wardrobeChanged = ['pet', 'statrack', 'chibiNick', 'midasKills', 'glitchKills'].some((k) => prev[k] !== next[k]);
+  const cardChanged = ['playMinutes', 'giftClaims', 'coinsSpent', 'socials', 'ownedCardStyles'].some((k) => JSON.stringify(prev[k]) !== JSON.stringify(next[k]));
   state.settings = next;
+  if ((cardChanged || wardrobeChanged) && currentView === 'skin' && wr.cat === 'card') paintMyCard();
   fillRecorderSettings();
   // something was put on / taken off in the game's wardrobe, or a Midas kill was counted
-  if (wardrobeChanged && currentView === 'skin') renderWardrobe();
+  if (wardrobeChanged && currentView === 'skin' && wr.cat !== 'card') renderWardrobe();
   // the badge was changed in the game's Ustawienia screen
   renderAccount();
   renderBadgeSettings();
@@ -2163,6 +2141,12 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.37', date: '2026-12-21', cat: 'social',
+    text: { pl: 'Nowa zakladka Znajomi zamiast Tablicy: dodawaj graczy po nicku, akceptuj zaproszenia i pisz z nimi na czacie, tez w grze. Kazdy ma teraz Wizytowke w Szafce: opis, zaimki, polaczone konta, zalozone kosmetyki i odznaki, ktore same sie ulepszaja (czas w grze, wydane monety, passa prezentow).',
+      en: 'A new Friends tab replaces the Board: add players by nick, accept requests and chat with them, in game too. Everyone now has a Player card in the Wardrobe: bio, pronouns, linked accounts, worn cosmetics and badges that upgrade by themselves (playtime, coins spent, gift streak).' } },
+  { ver: '0.15.37', date: '2026-12-21', cat: 'game',
+    text: { pl: 'W menu gry obok Szafki i Ustawien sa przyciski Znajomi i Wizytowka. W Wizytowce wpisz nick gracza, a zobaczysz jego karte.',
+      en: 'The game menu has Friends and Player card buttons next to Wardrobe and Settings. Type a player\'s nick in Player card to see their card.' } },
   { ver: '0.15.36', date: '2026-12-21', cat: 'cosmetics',
     text: { pl: 'Nowy statrack Glitch: Twoj skin psuje sie jak zepsuty obraz, a na twarzy co jakis czas pojawia sie niebieski ekran albo znak ostrzezenia. Kazdy statrack liczy teraz zabojstwa mobow i graczy. Nowe rzadkosci i ceny: Zwykly 100, Rzadki 250, Bardzo rzadki 500, Epicki 1000, Legendarny 2000 monet.',
       en: 'New Glitch statrack: your skin breaks up like a bad signal, and now and then a blue screen or a warning sign shows on your face. Every statrack now counts kills of mobs and players. New rarities and prices: Common 100, Rare 250, Very rare 500, Epic 1000, Legendary 2000 coins.' } },
@@ -3528,8 +3512,17 @@ function renderWardrobe() {
   $('view-skin').classList.toggle('cat-skins', wr.cat === 'skins');
   $('wr-head-title').textContent = wr.cat === 'cosmetics' && wr.sub ? t(`wr.sub.${wr.sub}`) : t(`wr.${wr.cat}`);
   const skins = wr.cat === 'skins';
+  const cardCat = wr.cat === 'card';
   document.querySelector('[data-wpane="skins"]').hidden = !skins;
-  document.querySelector('[data-wpane="items"]').hidden = skins;
+  document.querySelector('[data-wpane="items"]').hidden = skins || cardCat;
+  document.querySelector('[data-wpane="card"]').hidden = !cardCat;
+  $('view-skin').classList.toggle('cat-card', cardCat);
+  if (cardCat) {
+    renderCardPane();
+    $('wr-buy').hidden = true;
+    updatePreviewMidas();
+    return;
+  }
   if (skins) {
     renderSkinLibrary();
     $('wr-buy').hidden = true;
@@ -3588,6 +3581,475 @@ function renderLocker() {
   }
   showCoins(Number(state.settings && state.settings.coins) || 0);
 }
+
+// ---------- Wizytowka (player card) and Znajomi (friends + chat) ----------
+// Card styles are cosmetics: 'default' is free, the others are bought in the Wardrobe (prices from their rarity).
+const CARD_STYLES = [
+  { id: 'default', rarity: 'default', name: { pl: 'Klasyczna', en: 'Classic' } },
+  { id: 'ocean', rarity: 'common', name: { pl: 'Ocean', en: 'Ocean' } },
+  { id: 'nether', rarity: 'rare', name: { pl: 'Nether', en: 'Nether' } },
+  { id: 'end', rarity: 'veryrare', name: { pl: 'Kraina Endu', en: 'The End' } },
+  { id: 'gold', rarity: 'epic', name: { pl: 'Zlota', en: 'Golden' } },
+  { id: 'glitch', rarity: 'legendary', name: { pl: 'Glitch', en: 'Glitch' } },
+];
+// Badges that upgrade by themselves: each threshold reached is a better badge (wood, stone, iron, gold, diamond, netherite).
+const BADGES = [
+  { id: 'playtime', steps: [60, 600, 3000, 6000, 15000, 30000], value: (st) => st.playMinutes, fmt: (v) => t('card.hours', { n: Math.floor(v / 60) }), step: (v) => t('card.hours', { n: v / 60 }) },
+  { id: 'coins', steps: [100, 500, 1000, 2500, 5000, 10000], value: (st) => st.coinsSpent, fmt: (v) => t('card.coins', { n: v }), step: (v) => t('card.coins', { n: v }) },
+  { id: 'gifts', steps: [1, 7, 30, 60, 100, 365], value: (st) => st.gifts, fmt: (v) => t('card.gifts', { n: v }), step: (v) => t('card.gifts', { n: v }) },
+];
+const TIER_NAMES = ['none', 'wood', 'stone', 'iron', 'gold', 'diamond', 'netherite'];
+const lang2 = () => (state.lang === 'pl' ? 'pl' : 'en');
+function badgeState(b, stats) {
+  const v = Math.max(0, Number(b.value(stats || {})) || 0);
+  let tier = 0;
+  for (const s of b.steps) if (v >= s) tier++;
+  const prev = tier ? b.steps[tier - 1] : 0;
+  const next = b.steps[tier];
+  return { v, tier, next, pct: next ? Math.max(0, Math.min(1, (v - prev) / (next - prev))) : 1 };
+}
+const SOCIAL_NAME = { youtube: 'YouTube', tiktok: 'TikTok' };
+const SOCIAL_ICON = { youtube: 'img/social/youtube.png', tiktok: 'img/social/tiktok.png' };
+// a player's skin, for the figure on the card (cached by nick)
+const cardSkins = new Map();
+function cardSkinOf(card) {
+  if (card.self) return Promise.resolve(activeSkin());
+  const key = String(card.name || '').toLowerCase();
+  if (!cardSkins.has(key)) {
+    cardSkins.set(key, api.skinFromNick({ nick: card.name }).then((r) => (r && r.dataUrl ? { dataUrl: r.dataUrl, slim: Boolean(r.slim) } : { dataUrl: DEFAULT_SKIN, slim: false })).catch(() => ({ dataUrl: DEFAULT_SKIN, slim: false })));
+  }
+  return cardSkins.get(key);
+}
+function equippedChips(eq) {
+  const chips = [];
+  for (const id of [eq && eq.pet, eq && eq.statrack]) {
+    const it = CATALOG.find((i) => i.id === id);
+    if (!it) continue;
+    const extra = it.sub === 'statrack' ? ` <small>${esc(t('card.kills', { n: Number(eq.statrackKills) || 0 }))}</small>` : '';
+    chips.push(`<span class="pc-chip r-${it.rarity}">${esc(it.name[lang2()])}${extra}</span>`);
+  }
+  return chips.length ? chips.join('') : `<span class="pc-none">${esc(t('card.nothingWorn'))}</span>`;
+}
+// The card itself (the same look in the Wardrobe, the friends list and the in-game screen).
+function cardHtml(c) {
+  const card = c.card || {};
+  const style = CARD_STYLES.some((s) => s.id === card.style) ? card.style : 'default';
+  const socials = (card.socials || []).map((s) => {
+    const label = esc(s.name || SOCIAL_NAME[s.platform] || s.platform);
+    const icon = SOCIAL_ICON[s.platform] ? `<img src="${SOCIAL_ICON[s.platform]}" alt="">` : '';
+    return s.url ? `<a class="pc-social" data-link="${esc(s.url)}" href="#">${icon}${label}</a>` : `<span class="pc-social">${icon}${label}</span>`;
+  }).join('');
+  const badges = BADGES.map((b) => {
+    const s = badgeState(b, c.stats);
+    const tip = s.next ? t('card.nextTier', { left: b.step(s.next) }) : t('card.maxTier');
+    return `<div class="pc-badge${s.tier ? '' : ' locked'}" title="${esc(tip)}">
+      <img src="img/badges/${b.id}-${s.tier}.png" alt="">
+      <b>${esc(t(`card.badge.${b.id}`))}</b>
+      <small>${esc(s.tier ? t(`card.tier.${TIER_NAMES[s.tier]}`) : t('card.tier.none'))} · ${esc(b.fmt(s.v))}</small>
+      <i class="pc-bar"><i data-pct="${Math.round(s.pct * 100)}"></i></i>
+    </div>`;
+  }).join('');
+  return `<div class="pcard st-${style}">
+    <div class="pc-top">
+      <div class="pc-figure"><img alt=""></div>
+      <div class="pc-id">
+        <div class="pc-name"><span>${esc(c.name || '')}</span><i class="pc-dot${c.online ? ' on' : ''}" title="${esc(t(c.online ? 'friends.online' : 'friends.offline'))}"></i></div>
+        ${card.pronouns ? `<div class="pc-pron">${esc(card.pronouns)}</div>` : ''}
+        <div class="pc-socials">${socials}</div>
+      </div>
+    </div>
+    <div class="pc-bio${card.bio ? '' : ' empty'}">${esc(card.bio || t('card.noBio'))}</div>
+    <div class="pc-sec">${esc(t('card.badges'))}</div>
+    <div class="pc-badges">${badges}</div>
+    <div class="pc-sec">${esc(t('card.worn'))}</div>
+    <div class="pc-eq">${equippedChips(c.equipped)}</div>
+  </div>`;
+}
+function hydrateCard(root, c) {
+  // (set here: the page's security rules do not allow style="" written in the HTML)
+  for (const bar of root.querySelectorAll('[data-pct]')) bar.style.width = `${bar.dataset.pct}%`;
+  const img = root.querySelector('.pc-figure img');
+  if (img) {
+    cardSkinOf(c).then((skin) => skinThumb3d(skin)).then((url) => {
+      if (url) img.src = url;
+    });
+  }
+  for (const a of root.querySelectorAll('[data-link]')) {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      api.openSocialLink(a.dataset.link);
+    });
+  }
+}
+// a card in a window over the page (a friend's card, or a nick looked up)
+function openCardModal(c) {
+  const box = $('pc-modal-card');
+  box.innerHTML = cardHtml(c);
+  hydrateCard(box, c);
+  $('pc-modal').hidden = false;
+}
+$('pc-modal').addEventListener('click', (e) => {
+  if (e.target === $('pc-modal') || e.target.closest('[data-close]')) $('pc-modal').hidden = true;
+});
+async function showCardOf(name, msgEl) {
+  const nick = String(name || '').trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(nick)) {
+    if (msgEl) msgEl.textContent = t('friends.badNick');
+    return;
+  }
+  if (msgEl) msgEl.textContent = t('card.looking');
+  const r = await api.cardOf({ name: nick });
+  if (r && !r.error) {
+    if (msgEl) msgEl.textContent = '';
+    openCardModal(r);
+  } else if (msgEl) msgEl.textContent = t(r && r.error === 'NOT_FOUND' ? 'card.notFound' : 'friends.offlineErr');
+}
+
+// ----- Wardrobe > Wizytowka: the card on the left, what you can change on the right -----
+let cardSaveTimer = 0;
+function myCardSettings() {
+  return { style: 'default', bio: '', pronouns: '', hideSocials: [], ...((state.settings && state.settings.card) || {}) };
+}
+function saveCardSoon(patch) {
+  const card = { ...myCardSettings(), ...patch };
+  state.settings = { ...state.settings, card };
+  clearTimeout(cardSaveTimer);
+  cardSaveTimer = setTimeout(() => api.setSettings({ card }), 500);
+  paintMyCard();
+}
+async function paintMyCard() {
+  const box = $('wr-card-preview');
+  if (!box) return;
+  const c = await api.myCard();
+  if (!c) {
+    box.innerHTML = `<div class="wr-empty"><b>?</b><span>${esc(t('card.signIn'))}</span></div>`;
+    return;
+  }
+  // the editor's values right away (the saved settings catch up half a second later)
+  const mine = myCardSettings();
+  c.card = { ...c.card, style: mine.style, bio: mine.bio, pronouns: mine.pronouns };
+  box.innerHTML = cardHtml(c);
+  hydrateCard(box, c);
+}
+function renderCardPane() {
+  const mine = myCardSettings();
+  const owned = (state.settings && state.settings.ownedCardStyles) || ['default'];
+  const linked = ['youtube', 'tiktok'].filter((id) => state.settings && state.settings.socials && state.settings.socials[id] && state.settings.socials[id].verified);
+  const styles = CARD_STYLES.map((s) => {
+    const has = owned.includes(s.id);
+    const price = rarityPrice(s.rarity);
+    return `<button class="wr-style st-${s.id}${mine.style === s.id ? ' on' : ''}${has ? '' : ' locked'}" data-style="${s.id}">
+      <i class="wr-style-art"></i>
+      <b>${esc(s.name[lang2()])}</b>
+      ${rarityTag(s.rarity)}
+      <small>${has ? esc(t(mine.style === s.id ? 'card.styleOn' : 'card.styleOwned')) : `<img src="img/shop/dollar.png" alt="">${price}`}</small>
+    </button>`;
+  }).join('');
+  const socials = linked.length
+    ? linked.map((id) => `<label class="wr-check"><input type="checkbox" data-social="${id}"${mine.hideSocials.includes(id) ? '' : ' checked'}><img src="${SOCIAL_ICON[id]}" alt="">${esc(SOCIAL_NAME[id])}</label>`).join('')
+    : `<p class="wr-hint">${esc(t('card.noSocials'))}</p>`;
+  $('wr-card').innerHTML = `
+    <div class="wr-card-grid">
+      <div class="wr-card-left">
+        <div id="wr-card-preview"></div>
+        <p class="wr-hint">${esc(t('card.badgesHint'))}</p>
+      </div>
+      <div class="wr-card-edit">
+        <label class="wr-field"><span>${esc(t('card.bio'))} <small id="wr-bio-count"></small></span>
+          <textarea id="wr-bio" maxlength="160" rows="3" spellcheck="false" placeholder="${esc(t('card.bioPh'))}"></textarea></label>
+        <label class="wr-field"><span>${esc(t('card.pronouns'))}</span>
+          <input id="wr-pron" maxlength="24" spellcheck="false" placeholder="${esc(t('card.pronounsPh'))}">
+          <span class="wr-pills">${['on/jego', 'ona/jej', 'oni/ich', 'he/him', 'she/her', 'they/them'].filter((p, i) => (state.lang === 'pl' ? i < 3 : i >= 3)).map((p) => `<button type="button" data-pron="${p}">${p}</button>`).join('')}</span></label>
+        <div class="wr-field"><span>${esc(t('card.socials'))}</span><div class="wr-checks">${socials}</div></div>
+        <div class="wr-field"><span>${esc(t('card.style'))}</span><div class="wr-styles">${styles}</div><p class="wr-hint" id="wr-style-msg"></p></div>
+      </div>
+    </div>`;
+  $('wr-bio').value = mine.bio;
+  $('wr-pron').value = mine.pronouns;
+  const count = () => ($('wr-bio-count').textContent = `${$('wr-bio').value.length}/160`);
+  count();
+  $('wr-bio').addEventListener('input', () => {
+    $('wr-bio').value = $('wr-bio').value.replace(/[\r\n]+/g, ' ');
+    count();
+    saveCardSoon({ bio: $('wr-bio').value });
+  });
+  $('wr-pron').addEventListener('input', () => saveCardSoon({ pronouns: $('wr-pron').value }));
+  for (const b of $('wr-card').querySelectorAll('[data-pron]')) {
+    b.addEventListener('click', () => {
+      $('wr-pron').value = b.dataset.pron;
+      saveCardSoon({ pronouns: b.dataset.pron });
+    });
+  }
+  for (const c of $('wr-card').querySelectorAll('[data-social]')) {
+    c.addEventListener('change', () => {
+      const hide = new Set(myCardSettings().hideSocials);
+      if (c.checked) hide.delete(c.dataset.social);
+      else hide.add(c.dataset.social);
+      saveCardSoon({ hideSocials: [...hide] });
+    });
+  }
+  for (const b of $('wr-card').querySelectorAll('[data-style]')) {
+    b.addEventListener('click', () => {
+      const id = b.dataset.style;
+      if (!owned.includes(id)) {
+        // buying with coins is not open yet (the same as the other cosmetics)
+        $('wr-style-msg').textContent = t('card.styleSoon');
+        return;
+      }
+      $('wr-style-msg').textContent = '';
+      saveCardSoon({ style: id });
+      for (const x of $('wr-card').querySelectorAll('[data-style]')) x.classList.toggle('on', x === b);
+      renderCardPane();
+    });
+  }
+  paintMyCard();
+}
+
+// ----- Znajomi: friends and chat (like a messenger: the list on the left, the conversation on the right) -----
+const fr = { tab: 'chat', list: [], me: null, open: null, messages: [], lastId: 0, loaded: false, error: '', timer: 0, chatTimer: 0 };
+const headCache = new Map();
+function headOf(name, canvas) {
+  const key = String(name || '').toLowerCase();
+  if (!headCache.has(key)) headCache.set(key, api.skinFromNick({ nick: name }).then((r) => (r && r.dataUrl) || DEFAULT_SKIN).catch(() => DEFAULT_SKIN));
+  headCache.get(key).then((url) => drawHead(canvas, url));
+}
+const timeOf = (at) => new Date(at).toLocaleTimeString(state.lang === 'pl' ? 'pl-PL' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+async function loadFriends() {
+  if (!state.profile) {
+    fr.list = [];
+    fr.error = 'signin';
+    fr.loaded = true;
+    return;
+  }
+  const r = await api.friends();
+  fr.loaded = true;
+  if (r && !r.error) {
+    fr.list = r.friends || [];
+    fr.me = r.me;
+    fr.error = '';
+  } else fr.error = 'offline';
+  paintUnread();
+}
+function paintUnread() {
+  const n = fr.list.reduce((a, f) => a + (f.unread || 0), 0) + fr.list.filter((f) => f.state === 'in').length;
+  setUnread(n);
+}
+function setUnread(n) {
+  const dot = $('fr-unread');
+  dot.hidden = !n;
+  dot.textContent = n > 9 ? '9+' : String(n);
+}
+function friendRow(f, mode) {
+  const last = f.last ? `${f.last.mine ? t('friends.you') + ' ' : ''}${f.last.body}` : t(f.online ? 'friends.online' : 'friends.offline');
+  const actions =
+    f.state === 'in' ? `<button class="fr-act ok" data-accept="${f.uuid}">${esc(t('friends.accept'))}</button><button class="fr-act" data-remove="${f.uuid}">${esc(t('friends.decline'))}</button>`
+    : f.state === 'out' ? `<button class="fr-act" data-remove="${f.uuid}">${esc(t('friends.cancel'))}</button>`
+    : mode === 'friends' ? `<button class="fr-act" data-card="${esc(f.name)}">${esc(t('friends.card'))}</button>` : '';
+  return `<div class="fr-row${fr.open === f.uuid ? ' on' : ''}${f.state === 'friend' ? '' : ' pending'}" data-open="${f.state === 'friend' ? f.uuid : ''}">
+    <span class="fr-head"><canvas width="8" height="8" data-head="${esc(f.name)}"></canvas><i class="pc-dot${f.online ? ' on' : ''}"></i></span>
+    <span class="fr-who"><b>${esc(f.name)}</b><small>${esc(f.state === 'friend' ? last : t(f.state === 'in' ? 'friends.wantsYou' : 'friends.sent'))}</small></span>
+    ${f.unread ? `<i class="fr-count">${f.unread}</i>` : ''}
+    <span class="fr-acts">${actions}</span>
+  </div>`;
+}
+function renderFriendsList() {
+  const box = $('fr-list');
+  for (const b of document.querySelectorAll('[data-ftab]')) b.classList.toggle('on', b.dataset.ftab === fr.tab);
+  if (!fr.loaded) {
+    box.innerHTML = `<p class="fr-empty">${esc(t('friends.loading'))}</p>`;
+    return;
+  }
+  if (fr.error === 'signin') {
+    box.innerHTML = `<p class="fr-empty">${esc(t('friends.signIn'))}</p>`;
+    return;
+  }
+  if (fr.error && !fr.list.length) {
+    box.innerHTML = `<p class="fr-empty">${esc(t('friends.offlineErr'))}</p>`;
+    return;
+  }
+  const friends = fr.list.filter((f) => f.state === 'friend');
+  let html = '';
+  if (fr.tab === 'chat') {
+    const talks = [...friends].sort((a, b) => ((b.last && b.last.at) || 0) - ((a.last && a.last.at) || 0));
+    html = talks.length ? talks.map((f) => friendRow(f, 'chat')).join('') : `<p class="fr-empty">${esc(t('friends.noFriends'))}</p>`;
+  } else {
+    const section = (title, list) => (list.length ? `<h4 class="fr-sec">${esc(title)} · ${list.length}</h4>${list.map((f) => friendRow(f, 'friends')).join('')}` : '');
+    html = section(t('friends.requests'), fr.list.filter((f) => f.state === 'in'))
+      + section(t('friends.online'), friends.filter((f) => f.online))
+      + section(t('friends.offline'), friends.filter((f) => !f.online))
+      + section(t('friends.sentList'), fr.list.filter((f) => f.state === 'out'));
+    if (!html) html = `<p class="fr-empty">${esc(t('friends.noFriends'))}</p>`;
+  }
+  box.innerHTML = html;
+  for (const c of box.querySelectorAll('[data-head]')) headOf(c.dataset.head, c);
+  for (const row of box.querySelectorAll('[data-open]')) {
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('button') || !row.dataset.open) return;
+      openChat(row.dataset.open);
+    });
+  }
+  for (const b of box.querySelectorAll('[data-accept]')) b.addEventListener('click', () => friendAction(api.acceptFriend({ uuid: b.dataset.accept })));
+  for (const b of box.querySelectorAll('[data-remove]')) b.addEventListener('click', () => friendAction(api.removeFriend({ uuid: b.dataset.remove })));
+  for (const b of box.querySelectorAll('[data-card]')) b.addEventListener('click', () => showCardOf(b.dataset.card));
+}
+async function friendAction(promise) {
+  const r = await promise;
+  if (r && r.error) $('fr-add-msg').textContent = t('friends.offlineErr');
+  await loadFriends();
+  renderFriendsList();
+  renderChat();
+}
+async function openChat(uuid) {
+  fr.open = uuid;
+  fr.messages = [];
+  fr.lastId = 0;
+  renderFriendsList();
+  renderChat();
+  await pollChat();
+}
+async function pollChat() {
+  if (!fr.open) return;
+  const uuid = fr.open;
+  const r = await api.friendMessages({ uuid, after: fr.lastId });
+  if (fr.open !== uuid || !r || r.error) return;
+  if (r.messages && r.messages.length) {
+    fr.messages = [...fr.messages, ...r.messages].slice(-300);
+    fr.lastId = r.messages[r.messages.length - 1].id;
+    const f = fr.list.find((x) => x.uuid === uuid);
+    if (f) f.unread = 0;
+    paintUnread();
+    renderChat();
+  }
+}
+function renderChat() {
+  const main = $('fr-main');
+  const f = fr.list.find((x) => x.uuid === fr.open && x.state === 'friend');
+  if (!f) {
+    fr.open = null;
+    main.innerHTML = `<div class="fr-blank"><img src="img/ui/i-friends.png" alt=""><b>${esc(t('friends.pickTitle'))}</b><p>${esc(t('friends.pickText'))}</p></div>`;
+    return;
+  }
+  const stick = !main.querySelector('.fr-msgs') || main.querySelector('.fr-msgs').scrollHeight - main.querySelector('.fr-msgs').scrollTop - main.querySelector('.fr-msgs').clientHeight < 40;
+  const draft = main.querySelector('#fr-input') ? main.querySelector('#fr-input').value : '';
+  const same = main.dataset.with === f.uuid;
+  let prevDay = '';
+  const msgs = fr.messages.map((m) => {
+    const day = new Date(m.at).toDateString();
+    const sep = day !== prevDay ? `<div class="fr-day">${esc(new Date(m.at).toLocaleDateString(state.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'long' }))}</div>` : '';
+    prevDay = day;
+    return `${sep}<div class="fr-msg${m.mine ? ' mine' : ''}"><span>${esc(m.body)}</span><small>${timeOf(m.at)}</small></div>`;
+  }).join('');
+  main.dataset.with = f.uuid;
+  main.innerHTML = `
+    <div class="fr-chat-head">
+      <span class="fr-head big"><canvas width="8" height="8" data-head="${esc(f.name)}"></canvas><i class="pc-dot${f.online ? ' on' : ''}"></i></span>
+      <span class="fr-who"><b>${esc(f.name)}</b><small>${esc(t(f.online ? 'friends.online' : 'friends.offline'))}</small></span>
+      <span class="grow"></span>
+      <button class="pv-btn" id="fr-card-btn">${esc(t('friends.card'))}</button>
+      <button class="pv-btn danger" id="fr-remove-btn">${esc(t('friends.remove'))}</button>
+    </div>
+    <div class="fr-msgs" id="fr-msgs">${msgs || `<p class="fr-empty">${esc(t('friends.sayHi', { name: f.name }))}</p>`}</div>
+    <form class="fr-send" id="fr-send" autocomplete="off">
+      <input id="fr-input" maxlength="500" spellcheck="false" placeholder="${esc(t('friends.typeTo', { name: f.name }))}">
+      <button class="pv-btn accent" type="submit">${esc(t('friends.send'))}</button>
+    </form>`;
+  headOf(f.name, main.querySelector('[data-head]'));
+  const list = $('fr-msgs');
+  if (stick || !same) list.scrollTop = list.scrollHeight;
+  if (same) $('fr-input').value = draft;
+  $('fr-input').focus();
+  $('fr-card-btn').addEventListener('click', () => showCardOf(f.name));
+  $('fr-remove-btn').addEventListener('click', () => {
+    if (!confirmRemove(f)) return;
+    fr.open = null;
+    friendAction(api.removeFriend({ uuid: f.uuid }));
+  });
+  $('fr-send').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = $('fr-input').value.trim();
+    if (!body) return;
+    $('fr-input').value = '';
+    const r = await api.sendFriendMessage({ uuid: f.uuid, body });
+    if (r && r.error) {
+      $('fr-input').value = body;
+      $('fr-input').placeholder = t(r.error === 'SLOW_DOWN' ? 'friends.slowDown' : 'friends.offlineErr');
+      return;
+    }
+    await pollChat();
+  });
+}
+// a second click on "Usun" within 4 s removes the friend (no window in the way)
+let removeArmed = '';
+function confirmRemove(f) {
+  if (removeArmed === f.uuid) {
+    removeArmed = '';
+    return true;
+  }
+  removeArmed = f.uuid;
+  const b = $('fr-remove-btn');
+  b.textContent = t('friends.removeSure');
+  setTimeout(() => {
+    if (removeArmed === f.uuid) removeArmed = '';
+    if ($('fr-remove-btn')) $('fr-remove-btn').textContent = t('friends.remove');
+  }, 4000);
+  return false;
+}
+async function openFriends() {
+  renderFriendsList();
+  renderChat();
+  await loadFriends();
+  renderFriendsList();
+  renderChat();
+  clearInterval(fr.timer);
+  clearInterval(fr.chatTimer);
+  // while the page is open: the list every 20 s, the open conversation every 4 s
+  fr.timer = setInterval(async () => {
+    if (currentView !== 'friends' || document.hidden) return;
+    await loadFriends();
+    renderFriendsList();
+  }, 20000);
+  fr.chatTimer = setInterval(() => {
+    if (currentView === 'friends' && !document.hidden) pollChat();
+  }, 4000);
+}
+for (const b of document.querySelectorAll('[data-ftab]')) {
+  b.addEventListener('click', () => {
+    fr.tab = b.dataset.ftab;
+    renderFriendsList();
+  });
+}
+$('fr-add').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('fr-add-input').value.trim();
+  const msg = $('fr-add-msg');
+  if (!state.profile) {
+    msg.textContent = t('friends.signIn');
+    return;
+  }
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
+    msg.textContent = t('friends.badNick');
+    return;
+  }
+  const r = await api.addFriend({ name });
+  if (r && !r.error) {
+    msg.textContent = t(r.state === 'friend' ? 'friends.nowFriends' : 'friends.requestSent', { name: r.name });
+    $('fr-add-input').value = '';
+    fr.tab = 'friends';
+    await loadFriends();
+    renderFriendsList();
+  } else {
+    const code = r && r.error;
+    msg.textContent = t(code === 'NOT_FOUND' ? 'friends.notOnClient' : code === 'SELF' ? 'friends.self' : code === 'TOO_MANY' ? 'friends.tooMany' : 'friends.offlineErr');
+  }
+});
+$('fr-card-look').addEventListener('click', () => showCardOf($('fr-add-input').value, $('fr-add-msg')));
+api.onSocialUpdate((d) => {
+  setUnread((d && d.unread) || 0);
+  if (currentView === 'friends') loadFriends().then(renderFriendsList);
+});
+api.onSocialPoke(() => {
+  if (currentView === 'friends') pollChat();
+});
 
 // ---------- settings ----------
 function updateRamHint() {

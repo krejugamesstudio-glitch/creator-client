@@ -279,6 +279,60 @@ public final class LauncherLink {
       return call("POST", "/open?page=" + page).thenApply(o -> o != null);
    }
 
+   // ---------- friends, chat and cards (the launcher holds the sign-in and talks to the server) ----------
+   /** Like call(), but an answer with an error code still comes back as JSON ({"error": ...}); null only when the launcher is not there. */
+   private static CompletableFuture<JsonObject> social(String method, String path, String body) {
+      LauncherLink.Target t = target();
+      if (t == null) {
+         return CompletableFuture.completedFuture(null);
+      }
+      HttpRequest req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + t.port() + path))
+         .timeout(Duration.ofSeconds(8L))
+         .header("X-Token", t.token())
+         .header("Content-Type", "text/plain; charset=utf-8")
+         .method(method, body == null ? BodyPublishers.noBody() : BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+         .build();
+      return HTTP.sendAsync(req, BodyHandlers.ofString(StandardCharsets.UTF_8)).thenApply(res -> {
+         JsonObject o = JsonParser.parseString(res.body()).getAsJsonObject();
+         if (res.statusCode() != 200 && !o.has("error")) {
+            o.addProperty("error", "HTTP_" + res.statusCode());
+         }
+         return o;
+      }).exceptionally(err -> null);
+   }
+
+   private static String enc(String v) {
+      return java.net.URLEncoder.encode(v == null ? "" : v, StandardCharsets.UTF_8);
+   }
+
+   public static CompletableFuture<JsonObject> friends() {
+      return social("GET", "/social/friends", null);
+   }
+
+   public static CompletableFuture<JsonObject> card(String nick) {
+      return social("GET", "/social/card?name=" + enc(nick), null);
+   }
+
+   public static CompletableFuture<JsonObject> messages(String uuid, long after) {
+      return social("GET", "/social/messages?with=" + enc(uuid) + "&after=" + after, null);
+   }
+
+   public static CompletableFuture<JsonObject> send(String uuid, String text) {
+      return social("POST", "/social/send?to=" + enc(uuid), text);
+   }
+
+   public static CompletableFuture<JsonObject> addFriend(String nick) {
+      return social("POST", "/social/add?name=" + enc(nick), null);
+   }
+
+   public static CompletableFuture<JsonObject> acceptFriend(String uuid) {
+      return social("POST", "/social/accept?uuid=" + enc(uuid), null);
+   }
+
+   public static CompletableFuture<JsonObject> removeFriend(String uuid) {
+      return social("POST", "/social/remove?uuid=" + enc(uuid), null);
+   }
+
    public static String time(long ms) {
       long s = Math.max(0L, ms / 1000L);
       return s >= 3600L ? String.format("%d:%02d:%02d", s / 3600L, s / 60L % 60L, s % 60L) : String.format("%d:%02d", s / 60L, s % 60L);

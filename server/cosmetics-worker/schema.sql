@@ -14,3 +14,15 @@ CREATE TABLE IF NOT EXISTS statracks (
   glitch INTEGER NOT NULL DEFAULT 0,
   updated INTEGER NOT NULL DEFAULT 0
 );
+
+-- card (wizytowka), friends and chat (0.15.37+)
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, uuid TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS sessions_uuid ON sessions (uuid);
+CREATE TABLE IF NOT EXISTS profiles (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT NOT NULL, card TEXT NOT NULL DEFAULT '{}',
+  stats TEXT NOT NULL DEFAULT '{}', equipped TEXT NOT NULL DEFAULT '{}', seen INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS profiles_name ON profiles (name_lc);
+CREATE TABLE IF NOT EXISTS friends (owner TEXT NOT NULL, friend TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (owner, friend));
+CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT NOT NULL, receiver TEXT NOT NULL, body TEXT NOT NULL,
+  created INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS messages_pair ON messages (sender, receiver, id);
+CREATE INDEX IF NOT EXISTS messages_to ON messages (receiver, read);

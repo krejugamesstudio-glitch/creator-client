@@ -31,7 +31,7 @@
         <button class="navbtn" id="nav-profiles" data-icon="mods"><span data-i18n="nav.profiles"></span></button>
         <div class="profile-nav" id="profile-nav" hidden></div>
         <button class="navbtn" data-view="recorder" data-icon="camera"><span data-i18n="nav.recorder"></span><i class="rec-dot" id="nav-rec-dot" hidden></i></button>
-        <button class="navbtn" data-view="board" data-icon="board"><span data-i18n="nav.board"></span></button>
+        <button class="navbtn" data-view="friends" data-icon="friends"><span data-i18n="nav.friends"></span><i class="nav-dot" id="fr-unread" hidden></i></button>
         </div>
         <div class="grow"></div>
         <div class="nav-bottom">
@@ -117,19 +117,23 @@
           <div class="status" id="status" hidden></div>
         </section>
 
-        <!-- Board: posts from the client's author -->
-        <section class="view" id="view-board" hidden>
-          <div class="bd-page">
-            <div class="bd-head">
-              <img class="bd-head-icon" src="img/nav/board.png" alt="">
-              <div>
-                <h2 data-i18n="board.title"></h2>
-                <p data-i18n="board.sub"></p>
+        <!-- Znajomi: friends and chat -->
+        <section class="view" id="view-friends" hidden>
+          <div class="fr-page">
+            <div class="fr-side">
+              <div class="fr-tabs">
+                <button data-ftab="chat" class="on" data-i18n="friends.tabChat"></button>
+                <button data-ftab="friends" data-i18n="friends.tabFriends"></button>
               </div>
-              <span class="grow"></span>
-              <button class="pv-btn accent" id="bd-new" data-i18n="board.new" hidden></button>
+              <form class="fr-add" id="fr-add" autocomplete="off">
+                <input id="fr-add-input" maxlength="16" spellcheck="false" data-i18n-placeholder="friends.nickPh">
+                <button class="pv-btn accent" type="submit" data-i18n="friends.add"></button>
+                <button class="pv-btn" type="button" id="fr-card-look" data-i18n="friends.card"></button>
+              </form>
+              <p class="fr-add-msg" id="fr-add-msg"></p>
+              <div class="fr-list" id="fr-list"></div>
             </div>
-            <div class="bd-list" id="bd-list"></div>
+            <div class="fr-main" id="fr-main"></div>
           </div>
         </section>
 
@@ -177,6 +181,7 @@
               <button class="wr-cat c-skins" data-wcat="skins"><span data-i18n="wr.skins"></span></button>
               <button class="wr-cat c-emotes" data-wcat="emotes"><span data-i18n="wr.emotes"></span></button>
               <button class="wr-cat c-cosmetics on" data-wcat="cosmetics"><span data-i18n="wr.cosmetics"></span></button>
+              <button class="wr-cat c-card" data-wcat="card"><span data-i18n="wr.card"></span></button>
               <div class="wr-subs" id="wr-subs"></div>
             </div>
             <div class="skin-library wr-main">
@@ -198,6 +203,7 @@
                   <div class="skin-grid" id="default-skins"></div>
                 </div>
                 <div class="wr-pane" data-wpane="items"><div id="wr-items"></div></div>
+                <div class="wr-pane" data-wpane="card" hidden><div id="wr-card"></div></div>
               </div>
               <input type="file" id="skin-file" accept="image/png" hidden>
             </div>
@@ -404,6 +410,11 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <!-- A player card (Wizytowka) over the page -->
+    <div class="overlay" id="pc-modal" hidden>
+      <div class="pc-modal-box"><button class="shop2-x" data-close aria-label="close">X</button><div id="pc-modal-card"></div></div>
     </div>
 
     <!-- Shop (a smaller window in the middle of the launcher, the rest is blurred) -->
