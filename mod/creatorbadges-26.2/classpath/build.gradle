@@ -1,0 +1,40 @@
+plugins {
+    // Minecraft 26.x is not obfuscated: the new Loom plugin uses Mojang's own names, no mappings.
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
+}
+
+version = project.mod_version
+group = 'com.creatorlauncher'
+base { archivesName = 'creatorbadges' }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation fabricApi.module('fabric-command-api-v2', project.fabric_version)
+    implementation fabricApi.module('fabric-screen-api-v1', project.fabric_version)
+    implementation fabricApi.module('fabric-api-base', project.fabric_version)
+    implementation fabricApi.module('fabric-lifecycle-events-v1', project.fabric_version)
+    implementation fabricApi.module('fabric-rendering-v1', project.fabric_version)
+    implementation fabricApi.module('fabric-events-interaction-v0', project.fabric_version)
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+
+jar {
+    archiveFileName = "creatorbadges-${project.minecraft_version}.jar"
+}
+
+// ./gradlew -q printClasspath > cp26.txt : the game's compile classpath for ../build.sh (Minecraft 26.2 + libraries + Fabric)
+tasks.register('printClasspath') {
+    doLast { println sourceSets.main.compileClasspath.asPath }
+}
