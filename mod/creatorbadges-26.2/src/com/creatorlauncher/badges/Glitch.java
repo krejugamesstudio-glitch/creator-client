@@ -20,7 +20,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
  */
 public final class Glitch {
    /** Kills needed for stage I..V (V = full glitch). */
-   public static final int[] STAGES = {1, 100, 300, 600, 1000};
+   public static final int[] STAGES = {1, 25, 50, 100, 175, 275, 400, 550, 750, 1000}; // 10 stages, like Midas
    public static final int FULL = 1000;
    private static final Map<UUID, Integer> OTHERS = new ConcurrentHashMap<>();
    /** While the Wardrobe shows Glitch: your own progress (0..1) runs through the stages; -1 = off. */
@@ -75,11 +75,11 @@ public final class Glitch {
             return Midas.devLevel / 10.0F;
          }
 
-         return Math.min(1.0F, LauncherLink.glitchKills() / (float)FULL);
+         return stage(LauncherLink.glitchKills()) / (float)STAGES.length;
       }
 
       Integer k = OTHERS.get(id);
-      return k == null ? 0.0F : Math.min(1.0F, k / (float)FULL);
+      return k == null ? 0.0F : stage(k) / (float)STAGES.length;
    }
 
    // ---------- the marked skin ----------

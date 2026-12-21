@@ -90,7 +90,7 @@ public final class CardScreen extends Screen {
       if (this.card != null) {
          int h = CardView.height(this.font, this.card);
          int y = Math.max(36, 36 + (this.height - 36 - h) / 2 - 4);
-         CardView.draw(g, this.font, this.card, x, y);
+         CardView.draw(g, this.font, this.card, x, y, mouseX, mouseY);
       } else if (this.status != null) {
          g.centeredText(this.font, this.status, this.width / 2, this.height / 2, 0xFFD0D0D0);
       }

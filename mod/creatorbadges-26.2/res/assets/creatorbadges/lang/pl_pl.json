@@ -89,7 +89,7 @@
   "creatorbadges.card.noBio": "Ten gracz nie napisał jeszcze nic o sobie.",
   "creatorbadges.card.badges": "ODZNAKI",
   "creatorbadges.card.worn": "ZAŁOŻONE",
-  "creatorbadges.card.nothing": "Nic nie założone",
+  "creatorbadges.card.nothing": "Brak kosmetyków",
   "creatorbadges.card.badge.playtime": "Czas w grze",
   "creatorbadges.card.badge.coins": "Wydane monety",
   "creatorbadges.card.badge.gifts": "Passa prezentów",
@@ -122,5 +122,18 @@
   "creatorbadges.friends.wants": "Chce być znajomym",
   "creatorbadges.friends.pending": "Wysłano zaproszenie",
   "creatorbadges.friends.pick": "Wybierz znajomego z listy, aby z nim pisać.",
-  "creatorbadges.friends.hi": "Napisz coś do %s!"
+  "creatorbadges.friends.hi": "Napisz coś do %s!",
+  "creatorbadges.card.wardrobe": "SZAFKA GRACZA · %s",
+  "creatorbadges.card.type.pet": "pupil",
+  "creatorbadges.card.type.statrack": "statrack",
+  "creatorbadges.card.type.style": "styl wizytówki",
+  "creatorbadges.card.wornNow": "Założone",
+  "creatorbadges.card.statLevel": "Zabójstwa: %s · Poziom %s/%s",
+  "creatorbadges.card.statStage": "Zabójstwa: %s · Etap %s/%s",
+  "creatorbadges.card.style.default": "Styl: Klasyczna",
+  "creatorbadges.card.style.ocean": "Styl: Ocean",
+  "creatorbadges.card.style.nether": "Styl: Nether",
+  "creatorbadges.card.style.end": "Styl: Kraina Endu",
+  "creatorbadges.card.style.gold": "Styl: Złota",
+  "creatorbadges.card.style.glitch": "Styl: Glitch"
 }

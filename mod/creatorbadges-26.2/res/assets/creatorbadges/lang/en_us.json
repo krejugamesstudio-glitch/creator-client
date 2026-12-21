@@ -89,7 +89,7 @@
   "creatorbadges.card.noBio": "This player has not written anything yet.",
   "creatorbadges.card.badges": "BADGES",
   "creatorbadges.card.worn": "WEARING",
-  "creatorbadges.card.nothing": "Nothing worn",
+  "creatorbadges.card.nothing": "No cosmetics",
   "creatorbadges.card.badge.playtime": "Playtime",
   "creatorbadges.card.badge.coins": "Coins spent",
   "creatorbadges.card.badge.gifts": "Gift streak",
@@ -122,5 +122,18 @@
   "creatorbadges.friends.wants": "Wants to be friends",
   "creatorbadges.friends.pending": "Request sent",
   "creatorbadges.friends.pick": "Pick a friend from the list to chat.",
-  "creatorbadges.friends.hi": "Say hi to %s!"
+  "creatorbadges.friends.hi": "Say hi to %s!",
+  "creatorbadges.card.wardrobe": "PLAYER'S WARDROBE · %s",
+  "creatorbadges.card.type.pet": "pet",
+  "creatorbadges.card.type.statrack": "statrack",
+  "creatorbadges.card.type.style": "card style",
+  "creatorbadges.card.wornNow": "Worn",
+  "creatorbadges.card.statLevel": "Kills: %s · Level %s/%s",
+  "creatorbadges.card.statStage": "Kills: %s · Stage %s/%s",
+  "creatorbadges.card.style.default": "Style: Classic",
+  "creatorbadges.card.style.ocean": "Style: Ocean",
+  "creatorbadges.card.style.nether": "Style: Nether",
+  "creatorbadges.card.style.end": "Style: The End",
+  "creatorbadges.card.style.gold": "Style: Golden",
+  "creatorbadges.card.style.glitch": "Style: Glitch"
 }

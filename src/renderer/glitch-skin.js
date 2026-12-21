@@ -1,6 +1,7 @@
 // Statrack "Glitch" in the launcher: the Wardrobe preview (the 3D skin glitches frame by frame) and the card picture.
 // In the game the same look is drawn by a shader; here it is painted into the 64x64 skin and onto the card.
-export const GLITCH_STAGES = [1, 100, 300, 600, 1000]; // kills for stage I..V
+// 10 stages, like Midas: the first kill already starts it, the last stage at 1000 kills
+export const GLITCH_STAGES = [1, 25, 50, 100, 175, 275, 400, 550, 750, 1000]; // kills for stage I..X
 export const GLITCH_FULL = 1000;
 
 export function glitchStage(kills) {

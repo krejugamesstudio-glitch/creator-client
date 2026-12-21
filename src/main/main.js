@@ -1690,14 +1690,19 @@ function readBody(req) {
 }
 
 // ---------- card (wizytowka) ----------
+const { hasBadWords } = require('../core/badwords');
 function cleanCardSettings(c, s) {
+  const prev = s.card || {};
   const owned = s.ownedCardStyles || ['default'];
   const style = CARD_STYLES.includes(c.style) && owned.includes(c.style) ? c.style : 'default';
   const oneLine = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, max);
+  // no swear words on the card: a text with one keeps the last clean text
+  const bio = oneLine(c.bio, 160);
+  const pronouns = oneLine(c.pronouns, 24);
   return {
     style,
-    bio: oneLine(c.bio, 160),
-    pronouns: oneLine(c.pronouns, 24),
+    bio: hasBadWords(bio) ? oneLine(prev.bio, 160) : bio,
+    pronouns: hasBadWords(pronouns) ? oneLine(prev.pronouns, 24) : pronouns,
     hideSocials: (Array.isArray(c.hideSocials) ? c.hideSocials : []).filter((id) => BADGE_PLATFORMS.includes(id)),
   };
 }
@@ -1713,8 +1718,16 @@ function myCard(s) {
   return {
     card: { style: card.style, bio: card.bio, pronouns: card.pronouns, socials },
     stats: { playMinutes: Number(s.playMinutes) || 0, coinsSpent: Number(s.coinsSpent) || 0, gifts: Number(s.giftClaims) || 0 },
-    equipped: { pet: s.pet || '', statrack: s.statrack || '', statrackKills: Number(kills) || 0 },
+    equipped: { pet: s.pet || '', statrack: s.statrack || '', statrackKills: Number(kills) || 0, inventory: myInventory(s) },
   };
+}
+// The whole wardrobe for the card (like an inventory): every cosmetic the player has, statracks with their kills,
+// and the card styles they own. For now every ready cosmetic is free, so everyone has all of them.
+const FREE_COSMETICS = ['chibi', 'midas', 'glitch'];
+function myInventory(s) {
+  const items = FREE_COSMETICS.map((id) => (id === 'midas' ? { id, kills: Number(s.midasKills) || 0 } : id === 'glitch' ? { id, kills: Number(s.glitchKills) || 0 } : { id }));
+  for (const st of s.ownedCardStyles || ['default']) if (CARD_STYLES.includes(st)) items.push({ id: `card-${st}` });
+  return items;
 }
 let cardTimer = null;
 function scheduleCardSync(delay) {

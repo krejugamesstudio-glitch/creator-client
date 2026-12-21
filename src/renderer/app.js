@@ -6,8 +6,9 @@ import { DirectionalLight, MeshToonMaterial, DataTexture, RedFormat, LinearFilte
 import { createDog } from './pet-dog.js';
 import { createChibi, chibiIcon } from './pet-chibi.js';
 import { gildPixels, midasCard, midasLevel, MIDAS_LEVELS } from './midas-skin.js';
-import { glitchPixels, glitchCard, glitchStage, GLITCH_STAGES, GLITCH_FULL } from './glitch-skin.js';
+import { glitchPixels, glitchCard, glitchStage, GLITCH_STAGES } from './glitch-skin.js';
 import { voxelizeOuterLayer } from './voxel-layer.js';
+import { hasBadWords } from '../core/badwords.js';
 import pl from './i18n/pl.json';
 import en from './i18n/en.json';
 import skin1 from './img/skins/mc-1.png';
@@ -148,6 +149,34 @@ for (const btn of document.querySelectorAll('.navbtn')) btn.insertAdjacentHTML('
 
 // ---------- views ----------
 let currentView = 'home';
+// Text that must stay inside its frame (menu labels, tags, item names): if a label is wider than its box
+// (a long word, another language, a computer that draws the font a bit wider), it gets smaller, down to 70%.
+const FIT = '.pc-item b, .sidebar .navbtn > span, .wr-cat > span, .wr-item .wr-name, .midas-stage, .rtag, .htab, .fr-tabs button, .wr-buy-name, .skin-preview .nametag, .pc-name span, .wr-style b';
+function fitOne(el) {
+  el.style.fontSize = '';
+  if (!el.offsetParent || el.scrollWidth <= el.clientWidth + 0.5) return;
+  const base = parseFloat(getComputedStyle(el).fontSize);
+  let fs = base;
+  while (el.scrollWidth > el.clientWidth + 0.5 && fs > base * 0.7) {
+    fs -= 0.5;
+    el.style.fontSize = `${fs}px`;
+  }
+}
+function fitText(root = document) {
+  for (const el of root.querySelectorAll(FIT)) fitOne(el);
+}
+let fitTimer = 0;
+function fitSoon() {
+  cancelAnimationFrame(fitTimer);
+  fitTimer = requestAnimationFrame(() => fitText());
+}
+window.addEventListener('resize', fitSoon);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
+// anything re-drawn on the page (a list, a language change, another page) is checked again
+new MutationObserver((list) => {
+  if (list.some((m) => m.type === 'childList' && !(m.target.id === 'midas-stage'))) fitSoon();
+}).observe(document.body, { childList: true, subtree: true });
+
 function showView(name) {
   currentView = name;
   for (const view of ['home', 'news', 'skin', 'mods', 'recorder', 'settings', 'profile', 'friends']) $(`view-${view}`).hidden = view !== name;
@@ -2136,11 +2165,20 @@ const NEWS_CATS = {
   cosmetics: { pl: 'Kosmetyki', en: 'Cosmetics', img: 'img/nav/skin.png', bg: 'gold' },
   look: { pl: 'Wyglad', en: 'Look', img: 'img/ui/logo-square.png', bg: 'blue' },
   game: { pl: 'W grze', en: 'In game', img: 'img/icon.png', bg: 'green' },
-  social: { pl: 'Znajomi i wizytowka', en: 'Friends and card', img: 'img/nav/profiles.png', bg: 'purple' },
+  social: { pl: 'Znajomi i wizytowka', en: 'Friends and card', img: 'img/ui/i-friends.png', bg: 'purple' },
   shop: { pl: 'Sklep', en: 'Shop', img: 'img/shop/v2/skarbiec.png', bg: 'gold' },
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.38', date: '2026-12-21', cat: 'cosmetics',
+    text: { pl: 'Statrack Glitch ma teraz 10 etapow, tak jak Midas. Na wizytowce widac cala szafke gracza: kafelki w kolorach rzadkosci, a po kliknieciu opis, rzadkosc i zabojstwa statracka.',
+      en: 'The Glitch statrack now has 10 stages, like Midas. The player card shows the whole wardrobe: tiles in rarity colours, and a click shows the description, rarity and statrack kills.' } },
+  { ver: '0.15.38', date: '2026-12-21', cat: 'social',
+    text: { pl: 'Filtr przeklenstw w opisie i zaimkach na wizytowce, takze pisanych cyferkami, kropkami czy spacjami.',
+      en: 'A swear filter for the bio and pronouns on the card, also when written with digits, dots or spaces.' } },
+  { ver: '0.15.38', date: '2026-12-21', cat: 'fixes',
+    text: { pl: 'Napisy nie wychodza juz poza ramki (za dlugie same sie zmniejszaja), cien pod literami jest wiekszy i lepiej widoczny, Wizytowka w Szafce jest pod Pupil i Statrack, a dolne przyciski menu zawsze sa na ekranie.',
+      en: 'Text no longer runs out of its frames (long labels shrink by themselves), the shadow under letters is bigger and easier to see, Player card in the Wardrobe sits below Pet and Statrack, and the bottom menu buttons always stay on screen.' } },
   { ver: '0.15.37', date: '2026-12-21', cat: 'social',
     text: { pl: 'Nowa zakladka Znajomi zamiast Tablicy: dodawaj graczy po nicku, akceptuj zaproszenia i pisz z nimi na czacie, tez w grze. Kazdy ma teraz Wizytowke w Szafce: opis, zaimki, polaczone konta, zalozone kosmetyki i odznaki, ktore same sie ulepszaja (czas w grze, wydane monety, passa prezentow).',
       en: 'A new Friends tab replaces the Board: add players by nick, accept requests and chat with them, in game too. Everyone now has a Player card in the Wardrobe: bio, pronouns, linked accounts, worn cosmetics and badges that upgrade by themselves (playtime, coins spent, gift streak).' } },
@@ -3361,6 +3399,8 @@ function wrCard(it) {
 function paintBuy() {
   const it = CATALOG.find((x) => x.id === wr.item);
   $('wr-buy').hidden = !it || wr.cat !== 'cosmetics';
+  // with the item's box open, the 3D character gets smaller so everything fits in the column
+  $('view-skin').classList.toggle('has-buy', !$('wr-buy').hidden);
   if (!it) return;
   const lang = state.lang === 'pl' ? 'pl' : 'en';
   $('wr-buy').className = `wr-buy r-${it.rarity}`;
@@ -3486,11 +3526,19 @@ async function updatePreviewMidas() {
     box.hidden = false;
     box.classList.toggle('glitch', kind === 'glitch');
     if (kind === 'glitch') {
-      const l = glitchStage(Math.round(p * GLITCH_FULL));
-      box.textContent = p <= 0 ? t('wr.glitchStage0') : t('wr.glitchStage', { stage: Math.max(1, l), max: GLITCH_STAGES.length, kills: GLITCH_STAGES[Math.max(1, l) - 1] });
+      const l = Math.floor(p * GLITCH_STAGES.length + 0.001);
+      const txt = l === 0 ? t('wr.glitchStage0') : t('wr.glitchStage', { stage: l, max: GLITCH_STAGES.length, kills: GLITCH_STAGES[l - 1] });
+      if (box.textContent !== txt) {
+        box.textContent = txt;
+        fitOne(box);
+      }
     } else {
       const l = Math.floor(p * MIDAS_LEVELS.length + 0.001);
-      box.textContent = l === 0 ? t('wr.midasStage0') : t('wr.midasStage', { level: l, max: MIDAS_LEVELS.length, kills: MIDAS_LEVELS[l - 1] });
+      const txt = l === 0 ? t('wr.midasStage0') : t('wr.midasStage', { level: l, max: MIDAS_LEVELS.length, kills: MIDAS_LEVELS[l - 1] });
+      if (box.textContent !== txt) {
+        box.textContent = txt;
+        fitOne(box);
+      }
     }
   };
   midasAnim.raf = requestAnimationFrame(frame);
@@ -3620,15 +3668,98 @@ function cardSkinOf(card) {
   }
   return cardSkins.get(key);
 }
-function equippedChips(eq) {
-  const chips = [];
-  for (const id of [eq && eq.pet, eq && eq.statrack]) {
-    const it = CATALOG.find((i) => i.id === id);
-    if (!it) continue;
-    const extra = it.sub === 'statrack' ? ` <small>${esc(t('card.kills', { n: Number(eq.statrackKills) || 0 }))}</small>` : '';
-    chips.push(`<span class="pc-chip r-${it.rarity}">${esc(it.name[lang2()])}${extra}</span>`);
+// ----- the player's wardrobe on the card (like an inventory on Steam: tiles in rarity colours, the details below) -----
+const RARITY_RANK = { limited: 6, legendary: 5, epic: 4, veryrare: 3, rare: 2, common: 1, default: 0 };
+function invInfo(entry) {
+  const id = String(entry.id || '');
+  const lang = lang2();
+  if (id.startsWith('card-')) {
+    const st = CARD_STYLES.find((x) => x.id === id.slice(5));
+    if (!st) return null;
+    return { id, style: st.id, rarity: st.rarity, name: `${t('card.styleItem')}: ${st.name[lang]}`, short: st.name[lang], type: t('card.type.style'), desc: t('card.styleDesc') };
   }
-  return chips.length ? chips.join('') : `<span class="pc-none">${esc(t('card.nothingWorn'))}</span>`;
+  const it = CATALOG.find((x) => x.id === id);
+  if (!it) return null;
+  return { id, item: it, rarity: it.rarity, name: it.name[lang], short: it.name[lang].replace(/^Statrack /i, '').replace(/ \((Ty|You)\)$/, ''), type: t(it.sub === 'pets' ? 'card.type.pet' : 'card.type.statrack'), desc: it.desc[lang], kills: entry.kills };
+}
+function inventoryOf(c) {
+  const eq = c.equipped || {};
+  let list = Array.isArray(eq.inventory) ? eq.inventory : null;
+  // older launchers send only what is worn
+  if (!list) list = [eq.pet, eq.statrack].filter(Boolean).map((id) => (id === eq.statrack ? { id, kills: eq.statrackKills } : { id }));
+  const worn = new Set([eq.pet, eq.statrack, `card-${(c.card && c.card.style) || 'default'}`]);
+  return list.map(invInfo).filter(Boolean)
+    .map((x) => ({ ...x, worn: worn.has(x.id) }))
+    .sort((a, b) => (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0) || Number(b.worn) - Number(a.worn));
+}
+function killsLine(x) {
+  if (x.kills == null) return '';
+  if (x.id === 'midas') {
+    const l = midasLevel(x.kills);
+    return t('card.statLevel', { kills: x.kills, level: l, max: MIDAS_LEVELS.length });
+  }
+  if (x.id === 'glitch') return t('card.statStage', { kills: x.kills, stage: glitchStage(x.kills), max: GLITCH_STAGES.length });
+  return t('card.kills', { n: x.kills });
+}
+function inventoryHtml(c) {
+  const items = inventoryOf(c);
+  if (!items.length) return `<div class="pc-eq"><span class="pc-none">${esc(t('card.emptyWardrobe'))}</span></div>`;
+  const tiles = items.map((x, i) => `<button class="pc-item r-${x.rarity}${x.worn ? ' worn' : ''}${i === 0 ? ' on' : ''}" data-inv="${esc(x.id)}" title="${esc(x.name)}">
+      ${x.style ? `<i class="pc-item-art st-${x.style}"></i>` : '<img alt="">'}
+      <b>${esc(x.short)}</b>${x.worn ? '<em>✔</em>' : ''}
+    </button>`).join('');
+  return `<div class="pc-inv">${tiles}</div><div class="pc-detail" data-detail></div>`;
+}
+function inventoryDetail(x) {
+  return `<div class="pc-detail-art r-${x.rarity}">${x.style ? `<i class="pc-item-art st-${x.style}"></i>` : '<img alt="">'}</div>
+    <div class="pc-detail-text">
+      <b class="pc-detail-name r-${x.rarity}">${esc(x.name)}</b>
+      <span class="pc-detail-type">${esc(t(`rarity.${x.rarity}`))} · ${esc(x.type)}${x.worn ? ` · <i>${esc(t('card.wornNow'))}</i>` : ''}</span>
+      <p>${esc(x.desc)}</p>
+      ${killsLine(x) ? `<span class="pc-detail-kills">${esc(killsLine(x))}</span>` : ''}
+    </div>`;
+}
+// item pictures from this player's skin (the chibi, the gold and the glitch are drawn from it)
+async function inventoryPicture(x, skin) {
+  if (x.id === 'chibi') return chibiIcon(skin.dataUrl);
+  if (x.id === 'midas') return midasCard(skin.dataUrl, skin.slim, midasLevel(Number(x.kills) || 0) / MIDAS_LEVELS.length || 0.5);
+  if (x.id === 'glitch') return glitchCard(skin.dataUrl, skin.slim);
+  return '';
+}
+function hydrateInventory(root, c) {
+  const items = inventoryOf(c);
+  const detail = root.querySelector('[data-detail]');
+  if (!detail) return;
+  const pics = new Map();
+  const paint = (x) => {
+    detail.innerHTML = inventoryDetail(x);
+    const img = detail.querySelector('img');
+    if (img && pics.get(x.id)) img.src = pics.get(x.id);
+  };
+  if (items[0]) paint(items[0]);
+  for (const tile of root.querySelectorAll('[data-inv]')) {
+    tile.addEventListener('click', () => {
+      for (const o of root.querySelectorAll('[data-inv]')) o.classList.toggle('on', o === tile);
+      const x = items.find((i) => i.id === tile.dataset.inv);
+      if (x) paint(x);
+    });
+  }
+  cardSkinOf(c).then((skin) => {
+    for (const x of items) {
+      if (x.style) continue;
+      inventoryPicture(x, skin).then((url) => {
+        if (!url) return;
+        pics.set(x.id, url);
+        const img = root.querySelector(`[data-inv="${x.id}"] img`);
+        if (img) img.src = url;
+        const on = root.querySelector('[data-inv].on');
+        if (on && on.dataset.inv === x.id) {
+          const d = detail.querySelector('img');
+          if (d) d.src = url;
+        }
+      }).catch(() => {});
+    }
+  });
 }
 // The card itself (the same look in the Wardrobe, the friends list and the in-game screen).
 function cardHtml(c) {
@@ -3661,13 +3792,14 @@ function cardHtml(c) {
     <div class="pc-bio${card.bio ? '' : ' empty'}">${esc(card.bio || t('card.noBio'))}</div>
     <div class="pc-sec">${esc(t('card.badges'))}</div>
     <div class="pc-badges">${badges}</div>
-    <div class="pc-sec">${esc(t('card.worn'))}</div>
-    <div class="pc-eq">${equippedChips(c.equipped)}</div>
+    <div class="pc-sec">${esc(t('card.wardrobe', { n: inventoryOf(c).length }))}</div>
+    ${inventoryHtml(c)}
   </div>`;
 }
 function hydrateCard(root, c) {
   // (set here: the page's security rules do not allow style="" written in the HTML)
   for (const bar of root.querySelectorAll('[data-pct]')) bar.style.width = `${bar.dataset.pct}%`;
+  hydrateInventory(root, c);
   const img = root.querySelector('.pc-figure img');
   if (img) {
     cardSkinOf(c).then((skin) => skinThumb3d(skin)).then((url) => {
@@ -3756,9 +3888,9 @@ function renderCardPane() {
       </div>
       <div class="wr-card-edit">
         <label class="wr-field"><span>${esc(t('card.bio'))} <small id="wr-bio-count"></small></span>
-          <textarea id="wr-bio" maxlength="160" rows="3" spellcheck="false" placeholder="${esc(t('card.bioPh'))}"></textarea></label>
+          <textarea id="wr-bio" maxlength="160" rows="3" spellcheck="false" placeholder="${esc(t('card.bioPh'))}"></textarea><small class="wr-bad" id="wr-bio-msg"></small></label>
         <label class="wr-field"><span>${esc(t('card.pronouns'))}</span>
-          <input id="wr-pron" maxlength="24" spellcheck="false" placeholder="${esc(t('card.pronounsPh'))}">
+          <input id="wr-pron" maxlength="24" spellcheck="false" placeholder="${esc(t('card.pronounsPh'))}"><small class="wr-bad" id="wr-pron-msg"></small>
           <span class="wr-pills">${['on/jego', 'ona/jej', 'oni/ich', 'he/him', 'she/her', 'they/them'].filter((p, i) => (state.lang === 'pl' ? i < 3 : i >= 3)).map((p) => `<button type="button" data-pron="${p}">${p}</button>`).join('')}</span></label>
         <div class="wr-field"><span>${esc(t('card.socials'))}</span><div class="wr-checks">${socials}</div></div>
         <div class="wr-field"><span>${esc(t('card.style'))}</span><div class="wr-styles">${styles}</div><p class="wr-hint" id="wr-style-msg"></p></div>
@@ -3768,16 +3900,23 @@ function renderCardPane() {
   $('wr-pron').value = mine.pronouns;
   const count = () => ($('wr-bio-count').textContent = `${$('wr-bio').value.length}/160`);
   count();
+  // a text with a swear word is not saved (the last clean text stays on the card) and the field turns red
+  const checked = (input, key) => {
+    const bad = hasBadWords(input.value);
+    input.classList.toggle('bad', bad);
+    $(`${input.id}-msg`).textContent = bad ? t('card.badWords') : '';
+    if (!bad) saveCardSoon({ [key]: input.value });
+  };
   $('wr-bio').addEventListener('input', () => {
     $('wr-bio').value = $('wr-bio').value.replace(/[\r\n]+/g, ' ');
     count();
-    saveCardSoon({ bio: $('wr-bio').value });
+    checked($('wr-bio'), 'bio');
   });
-  $('wr-pron').addEventListener('input', () => saveCardSoon({ pronouns: $('wr-pron').value }));
+  $('wr-pron').addEventListener('input', () => checked($('wr-pron'), 'pronouns'));
   for (const b of $('wr-card').querySelectorAll('[data-pron]')) {
     b.addEventListener('click', () => {
       $('wr-pron').value = b.dataset.pron;
-      saveCardSoon({ pronouns: b.dataset.pron });
+      checked($('wr-pron'), 'pronouns');
     });
   }
   for (const c of $('wr-card').querySelectorAll('[data-social]')) {

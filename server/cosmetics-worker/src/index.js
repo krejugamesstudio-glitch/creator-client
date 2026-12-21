@@ -126,6 +126,62 @@ async function statracks(url, env, ctx) {
 
 // =================================================================================================================
 // Card (wizytowka) and friends
+
+// ---- swear-word filter (the same as src/core/badwords.js in the launcher) ----
+// roots blocked anywhere inside a word (rare enough not to be in normal words)
+const ROOTS = [
+  'kurw', 'huj', 'jeb', 'pierdol', 'pierdal', 'pizd', 'kutas', 'dziwk', 'szmat', 'cwel', 'skurw', 'spierd', 'wypierd',
+  'fuck', 'fvck', 'cunt', 'bitch', 'whore', 'asshole', 'motherf', 'pedofil', 'retard',
+];
+// roots that are often parts of normal words: blocked only as the start of a word
+const STARTS = ['cipa', 'cipe', 'cipk', 'cipy', 'cipo', 'fiut', 'slut', 'porn', 'pussy', 'faggot', 'pedzio', 'pedal'];
+// whole words only
+const WORDS = ['qrwa', 'qurwa', 'dick', 'dicks', 'fag', 'fags', 'ass', 'cock', 'cocks', 'fck', 'fcking', 'wtf', 'kys', 'nazi', 'hitler'];
+// with the double letters kept (so "night" is fine)
+const RAW_ROOTS = ['nigg', 'shit'];
+
+const LEET = { 0: 'o', 1: 'i', 2: 'z', 3: 'e', 4: 'a', 5: 's', 6: 'g', 7: 't', 8: 'b', 9: 'g', '!': 'i', '|': 'i', '@': 'a', $: 's', '+': 't', '€': 'e', '¡': 'i' };
+// look-alike letters from other alphabets
+const LOOK = { а: 'a', е: 'e', о: 'o', р: 'p', с: 'c', у: 'y', х: 'x', к: 'k', і: 'i', ј: 'j', ѕ: 's', ԁ: 'd', ɡ: 'g', ı: 'i' };
+
+function letters(text) {
+  let s = String(text || '').toLowerCase().replace(/ł/g, 'l').replace(/ó/g, 'u');
+  s = s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  return [...s].map((c) => LEET[c] || LOOK[c] || c).join('');
+}
+
+// the same word however it is spelled: q=k, v=w, ch=h, no stretched letters
+function plain(word) {
+  return word.replace(/q/g, 'k').replace(/v/g, 'w').replace(/ch/g, 'h').replace(/(.)\1+/g, '$1');
+}
+
+/** The words to check: every word, plus short pieces glued to their neighbours ("k u r w a", "ku rwa"). */
+function candidates(text) {
+  const tokens = letters(text).split(/[^a-z]+/).filter(Boolean);
+  const out = [...tokens];
+  for (let i = 0; i < tokens.length; i++) {
+    let glued = tokens[i];
+    for (let j = i + 1; j < tokens.length && (tokens[j - 1].length <= 2 || tokens[j].length <= 2); j++) {
+      glued += tokens[j];
+      out.push(glued);
+    }
+  }
+  return out;
+}
+
+/** true when the text has a swear word in it */
+function hasBadWords(text) {
+  for (const raw of candidates(text)) {
+    const w = plain(raw);
+    if (RAW_ROOTS.some((r) => raw.includes(r))) return true;
+    if (ROOTS.some((r) => w.includes(plain(r)))) return true;
+    if (STARTS.some((r) => w.startsWith(plain(r)))) return true;
+    if (WORDS.includes(raw) || WORDS.includes(w)) return true;
+  }
+  return false;
+}
+
+
 const DAY = 86400000;
 const ONLINE_MS = 3 * 60 * 1000; // seen in the last 3 minutes = online
 const STYLES = ['default', 'nether', 'ocean', 'end', 'gold', 'glitch'];
@@ -177,7 +233,10 @@ function cleanCard(c) {
     // a link must be the platform's own; an account without a link (TikTok gives only the display name) shows just its name
     if (PLATFORMS[platform] && (PLATFORMS[platform].test(link) || (!link && name))) socials.push({ platform, name, url: PLATFORMS[platform].test(link) ? link : '' });
   }
-  return { style: STYLES.includes(c.style) ? c.style : 'default', bio: clean(c.bio, 160), pronouns: clean(c.pronouns, 24), socials };
+  const bio = clean(c.bio, 160);
+  const pronouns = clean(c.pronouns, 24);
+  // no swear words on a card, however they are spelled
+  return { style: STYLES.includes(c.style) ? c.style : 'default', bio: hasBadWords(bio) ? '' : bio, pronouns: hasBadWords(pronouns) ? '' : pronouns, socials };
 }
 
 async function saveMe(request, url, env, ctx, me) {
@@ -186,7 +245,11 @@ async function saveMe(request, url, env, ctx, me) {
   const st = body.stats || {};
   const stats = { playMinutes: int(st.playMinutes, 10000000), coinsSpent: int(st.coinsSpent, 100000000), gifts: int(st.gifts, 100000) };
   const eq = body.equipped || {};
-  const equipped = { pet: clean(eq.pet, 20), statrack: clean(eq.statrack, 20), statrackKills: int(eq.statrackKills, 10000000) };
+  // the player's whole wardrobe (shown on the card like an inventory): item ids, and the kills of each statrack
+  const inventory = (Array.isArray(eq.inventory) ? eq.inventory.slice(0, 60) : [])
+    .filter((it) => it && /^[a-z0-9_-]{1,24}$/.test(String(it.id)))
+    .map((it) => (it.kills != null ? { id: String(it.id), kills: int(it.kills, 10000000) } : { id: String(it.id) }));
+  const equipped = { pet: clean(eq.pet, 20), statrack: clean(eq.statrack, 20), statrackKills: int(eq.statrackKills, 10000000), inventory };
   await env.DB.prepare('UPDATE profiles SET card = ?2, stats = ?3, equipped = ?4, updated = ?5, seen = ?5 WHERE uuid = ?1')
     .bind(me.uuid, JSON.stringify(card), JSON.stringify(stats), JSON.stringify(equipped), Date.now()).run();
   return json({ ok: true, card, stats, equipped });

@@ -231,10 +231,10 @@ public final class WardrobeScreen extends Screen {
       }
 
       if (glitchShow && stageProgress >= 0.0F) {
-         int l = Glitch.stage((int)(stageProgress * Glitch.FULL + 0.5F));
-         Component stage = stageProgress <= 0.0F
+         int l = (int)(stageProgress * Glitch.STAGES.length + 0.001F);
+         Component stage = l == 0
             ? Component.translatable("creatorbadges.glitch.stage0")
-            : Component.translatable("creatorbadges.glitch.stage", Math.max(1, l), Glitch.STAGES.length);
+            : Component.translatable("creatorbadges.glitch.stage", l, Glitch.STAGES.length);
          int sw = this.font.width(stage) + 8;
          g.fill(rx + RIGHT / 2 - sw / 2, infoTop - 16, rx + RIGHT / 2 + sw / 2, infoTop - 5, 0xAA000000);
          g.centeredText(this.font, stage, rx + RIGHT / 2, infoTop - 14, 0xFFFF6AD5);

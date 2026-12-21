@@ -27,7 +27,100 @@ public final class CardView {
       {1, 7, 30, 60, 100, 365}, // gifts claimed
    };
 
+   private static final int TILE = 30;
+   private static final int PER_ROW = (W - 16 + 4) / (TILE + 4);
+
    private CardView() {
+   }
+
+   /** An item of the player's wardrobe: a cosmetic or a card style. kills is -1 for items without kills. */
+   private record Inv(String id, String type, Cosmetics.Rarity rarity, Component name, int kills, boolean worn, String style) {
+   }
+
+   private static Cosmetics.Rarity styleRarity(String style) {
+      return switch (style) {
+         case "ocean" -> Cosmetics.Rarity.COMMON;
+         case "nether" -> Cosmetics.Rarity.RARE;
+         case "end" -> Cosmetics.Rarity.VERY_RARE;
+         case "gold" -> Cosmetics.Rarity.EPIC;
+         case "glitch" -> Cosmetics.Rarity.LEGENDARY;
+         default -> Cosmetics.Rarity.DEFAULT;
+      };
+   }
+
+   /** The wardrobe from the card (older launchers send only what is worn), the rarest first. */
+   private static List<Inv> inventory(JsonObject c) {
+      JsonObject eq = obj(c, "equipped");
+      String style = str(obj(c, "card"), "style");
+      String worn1 = str(eq, "pet");
+      String worn2 = str(eq, "statrack");
+      List<JsonObject> raw = new ArrayList<>();
+      if (eq.get("inventory") instanceof JsonArray arr) {
+         for (JsonElement e : arr) {
+            if (e instanceof JsonObject o) {
+               raw.add(o);
+            }
+         }
+      } else {
+         for (String id : new String[]{worn1, worn2}) {
+            if (!id.isEmpty()) {
+               JsonObject o = new JsonObject();
+               o.addProperty("id", id);
+               if (id.equals(worn2)) {
+                  o.addProperty("kills", num(eq, "statrackKills"));
+               }
+               raw.add(o);
+            }
+         }
+      }
+      List<Inv> out = new ArrayList<>();
+      for (JsonObject o : raw) {
+         String id = str(o, "id");
+         int kills = o.has("kills") ? num(o, "kills") : -1;
+         if (id.startsWith("card-")) {
+            String st = id.substring(5);
+            out.add(new Inv(id, "style", styleRarity(st), Component.translatable("creatorbadges.card.style." + st), -1,
+               st.equals(style.isEmpty() ? "default" : style), st));
+            continue;
+         }
+         for (Cosmetics.Item it : Cosmetics.ITEMS) {
+            if (it.id().equals(id)) {
+               out.add(new Inv(id, it.sub().equals("pets") ? "pet" : "statrack", it.rarity(), Component.translatable(it.key()), kills,
+                  id.equals(worn1) || id.equals(worn2), null));
+            }
+         }
+      }
+      out.sort((a, b) -> b.rarity().rank() != a.rarity().rank() ? b.rarity().rank() - a.rarity().rank() : Boolean.compare(b.worn(), a.worn()));
+      return out;
+   }
+
+   private static int rows(JsonObject c) {
+      int n = inventory(c).size();
+      return Math.max(1, (n + PER_ROW - 1) / PER_ROW);
+   }
+
+   /** A 16x16 picture of the item: the player's face (gold for Midas, broken up for Glitch) or the style's colours. */
+   private static void icon(GuiGraphicsExtractor g, Inv it, String uuid, int x, int y) {
+      if (it.style() != null) {
+         int[] st = style(it.style());
+         g.fill(x - 1, y + 1, x + 17, y + 15, 0xFF000000);
+         g.fill(x, y + 2, x + 16, y + 8, st[0]);
+         g.fill(x, y + 8, x + 16, y + 14, st[1]);
+         g.fill(x + 3, y + 4, x + 7, y + 8, 0xFF8A8A8A);
+         return;
+      }
+      Faces.draw(g, uuid, x, y, 16);
+      switch (it.id()) {
+         case "midas" -> g.fill(x, y, x + 16, y + 16, 0x99F2B01E);
+         case "glitch" -> {
+            g.fill(x - 2, y + 4, x + 14, y + 6, 0xAAFF28C8);
+            g.fill(x + 3, y + 10, x + 18, y + 12, 0xAA28E6FF);
+            g.fill(x + 5, y + 1, x + 11, y + 6, 0xFF0A4FD6);
+         }
+         case "chibi" -> g.fill(x + 10, y + 10, x + 16, y + 16, 0xCC19B7A6);
+         default -> {
+         }
+      }
    }
 
    private static String str(JsonObject o, String k) {
@@ -62,7 +155,7 @@ public final class CardView {
    }
 
    /** Draws the card at x, y; returns its height. */
-   public static int draw(GuiGraphicsExtractor g, Font font, JsonObject c, int x, int y) {
+   public static int draw(GuiGraphicsExtractor g, Font font, JsonObject c, int x, int y, int mouseX, int mouseY) {
       JsonObject card = obj(c, "card");
       JsonObject stats = obj(c, "stats");
       JsonObject eq = obj(c, "equipped");
@@ -77,7 +170,7 @@ public final class CardView {
       }
       int bandH = 58;
       int bioH = bio.size() * 10 + 10;
-      int h = bandH + bioH + 14 + 58 + 14 + 18 + 6;
+      int h = bandH + bioH + 14 + 58 + 14 + rows(c) * (TILE + 4) + 8;
 
       // frame and the style band (two halves blended in steps, like pixel art)
       g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xFF000000);
@@ -190,30 +283,44 @@ public final class CardView {
          g.fill(cx + 6, cy + 49, cx + 6 + Math.round((cw - 12) * pct), cy + 52, 0xFF4FD84F);
       }
 
-      // what the player wears
+      // the player's wardrobe: square tiles in rarity colours (like a game inventory); hover one for its details
       int wy = cy + 56 + 4;
-      g.text(font, Component.translatable("creatorbadges.card.worn"), x + 8, wy, 0xFFA8A8A8, false);
-      int chipX = x + 8;
-      int chipY = wy + 11;
-      List<Cosmetics.Item> worn = new ArrayList<>();
-      for (Cosmetics.Item it : Cosmetics.ITEMS) {
-         if (it.id().equals(str(eq, "pet")) || it.id().equals(str(eq, "statrack"))) {
-            worn.add(it);
-         }
+      List<Inv> items = inventory(c);
+      g.text(font, Component.translatable("creatorbadges.card.wardrobe", items.size()), x + 8, wy, 0xFFA8A8A8, false);
+      if (items.isEmpty()) {
+         g.text(font, Component.translatable("creatorbadges.card.nothing"), x + 8, wy + 13, 0xFF8A8A8A, false);
       }
-      if (worn.isEmpty()) {
-         g.text(font, Component.translatable("creatorbadges.card.nothing"), chipX, chipY + 2, 0xFF8A8A8A, false);
-      }
-      for (Cosmetics.Item it : worn) {
-         String label = Component.translatable(it.key()).getString();
-         if (it.sub().equals("statrack")) {
-            label += " " + Component.translatable("creatorbadges.card.kills", num(eq, "statrackKills")).getString();
+      for (int i = 0; i < items.size(); i++) {
+         Inv it = items.get(i);
+         int tx = x + 8 + (i % PER_ROW) * (TILE + 4);
+         int ty = wy + 11 + (i / PER_ROW) * (TILE + 4);
+         boolean hot = mouseX >= tx && mouseX < tx + TILE && mouseY >= ty && mouseY < ty + TILE;
+         int rc = it.rarity().color;
+         g.fill(tx, ty, tx + TILE, ty + TILE, Cosmetics.mix(rc, 0xFF000000, 0.45F));
+         g.fill(tx + 1, ty + 1, tx + TILE - 1, ty + TILE - 1, Cosmetics.mix(rc, 0xFF202020, hot ? 0.55F : 0.72F));
+         g.fill(tx, ty + TILE - 2, tx + TILE, ty + TILE, rc);
+         if (hot) {
+            Ui.outline(g, tx - 1, ty - 1, TILE + 2, TILE + 2, 0xFFFFFFFF);
          }
-         int lw = font.width(label) + 8;
-         g.fill(chipX, chipY, chipX + lw, chipY + 13, it.rarity().color);
-         g.fill(chipX + 1, chipY + 1, chipX + lw - 1, chipY + 12, 0xFF333333);
-         g.text(font, label, chipX + 4, chipY + 3, 0xFFFFFFFF, false);
-         chipX += lw + 4;
+         icon(g, it, str(c, "uuid"), tx + 7, ty + 6);
+         if (it.worn()) {
+            g.fill(tx + TILE - 8, ty + 1, tx + TILE - 1, ty + 8, 0xFF2F7A2F);
+            g.text(font, "✔", tx + TILE - 7, ty + 1, 0xFFFFFFFF, false);
+         }
+         if (hot) {
+            List<Component> tip = new ArrayList<>();
+            tip.add(it.name().copy().withColor(rc & 0xFFFFFF));
+            tip.add(Component.translatable(it.rarity().key()).append(" · ").append(Component.translatable("creatorbadges.card.type." + it.type())).withColor(0xB0B0B0));
+            if (it.kills() >= 0) {
+               tip.add(it.id().equals("midas")
+                  ? Component.translatable("creatorbadges.card.statLevel", it.kills(), Midas.level(it.kills()), Midas.LEVELS.length).withColor(0xFFD24A)
+                  : Component.translatable("creatorbadges.card.statStage", it.kills(), Glitch.stage(it.kills()), Glitch.STAGES.length).withColor(0xFFD24A));
+            }
+            if (it.worn()) {
+               tip.add(Component.translatable("creatorbadges.card.wornNow").withColor(0x4FD84F));
+            }
+            g.setComponentTooltipForNextFrame(font, tip, mouseX, mouseY);
+         }
       }
       return h;
    }
@@ -222,6 +329,6 @@ public final class CardView {
    public static int height(Font font, JsonObject c) {
       String bio = str(obj(c, "card"), "bio");
       int lines = Math.min(4, font.split(bio.isEmpty() ? Component.translatable("creatorbadges.card.noBio") : Component.literal(bio), W - 16).size());
-      return 58 + lines * 10 + 10 + 14 + 58 + 14 + 18 + 6;
+      return 58 + lines * 10 + 10 + 14 + 58 + 14 + rows(c) * (TILE + 4) + 8;
    }
 }
