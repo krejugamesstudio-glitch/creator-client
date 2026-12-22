@@ -10,6 +10,7 @@ import { glitchPixels, glitchCard, glitchStage, GLITCH_STAGES } from './glitch-s
 import { voxelizeOuterLayer } from './voxel-layer.js';
 import { createGlitchFx } from './glitch-fx.js';
 import { hasBadWords } from '../core/badwords.js';
+import { CREO } from './creo-script.js';
 import pl from './i18n/pl.json';
 import en from './i18n/en.json';
 import skin1 from './img/skins/mc-1.png';
@@ -180,7 +181,7 @@ new MutationObserver((list) => {
 
 function showView(name) {
   currentView = name;
-  for (const view of ['home', 'news', 'skin', 'mods', 'recorder', 'settings', 'profile', 'friends']) $(`view-${view}`).hidden = view !== name;
+  for (const view of ['home', 'news', 'skin', 'mods', 'recorder', 'settings', 'profile', 'friends', 'help']) $(`view-${view}`).hidden = view !== name;
   if (name === 'friends') openFriends();
   for (const btn of document.querySelectorAll('.navbtn[data-view]')) btn.classList.toggle('active', btn.dataset.view === name);
   $('nav-profiles').classList.toggle('active', name === 'profile' || name === 'mods');
@@ -193,7 +194,8 @@ function showView(name) {
   if (name === 'settings') renderBadgeSettings();
   if (name === 'news') renderNews();
   // the top tabs (Graj / Co nowego / Ranking / Pomoc) belong to these three pages
-  $('home-head').hidden = !['home', 'news'].includes(name);
+  $('home-head').hidden = !['home', 'news', 'help'].includes(name);
+  if (name === 'help') helpOpened();
   for (const tab of document.querySelectorAll('.htab')) tab.classList.toggle('on', tab.dataset.htab === name);
   // page change: the new page slides in softly
   const page = $(`view-${name}`);
@@ -1814,8 +1816,7 @@ $('info-privacy').addEventListener('click', (e) => {
 for (const tab of document.querySelectorAll('.htab')) {
   tab.addEventListener('click', () => {
     const go = tab.dataset.htab;
-    if (go === 'home' || go === 'news') showView(go);
-    else if (go === 'help') $('btn-discord').click();
+    if (go === 'home' || go === 'news' || go === 'help') showView(go);
   });
 }
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -2171,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.43', date: '2026-12-22', cat: 'social',
+    text: { pl: 'Zakladka Pomoc ma Creo, Twojego wirtualnego asystenta, ktory pomaga rozwiazac problem albo wysyla zgloszenie do administracji, a odpowiedz przychodzi w launcherze i pod nowym dzwoneczkiem Powiadomienia.',
+      en: 'The Help tab now has Creo, your virtual assistant, who helps solve a problem or sends a ticket to the staff; the answer arrives in the launcher and under the new Notifications bell.' } },
   { ver: '0.15.42', date: '2026-12-21', cat: 'game',
     text: { pl: 'Komenda /statrack poziom <0-10> dziala teraz u kazdego: pokazuje wybrany poziom zalozonego statracka (Midas albo Glitch) tylko na Twoim ekranie. /statrack reset wraca do prawdziwych zabojstw.',
       en: 'The /statrack level <0-10> command now works for everyone: it shows that level of the statrack you wear (Midas or Glitch), only on your screen. /statrack reset goes back to your real kills.' } },
@@ -4545,3 +4549,358 @@ $('btn-logout').addEventListener('click', async () => {
   await setProfile(res && res.profile ? res.profile : null);
   await syncBadgePlatform();
 })();
+
+
+// ================= Pomoc: Creo (scripted helper), tickets, staff panel, the bell =================
+// Creo is not an AI: every answer is written in creo-script.js. It only waits a moment ("pisze") before each bubble.
+const creoText = () => CREO[state.lang] || CREO.pl;
+const hp = { tab: 'me', open: 'creo', log: [], opts: [], mode: 'menu', topic: '', typing: false, started: false, me: null,
+  tickets: [], staffTickets: [], staffClosed: false, staff: false, owner: false, staffMembers: [], thread: null, listTimer: 0, threadTimer: 0 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hpErr = (r) => creoText().ui.error.replace('{error}', (r && r.error) || 'OFFLINE');
+const topicName = (id) => (creoText().topics.find((x) => x[0] === id) || [])[1] || creoText().ui.topicNames[id] || id;
+const hpTime = (ms) => new Date(ms).toLocaleString(state.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+async function helpOpened() {
+  const ui = creoText().ui;
+  $('hp-tab-me').textContent = ui.tabHelp;
+  $('hp-tab-staff').textContent = ui.tabStaff;
+  if (!hp.me) hp.me = await api.myCard().catch(() => null);
+  if (!hp.started) {
+    hp.started = true;
+    creoMenu(true);
+  }
+  renderHelpMain();
+  await loadHelpLists();
+  clearInterval(hp.listTimer);
+  hp.listTimer = setInterval(() => !$('view-help').hidden && loadHelpLists(), 15000);
+}
+async function loadHelpLists() {
+  const r = await api.tickets();
+  if (r && !r.error) {
+    hp.tickets = r.tickets || [];
+    hp.staff = Boolean(r.staff);
+    hp.owner = Boolean(r.owner);
+  }
+  hp.signedOut = Boolean(r && r.error);
+  if (hp.staff) {
+    const s = await api.staffTickets({ closed: hp.staffClosed });
+    if (s && !s.error) hp.staffTickets = s.tickets || [];
+    if (hp.owner && hp.tab === 'staff') {
+      const m = await api.staffList();
+      if (m && !m.error) hp.staffMembers = m.staff || [];
+    }
+  }
+  $('hp-tab-staff').hidden = !hp.staff;
+  $('hp-tabs').classList.toggle('single', !hp.staff);
+  if (!hp.staff && hp.tab === 'staff') hp.tab = 'me';
+  renderHelpList();
+}
+function ticketRow(tk, staffView) {
+  const ui = creoText().ui;
+  const who = staffView ? `${esc(tk.name)} · ` : '';
+  const state2 = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : ui.status[tk.status] || tk.status;
+  return `<div class="fr-row hp-row${hp.open === tk.id ? ' on' : ''}" data-ticket="${tk.id}">
+    <span class="hp-st ${esc(tk.status)}"></span>
+    <span class="fr-who"><b>#${tk.id} ${who}${esc(topicName(tk.topic))}</b><small>${esc(state2)} · ${esc(tk.preview || '')}</small></span>
+    ${tk.unread ? `<i class="fr-count">${tk.unread > 9 ? '9+' : tk.unread}</i>` : ''}
+  </div>`;
+}
+function renderHelpList() {
+  const ui = creoText().ui;
+  for (const b of document.querySelectorAll('#hp-tabs button')) b.classList.toggle('on', b.dataset.hp === hp.tab);
+  const box = $('hp-list');
+  if (hp.tab === 'me') {
+    box.innerHTML = `<div class="fr-row hp-row${hp.open === 'creo' ? ' on' : ''}" data-ticket="creo">
+        <span class="hp-ava"><img src="img/logo/logo-46.png" alt=""></span>
+        <span class="fr-who"><b>Creo</b><small>${esc(creoText().sub)}</small></span>
+      </div>
+      <h4 class="fr-sec">${esc(ui.myTickets)}</h4>
+      ${hp.signedOut ? `<p class="fr-empty">${esc(ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk, false)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
+  } else {
+    box.innerHTML = `<div class="hp-filter"><button class="fr-act${hp.staffClosed ? '' : ' ok'}" data-filter="active">${esc(ui.active)}</button><button class="fr-act${hp.staffClosed ? ' ok' : ''}" data-filter="closed">${esc(ui.closed)}</button></div>
+      ${hp.staffTickets.length ? hp.staffTickets.map((tk) => ticketRow(tk, true)).join('') : `<p class="fr-empty">—</p>`}
+      ${hp.owner ? `<h4 class="fr-sec">${esc(ui.staffList)}</h4>
+        <div class="fr-add"><input id="hp-staff-nick" maxlength="16" placeholder="${esc(ui.staffNick)}"><button class="pv-btn" id="hp-staff-add">${esc(ui.addStaff)}</button></div>
+        <p class="fr-add-msg" id="hp-staff-msg"></p>
+        ${hp.staffMembers.map((m) => `<div class="fr-row pending"><span class="fr-who"><b>${esc(m.name)}</b></span><span class="fr-acts"><button class="fr-act" data-unstaff="${esc(m.uuid)}">${esc(ui.remove)}</button></span></div>`).join('')}` : ''}`;
+  }
+}
+$('hp-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-hp]');
+  if (!b) return;
+  hp.tab = b.dataset.hp;
+  renderHelpList();
+  loadHelpLists();
+});
+$('hp-list').addEventListener('click', async (e) => {
+  const row = e.target.closest('[data-ticket]');
+  if (row) return openHelpItem(row.dataset.ticket === 'creo' ? 'creo' : Number(row.dataset.ticket));
+  const f = e.target.closest('[data-filter]');
+  if (f) {
+    hp.staffClosed = f.dataset.filter === 'closed';
+    return loadHelpLists();
+  }
+  const un = e.target.closest('[data-unstaff]');
+  if (un) {
+    await api.staffChange({ remove: un.dataset.unstaff });
+    return loadHelpLists();
+  }
+  if (e.target.id === 'hp-staff-add') {
+    const r = await api.staffChange({ name: $('hp-staff-nick').value.trim() });
+    $('hp-staff-msg').textContent = r && r.ok ? `+ ${r.name}` : hpErr(r);
+    if (r && r.ok) loadHelpLists();
+  }
+});
+function openHelpItem(id) {
+  hp.open = id;
+  hp.thread = null;
+  clearInterval(hp.threadTimer);
+  if (id !== 'creo') {
+    loadThread();
+    hp.threadTimer = setInterval(() => !$('view-help').hidden && hp.open === id && loadThread(), 5000);
+  }
+  renderHelpList();
+  renderHelpMain();
+}
+async function loadThread() {
+  const id = hp.open;
+  const r = await api.ticket({ id });
+  if (hp.open !== id) return;
+  if (r && !r.error) {
+    const changed = !hp.thread || hp.thread.messages.length !== r.messages.length || hp.thread.ticket.status !== r.ticket.status;
+    hp.thread = r;
+    if (changed) renderHelpMain();
+    // reading cleared the unread mark on the server
+    for (const list of [hp.tickets, hp.staffTickets]) for (const tk of list) if (tk.id === id) tk.unread = 0;
+  } else hp.thread = { error: r && r.error };
+}
+
+// ----- the main pane: Creo's chat or a ticket -----
+function renderHelpMain() {
+  const main = $('hp-main');
+  const ui = creoText().ui;
+  if (hp.open === 'creo') {
+    main.innerHTML = `<div class="fr-chat-head">
+        <span class="hp-ava big"><img src="img/logo/logo-46.png" alt=""></span>
+        <span class="fr-who"><b>Creo</b><small>*${esc(creoText().sub)}</small></span>
+        <span class="grow"></span>
+        <button class="pv-btn" id="hp-restart">${esc(ui.newChat)}</button>
+      </div>
+      <div class="fr-msgs" id="hp-msgs"></div>
+      <div class="hp-opts" id="hp-opts"></div>
+      <form class="fr-send" id="hp-send"><input id="hp-input" maxlength="1500" autocomplete="off"><button class="pv-btn" type="submit">${esc(ui.send)}</button></form>`;
+    paintCreo();
+    return;
+  }
+  const th = hp.thread;
+  if (!th || th.error || !th.ticket) {
+    main.innerHTML = `<div class="fr-blank"><p>${th && th.error ? esc(hpErr(th)) : '...'}</p></div>`;
+    return;
+  }
+  const tk = th.ticket;
+  const myUuid = hp.me && hp.me.uuid;
+  const mine = tk.uuid === myUuid;
+  const staffMode = !mine && th.staff;
+  const canWrite = tk.status !== 'closed' && (mine || th.owner || tk.claimedUuid === myUuid);
+  const btns = [];
+  if (staffMode && tk.status !== 'closed' && tk.claimedUuid !== myUuid) btns.push(`<button class="pv-btn" data-tact="claim">${esc(ui.claim)}</button>`);
+  if (tk.status !== 'closed') btns.push(`<button class="pv-btn danger" data-tact="close">${esc(ui.close)}</button>`);
+  else if (th.staff) btns.push(`<button class="pv-btn" data-tact="reopen">${esc(ui.reopen)}</button>`);
+  const msgs = th.messages.map((m) => m.system
+    ? `<div class="fr-day">${esc(m.body)}</div>`
+    : `<div class="fr-msg${m.mine ? ' mine' : ''}${m.staff ? ' staff' : ''}"><span>${m.staff && !m.mine ? `<b class="hp-staff">${esc(m.name)} · ${esc(ui.staffBadge)}</b>` : ''}${!m.staff && !m.mine ? `<b class="hp-player">${esc(m.name)}</b>` : ''}${esc(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`).join('');
+  const state2 = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : ui.status[tk.status];
+  main.innerHTML = `<div class="fr-chat-head">
+      <span class="hp-st ${esc(tk.status)}"></span>
+      <span class="fr-who"><b>#${tk.id} · ${esc(topicName(tk.topic))}${staffMode ? ` · ${esc(tk.name)}` : ''}</b><small>${esc(state2)}${staffMode && tk.version ? ` · v${esc(tk.version)}` : ''}</small></span>
+      <span class="grow"></span>${btns.join('')}
+    </div>
+    <div class="fr-msgs" id="hp-msgs">${msgs}</div>
+    <form class="fr-send" id="hp-send"><input id="hp-input" maxlength="1500" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
+  const box = $('hp-msgs');
+  box.scrollTop = box.scrollHeight;
+}
+$('hp-main').addEventListener('click', async (e) => {
+  if (e.target.id === 'hp-restart') {
+    hp.log = [];
+    hp.mode = 'menu';
+    return creoMenu(true);
+  }
+  const opt = e.target.closest('[data-opt]');
+  if (opt && !hp.typing) return creoPick(Number(opt.dataset.opt));
+  const act = e.target.closest('[data-tact]');
+  if (act && hp.thread) {
+    act.disabled = true;
+    const r = await api.ticketAction({ id: hp.thread.ticket.id, action: act.dataset.tact });
+    if (r && r.error) act.textContent = hpErr(r);
+    await loadThread();
+    renderHelpMain();
+    loadHelpLists();
+  }
+});
+$('hp-main').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = $('hp-input');
+  const text = input.value.trim();
+  if (!text) return;
+  if (hp.open === 'creo') {
+    if (hp.typing) return;
+    input.value = '';
+    return creoTyped(text);
+  }
+  input.disabled = true;
+  const r = await api.ticketAction({ id: hp.thread.ticket.id, action: 'messages', body: text });
+  input.disabled = false;
+  if (r && r.error) {
+    input.placeholder = hpErr(r);
+    return;
+  }
+  input.value = '';
+  await loadThread();
+  renderHelpMain();
+});
+
+// ----- Creo's conversation -----
+function paintCreo() {
+  const box = $('hp-msgs');
+  if (!box) return;
+  const ui = creoText().ui;
+  box.innerHTML = hp.log.map((m) => `<div class="fr-msg${m.me ? ' mine' : ' creo'}"><span>${esc(m.text)}</span></div>`).join('') +
+    (hp.typing ? `<div class="fr-msg creo typing"><span>${esc(ui.typing)}<i></i><i></i><i></i></span></div>` : '');
+  box.scrollTop = box.scrollHeight;
+  $('hp-opts').innerHTML = hp.typing ? '' : hp.opts.map((o, i) => `<button class="fr-act" data-opt="${i}">${esc(o[0])}</button>`).join('');
+  const input = $('hp-input');
+  input.placeholder = hp.mode === 'details' ? ui.placeholderDetails : ui.placeholder;
+}
+// Creo "types" for a moment before each bubble: longer for the first one and for long answers.
+async function creoSay(lines, opts) {
+  hp.opts = [];
+  for (let i = 0; i < lines.length; i++) {
+    hp.typing = true;
+    paintCreo();
+    const len = lines[i].length;
+    const wait = i === 0 ? Math.min(6500, 2600 + len * 22) : Math.min(5000, 1600 + len * 18);
+    await sleep(wait + Math.random() * 900);
+    hp.typing = false;
+    hp.log.push({ me: false, text: lines[i] });
+    paintCreo();
+  }
+  hp.opts = opts || [];
+  paintCreo();
+}
+function creoMenu(first) {
+  const c = creoText();
+  hp.mode = 'menu';
+  const name = first && hp.me && hp.me.name ? ` ${hp.me.name}` : '';
+  const lines = first ? c.hello.map((l) => l.replace('{name}', name)) : c.menuAgain;
+  return creoSay(lines, c.topics.map(([id, label]) => [label, id]));
+}
+function creoGo(next) {
+  const c = creoText();
+  if (next === 'menu') return creoMenu(false);
+  if (next.startsWith('open:')) return openHelpItem(Number(next.slice(5)));
+  if (next === 'solved') return creoSay(c.solved, []).then(() => creoMenu(false));
+  if (next.startsWith('view:')) {
+    showView(next.slice(5));
+    return;
+  }
+  if (next.startsWith('ticket:')) {
+    hp.mode = 'details';
+    hp.topic = next.slice(7);
+    return creoSay(c.askDetails, [[creoText().ui.back, 'menu']]);
+  }
+  const node = c.nodes[next];
+  if (!node) return creoMenu(false);
+  hp.mode = 'menu';
+  return creoSay(node.say, node.opts);
+}
+function creoPick(i) {
+  const o = hp.opts[i];
+  if (!o) return;
+  if (!o[1].startsWith('view:')) hp.log.push({ me: true, text: o[0] });
+  creoGo(o[1]);
+}
+async function creoTyped(text) {
+  hp.log.push({ me: true, text });
+  if (hp.mode === 'details') return creoSendTicket(text);
+  const c = creoText();
+  const low = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+  const hit = c.keywords.find(([re]) => re.test(low));
+  if (hit) return creoGo(hit[1]);
+  hp.opts = [];
+  return creoSay(c.unknown, c.topics.map(([id, label]) => [label, id]));
+}
+async function creoSendTicket(text) {
+  const c = creoText();
+  hp.opts = [];
+  hp.typing = true;
+  paintCreo();
+  const [r] = await Promise.all([api.createTicket({ topic: hp.topic === 'report' ? 'other' : hp.topic, body: text }), sleep(2500)]);
+  hp.typing = false;
+  if (r && r.ok) {
+    hp.mode = 'menu';
+    loadHelpLists();
+    await creoSay(c.sent.map((l) => l.replace('{id}', r.id)), [[`#${r.id}`, `open:${r.id}`], [c.ui.back, 'menu']]);
+    return;
+  }
+  const err = (r && r.error) || 'OFFLINE';
+  const login = ['NOT_LOGGED_IN', 'UNAUTHORIZED', 'JOIN_FAILED', 'LOGIN_FAILED'].includes(err);
+  const busy = err === 'TOO_MANY' || err === 'SLOW_DOWN';
+  hp.mode = login || busy ? 'menu' : 'details'; // after a network error the next message tries again
+  const lines = busy ? c.tooMany : login ? c.needLogin : c.sendFail.map((l) => l.replace('{error}', err));
+  return creoSay(lines, [[c.ui.back, 'menu']]);
+}
+
+// ----- the bell (Powiadomienia) -----
+const bell = { items: [], unread: 0 };
+async function pollBell() {
+  const r = await api.notifications().catch(() => null);
+  if (!r || r.error) return;
+  const before = bell.unread;
+  bell.items = r.items || [];
+  bell.unread = r.unread || 0;
+  const c = $('bell-count');
+  c.hidden = !bell.unread;
+  c.textContent = bell.unread > 9 ? '9+' : String(bell.unread);
+  if (bell.unread > before && !$('view-help').hidden) loadHelpLists();
+  if (!$('bell-panel').hidden) paintBell();
+}
+function paintBell() {
+  const ui = creoText().ui;
+  $('bell-panel').innerHTML = `<h4>${esc(ui.notifications)}</h4>` + (bell.items.length
+    ? bell.items.map((n) => `<button class="bell-item${n.read ? '' : ' new'}" data-bell-ticket="${n.ticket || ''}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(hpTime(n.created))}</em></button>`).join('')
+    : `<p class="fr-empty">${esc(ui.noNotifications)}</p>`);
+}
+$('btn-bell').title = creoText().ui.notifications;
+$('btn-bell').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  const panel = $('bell-panel');
+  panel.hidden = !panel.hidden;
+  if (panel.hidden) return;
+  paintBell();
+  await pollBell();
+  if (bell.unread) {
+    await api.notificationsRead();
+    bell.unread = 0;
+    $('bell-count').hidden = true;
+  }
+});
+$('bell-panel').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const it = e.target.closest('[data-bell-ticket]');
+  if (!it) return;
+  $('bell-panel').hidden = true;
+  const id = Number(it.dataset.bellTicket);
+  showView('help');
+  if (id) {
+    const mineIds = new Set(hp.tickets.map((x) => x.id));
+    if (hp.staff && !mineIds.has(id)) hp.tab = 'staff';
+    openHelpItem(id);
+  }
+});
+document.addEventListener('click', () => {
+  $('bell-panel').hidden = true;
+});
+setTimeout(pollBell, 4000);
+setInterval(pollBell, 30000);

@@ -26,3 +26,14 @@ CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, sende
   created INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS messages_pair ON messages (sender, receiver, id);
 CREATE INDEX IF NOT EXISTS messages_to ON messages (receiver, read);
+
+-- help tickets, staff, notifications (0.15.43+)
+CREATE TABLE IF NOT EXISTS tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL, name TEXT NOT NULL, topic TEXT NOT NULL, status TEXT NOT NULL,
+  claimed_by TEXT, claimed_name TEXT, version TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL, unread_user INTEGER NOT NULL DEFAULT 0, unread_staff INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS tickets_uuid ON tickets (uuid, updated);
+CREATE INDEX IF NOT EXISTS tickets_status ON tickets (status, updated);
+CREATE TABLE IF NOT EXISTS ticket_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket INTEGER NOT NULL, sender TEXT NOT NULL, name TEXT NOT NULL, staff INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ticket_messages_t ON ticket_messages (ticket, id);
+CREATE TABLE IF NOT EXISTS staff (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, added INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, ticket INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS notifications_uuid ON notifications (uuid, id);

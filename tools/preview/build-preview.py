@@ -89,7 +89,36 @@ mock = """'use strict';
     'social:remove': ({ uuid }) => { FR = FR.filter((x) => x.uuid !== uuid); return { ok: true }; },
     'social:messages': ({ uuid, after }) => ({ messages: (MSG[uuid] || []).filter((m) => m.id > (after || 0)) }),
     'social:send': ({ uuid, body }) => { (MSG[uuid] = MSG[uuid] || []).push({ id: Date.now(), mine: true, body, at: Date.now() }); return { ok: true }; },
+    // help tickets: the preview user is the owner, so the staff panel shows too
+    'tickets:list': () => ({ tickets: TK.filter((t) => t.uuid === ME).map(tkRow), staff: true, owner: true }),
+    'tickets:staff': ({ closed }) => ({ tickets: TK.filter((t) => (closed ? t.status === 'closed' : t.status !== 'closed')).map(tkRow), staff: true, owner: true }),
+    'tickets:create': ({ topic, body }) => { const id = TK.length + 1; TK.push({ id, uuid: ME, name: 'Monaszi', topic, status: 'open', claimedBy: '', claimedUuid: '', version: 'APPVERSION', created: Date.now(), updated: Date.now(), msgs: [{ id: 1, sender: ME, name: 'Monaszi', staff: 0, body, at: Date.now() }] }); return { ok: true, id }; },
+    'tickets:get': ({ id }) => { const t = TK.find((x) => x.id === id); return t ? { ticket: tkRow(t), staff: true, owner: true, messages: t.msgs.map((m) => ({ id: m.id, mine: m.sender === ME, staff: m.staff === 1, system: m.staff === 2, name: m.name, body: m.body, at: m.at })) } : { error: 'NOT_FOUND' }; },
+    'tickets:action': ({ id, action, body }) => { const t = TK.find((x) => x.id === id); if (!t) return { error: 'NOT_FOUND' };
+      if (action === 'claim') { t.status = 'claimed'; t.claimedBy = 'Monaszi'; t.claimedUuid = ME; t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: 2, body: 'Monaszi zajmuje sie Twoim zgloszeniem.', at: Date.now() }); }
+      if (action === 'close') { t.status = 'closed'; t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: 2, body: 'Monaszi zamyka zgloszenie.', at: Date.now() }); }
+      if (action === 'reopen') { t.status = t.claimedUuid ? 'claimed' : 'open'; }
+      if (action === 'messages') t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: t.uuid === ME ? 0 : 1, body, at: Date.now() });
+      return { ok: true }; },
+    'staff:list': () => ({ staff: [{ uuid: '1'.repeat(32), name: 'Janosik_PL', added: Date.now() }], owner: true }),
+    'staff:change': ({ name }) => (name ? { ok: true, name } : { ok: true }),
+    'notifications:list': () => ({ unread: NOTE.filter((n) => !n.read).length, items: NOTE, staff: true, owner: true }),
+    'notifications:read': () => { NOTE.forEach((n) => { n.read = true; }); return { ok: true }; },
   };
+  const ME = 'bc8b6c89abdf43b8a991aee5e651f92a';
+  const tkRow = (t) => ({ id: t.id, uuid: t.uuid, name: t.name, topic: t.topic, status: t.status, claimedBy: t.claimedBy, claimedUuid: t.claimedUuid, created: t.created, updated: t.updated, unread: t.unread || 0, preview: t.msgs[t.msgs.length - 1].body, version: t.version });
+  const TK = [
+    { id: 1, uuid: ME, name: 'Monaszi', topic: 'code', status: 'claimed', claimedBy: 'Janosik_PL', claimedUuid: '1'.repeat(32), version: 'APPVERSION', created: Date.now() - 72e5, updated: Date.now() - 6e5, unread: 1, msgs: [
+      { id: 1, sender: ME, name: 'Monaszi', staff: 0, body: 'Kod ZIMA2026 pisze ze jest uzyty, a wpisuje go pierwszy raz.', at: Date.now() - 72e5 },
+      { id: 2, sender: 'j', name: 'Janosik_PL', staff: 2, body: 'Janosik_PL zajmuje sie Twoim zgloszeniem.', at: Date.now() - 7e6 },
+      { id: 3, sender: 'j', name: 'Janosik_PL', staff: 1, body: 'Sprawdzilem, kod byl wpisany na innym koncie. Dodalem Ci monety recznie.', at: Date.now() - 6e5 } ] },
+    { id: 2, uuid: '3'.repeat(32), name: 'Tomek2012', topic: 'start', status: 'open', claimedBy: '', claimedUuid: '', version: 'APPVERSION', created: Date.now() - 18e5, updated: Date.now() - 18e5, unread: 1, msgs: [
+      { id: 1, sender: 't', name: 'Tomek2012', staff: 0, body: 'Gra sie zamyka od razu po kliknieciu Graj. W latest.log jest: java.lang.OutOfMemoryError', at: Date.now() - 18e5 } ] },
+  ];
+  const NOTE = [
+    { id: 2, kind: 'ticket_new', title: 'Nowe zgloszenie #2 od Tomek2012', body: 'Gra sie zamyka od razu po kliknieciu Graj.', ticket: 2, created: Date.now() - 18e5, read: false },
+    { id: 1, kind: 'ticket_reply', title: 'Odpowiedz w zgloszeniu #1', body: 'Janosik_PL: Sprawdzilem, kod byl wpisany na innym koncie.', ticket: 1, created: Date.now() - 6e5, read: false },
+  ];
   let FR = [
     { uuid: '1'.repeat(32), name: 'Janosik_PL', state: 'friend', online: true, unread: 2, last: { mine: false, body: 'wbijasz na serwer?', at: Date.now() - 6e4 } },
     { uuid: '2'.repeat(32), name: 'Kreisi', state: 'friend', online: false, unread: 0, last: { mine: true, body: 'jutro nagrywamy', at: Date.now() - 864e5 } },

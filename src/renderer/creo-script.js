@@ -1,0 +1,247 @@
+// Creo: the scripted helper in the Pomoc (Help) tab. Not an AI: every answer is written here.
+// A node says one or more bubbles and offers buttons. A button leads to another node or to:
+//   'solved'          thanks and back to the topics
+//   'menu'            the list of topics
+//   'ticket:<topic>'  asks the player to describe the problem, then sends it to the staff as a ticket
+//   'view:<name>'     opens a launcher page
+// Launcher text has no Polish diacritics (the font has no such letters).
+
+const pl = {
+  ui: {
+    tabHelp: 'Pomoc', tabStaff: 'Administracja', chatRow: 'Czat z Creo', myTickets: 'Moje zgloszenia', noTickets: 'Nie masz jeszcze zgloszen.',
+    typing: 'Creo pisze', placeholder: 'Napisz do Creo...', placeholderDetails: 'Opisz problem i wklej blad...', send: 'Wyslij',
+    active: 'Aktywne', closed: 'Zamkniete', staffList: 'Osoby w administracji', addStaff: 'Dodaj', staffNick: 'Nick gracza', remove: 'Usun',
+    status: { open: 'Czeka', claimed: 'W trakcie', closed: 'Zamkniete' }, claimedBy: 'Zajmuje sie: {name}', staffBadge: 'Administracja',
+    claim: 'Przejmij', close: 'Zamknij', reopen: 'Otworz ponownie', reply: 'Napisz odpowiedz...', closedInfo: 'Zgloszenie jest zamkniete.',
+    claimFirst: 'Najpierw przejmij zgloszenie, zeby odpisac.', notifications: 'Powiadomienia', noNotifications: 'Brak powiadomien.',
+    signIn: 'Zaloguj sie, zeby widziec zgloszenia.', error: 'Nie udalo sie ({error}).', newChat: 'Nowa rozmowa', back: 'Wroc',
+    topicNames: { bug: 'Blad', other: 'Inna sprawa' },
+  },
+  sub: 'Twoj wirtualny asystent',
+  hello: ['Czesc{name}! Jestem Creo, Twoj wirtualny asystent w Creator Client.', 'W czym moge pomoc? Wybierz temat ponizej albo opisz problem wlasnymi slowami.'],
+  menuAgain: ['W czym jeszcze moge pomoc?'],
+  solved: ['Super, ciesze sie, ze dziala! Jesli cos jeszcze sie pojawi, jestem tutaj.'],
+  unknown: ['Hmm, nie jestem pewien, czy dobrze rozumiem.', 'Wybierz temat, ktory najbardziej pasuje, albo napisz do administracji, a ktos sie tym zajmie.'],
+  askDetails: ['Opisz dokladnie, co sie dzieje: kiedy problem wystepuje, co juz probowales i jaki widzisz blad (mozesz wkleic jego tresc).', 'Wysle to do administracji razem z Twoim nickiem i wersja launchera.'],
+  sent: ['Zgloszenie #{id} wyslane.', 'Administracja je rozpatrzy i odpisze Ci tutaj, w zakladce Pomoc. Gdy przyjdzie odpowiedz, zobaczysz ja pod dzwoneczkiem (Powiadomienia).'],
+  needLogin: ['Zeby wyslac zgloszenie, zaloguj sie kontem Microsoft w launcherze. Wtedy administracja bedzie wiedziala, komu odpisac.'],
+  sendFail: ['Nie udalo mi sie wyslac zgloszenia ({error}). Sprawdz internet i sprobuj za chwile.'],
+  tooMany: ['Masz juz kilka otwartych zgloszen albo wyslales ich duzo w ostatniej godzinie. Poczekaj na odpowiedz w zakladce "Moje zgloszenia".'],
+  topics: [
+    ['start', 'Gra sie nie uruchamia'],
+    ['login', 'Logowanie i konto'],
+    ['order', 'Zamowienie i monety'],
+    ['code', 'Kod nie dziala'],
+    ['cosmetics', 'Kosmetyki i statracki'],
+    ['mods', 'Mody i profile'],
+    ['badge', 'Plakietka YouTube / TikTok'],
+    ['friends', 'Znajomi i wizytowka'],
+    ['lag', 'Lagi i niskie FPS'],
+    ['report', 'Zglos blad / napisz do administracji'],
+  ],
+  keywords: [
+    [/crash|nie (chce sie )?(uruchamia|odpala|wlacza|startuje)|zamyka sie|java|exit code|bialy ekran|czarny ekran/, 'start'],
+    [/login|zaloguj|logowan|konto|microsoft|xbox|premium|haslo/, 'login'],
+    [/zamow|zaplac|platnos|kupil|monet|coin|pieniad|zwrot/, 'order'],
+    [/\bkod|promo|voucher/, 'code'],
+    [/kosmetyk|statrack|midas|glitch|chibi|pupil|szafk|szafa/, 'cosmetics'],
+    [/\bmod|profil|modrinth|fabric|shader/, 'mods'],
+    [/plakiet|youtube|\byt\b|tiktok|kanal|subskryb/, 'badge'],
+    [/znajom|wizytow|czat|wiadomos|zaprosz/, 'friends'],
+    [/lag|fps|klatk|wolno|przycina|ram|tnie/, 'lag'],
+    [/blad|bug|zglos|administrac|admin|pomocy|support/, 'report'],
+  ],
+  nodes: {
+    start: {
+      say: ['Sprobujmy po kolei. Najczestsze przyczyny to brak pamieci, przerwane pobieranie albo uszkodzony mod.',
+        '1. Zamknij launcher calkiem i uruchom go ponownie.\n2. W Ustawieniach sprawdz Pamiec dla gry (RAM): 4-6 GB wystarczy wiekszosci osob.\n3. Jesli grasz na profilu z modami, wlacz gre na zwyklym profilu i sprawdz, czy wtedy dziala.'],
+      opts: [['Pomoglo', 'solved'], ['Nadal nie dziala', 'start2'], ['Otworz Ustawienia', 'view:settings']],
+    },
+    start2: {
+      say: ['Dobra, idziemy glebiej.', 'Kliknij w Ustawieniach "Otworz folder gry". W folderze crash-reports albo logs (plik latest.log) jest opis bledu. Najwazniejsze sa linijki ze slowami Exception albo Caused by.',
+        'Zaktualizuj tez sterowniki karty graficznej i upewnij sie, ze antywirus nie blokuje launchera.'],
+      opts: [['Pomoglo', 'solved'], ['Wyslij blad do administracji', 'ticket:start']],
+    },
+    login: {
+      say: ['Creator Client dziala tylko z kupionym Minecraftem (konto Microsoft z Minecraft: Java Edition).',
+        'Jesli okno logowania sie nie otwiera albo od razu zamyka:\n1. Sprawdz, czy na tym koncie na minecraft.net widac kupiona Jave.\n2. Wyloguj sie w Ustawieniach i zaloguj ponownie.\n3. Jesli konto jest nowe, uruchom raz oficjalny launcher i ustaw nick.'],
+      opts: [['Pomoglo', 'solved'], ['Nadal nie moge sie zalogowac', 'login2']],
+    },
+    login2: {
+      say: ['Ostatnia rzecz: sprawdz date i godzine w Windowsie (zla godzina psuje logowanie) i wylacz na chwile VPN.', 'Nigdy nikomu nie podawaj hasla do konta Microsoft, takze administracji. Nikt z nas o nie nie poprosi.'],
+      opts: [['Pomoglo', 'solved'], ['Napisz do administracji', 'ticket:login']],
+    },
+    order: {
+      say: ['Monety po zakupie dochodza zwykle w ciagu kilku minut.', 'Sprawdz, czy jestes zalogowany na to samo konto, na ktore kupowales, i uruchom launcher ponownie. Licznik monet odswieza sie po starcie.'],
+      opts: [['Monety doszly', 'solved'], ['Nadal ich nie ma', 'order2'], ['Chce zwrot', 'order2']],
+    },
+    order2: {
+      say: ['Tym zajmie sie administracja. W zgloszeniu podaj:\n- date i godzine zakupu,\n- jaki pakiet kupiles,\n- numer zamowienia albo e-mail z potwierdzenia.', 'Nie wysylaj zdjec karty ani danych do logowania.'],
+      opts: [['Opisz zamowienie', 'ticket:order'], ['Wroc', 'menu']],
+    },
+    code: {
+      say: ['Kody wpisuje sie w sklepie, w polu na kod. Wielkosc liter nie ma znaczenia, ale sprawdz, czy nie ma spacji na poczatku albo koncu.',
+        'Kazdy kod mozna uzyc tylko raz na konto, a niektore maja date waznosci.'],
+      opts: [['Zadzialal', 'solved'], ['Pisze, ze kod jest zly lub uzyty', 'code2']],
+    },
+    code2: {
+      say: ['Jesli kod jest nowy i na pewno nikt go nie uzyl, wyslij go administracji. Sprawdzimy go recznie.'],
+      opts: [['Wyslij kod do sprawdzenia', 'ticket:code'], ['Wroc', 'menu']],
+    },
+    cosmetics: {
+      say: ['Kosmetyki znajdziesz w Szafie. Kupione maja znaczek "Masz" i sa tez w zakladce "Posiadane".',
+        'Statrack liczy zabojstwa (graczy i mobow) i rosnie co poziom. W grze mozesz sprawdzic poziomy komenda /statrack poziom <0-10> (widzisz to tylko Ty), a /statrack reset wraca do prawdziwych zabojstw.',
+        'Jesli kosmetyk nie widac w grze, zaloz go jeszcze raz w Szafie i uruchom gre ponownie z launchera.'],
+      opts: [['Pomoglo', 'solved'], ['Kupilem, a nie mam kosmetyku', 'ticket:cosmetics'], ['Otworz Szafe', 'view:skin']],
+    },
+    mods: {
+      say: ['Profile to osobne zestawy modow. Mody dodane z wyszukiwarki pobieraja sie same, a te dodane recznie zostaja tylko u Ciebie (nie wysylaja sie innym w kodzie profilu).',
+        'Jesli gra nie startuje po dodaniu moda, wylacz go w profilu i sprawdz, czy jest na te sama wersje Minecrafta i Fabric.'],
+      opts: [['Pomoglo', 'solved'], ['Kod profilu nie dziala', 'mods2'], ['Nadal mam problem', 'ticket:mods']],
+    },
+    mods2: {
+      say: ['Kod profilu musi byc wpisany dokladnie tak, jak go dostales. Jesli autor zmienil profil, popros go o nowy kod.'],
+      opts: [['Pomoglo', 'solved'], ['Zglos problem', 'ticket:mods']],
+    },
+    badge: {
+      say: ['Plakietke kanalu podlaczasz w Ustawieniach, w zakladce Plakietka. Zaloguj sie tam na swoj kanal YouTube albo TikTok.',
+        'Po podlaczeniu plakietka pokaze sie przy Twoim nicku w grze. Jesli jej nie widac, sprawdz, czy jest wlaczona, i uruchom gre ponownie.'],
+      opts: [['Pomoglo', 'solved'], ['Kanal sie nie laczy', 'ticket:badge'], ['Otworz Ustawienia', 'view:settings']],
+    },
+    friends: {
+      say: ['Znajomych dodajesz po nicku w zakladce Znajomi. Druga osoba musi zaakceptowac zaproszenie i tez grac na Creator Client.',
+        'Wizytowke (opis, styl, zaimki) ustawiasz w Szafie. Teksty z przeklenstwami nie zapisza sie.'],
+      opts: [['Pomoglo', 'solved'], ['Nadal mam problem', 'ticket:friends'], ['Otworz Znajomych', 'view:friends']],
+    },
+    lag: {
+      say: ['Co zwykle pomaga na lagi:\n1. Pamiec dla gry 4-6 GB (wiecej tez potrafi spowolnic).\n2. Mniejszy zasieg renderowania w ustawieniach grafiki w grze.\n3. Wylacz shadery i ciezkie mody na profilu.\n4. Zamknij przegladarke i inne programy w tle.',
+        'Jesli laguje tylko na jednym serwerze, to raczej wina serwera albo internetu, nie launchera.'],
+      opts: [['Pomoglo', 'solved'], ['Nadal laguje', 'ticket:lag'], ['Otworz Ustawienia', 'view:settings']],
+    },
+    report: {
+      say: ['Jasne. Co chcesz wyslac?'],
+      opts: [['Zglos blad w launcherze lub grze', 'ticket:bug'], ['Inna sprawa do administracji', 'ticket:other'], ['Wroc', 'menu']],
+    },
+  },
+};
+
+const en = {
+  ui: {
+    tabHelp: 'Help', tabStaff: 'Staff', chatRow: 'Chat with Creo', myTickets: 'My tickets', noTickets: 'You have no tickets yet.',
+    typing: 'Creo is typing', placeholder: 'Write to Creo...', placeholderDetails: 'Describe the problem and paste the error...', send: 'Send',
+    active: 'Active', closed: 'Closed', staffList: 'Staff members', addStaff: 'Add', staffNick: 'Player nick', remove: 'Remove',
+    status: { open: 'Waiting', claimed: 'In progress', closed: 'Closed' }, claimedBy: 'Handled by: {name}', staffBadge: 'Staff',
+    claim: 'Take over', close: 'Close', reopen: 'Reopen', reply: 'Write a reply...', closedInfo: 'This ticket is closed.',
+    claimFirst: 'Take over the ticket first to reply.', notifications: 'Notifications', noNotifications: 'No notifications.',
+    signIn: 'Sign in to see your tickets.', error: 'Something went wrong ({error}).', newChat: 'New chat', back: 'Back',
+    topicNames: { bug: 'Bug', other: 'Other' },
+  },
+  sub: 'Your virtual assistant',
+  hello: ['Hi{name}! I am Creo, your virtual assistant in Creator Client.', 'How can I help? Pick a topic below or describe the problem in your own words.'],
+  menuAgain: ['What else can I help with?'],
+  solved: ['Great, glad it works! If anything else comes up, I am here.'],
+  unknown: ['Hmm, I am not sure I understand.', 'Pick the topic that fits best, or write to the staff and someone will look at it.'],
+  askDetails: ['Describe exactly what happens: when the problem shows up, what you already tried and what error you see (you can paste it).', 'I will send it to the staff with your nick and launcher version.'],
+  sent: ['Ticket #{id} sent.', 'The staff will look at it and reply right here, in the Help tab. When they answer, you will see it under the bell (Notifications).'],
+  needLogin: ['To send a ticket, sign in with your Microsoft account in the launcher, so the staff know who to answer.'],
+  sendFail: ['I could not send the ticket ({error}). Check your internet and try again in a moment.'],
+  tooMany: ['You already have several open tickets or sent many in the last hour. Wait for an answer under "My tickets".'],
+  topics: [
+    ['start', 'The game does not start'],
+    ['login', 'Sign-in and account'],
+    ['order', 'Orders and coins'],
+    ['code', 'A code does not work'],
+    ['cosmetics', 'Cosmetics and statracks'],
+    ['mods', 'Mods and profiles'],
+    ['badge', 'YouTube / TikTok badge'],
+    ['friends', 'Friends and card'],
+    ['lag', 'Lag and low FPS'],
+    ['report', 'Report a bug / contact staff'],
+  ],
+  keywords: [
+    [/crash|(does not|doesn't|won't|wont) (start|open|launch)|closes|java|exit code|white screen|black screen/, 'start'],
+    [/login|log in|sign in|account|microsoft|xbox|premium|password/, 'login'],
+    [/order|paid|payment|bought|purchase|coin|money|refund/, 'order'],
+    [/\bcode|promo|voucher/, 'code'],
+    [/cosmetic|statrack|midas|glitch|chibi|pet|wardrobe/, 'cosmetics'],
+    [/\bmod|profile|modrinth|fabric|shader/, 'mods'],
+    [/badge|youtube|\byt\b|tiktok|channel|subscri/, 'badge'],
+    [/friend|card|chat|message|invite/, 'friends'],
+    [/lag|fps|slow|stutter|ram|freez/, 'lag'],
+    [/error|bug|report|staff|admin|support|help/, 'report'],
+  ],
+  nodes: {
+    start: {
+      say: ['Let us go step by step. The usual causes are too little memory, a broken download or a bad mod.',
+        '1. Close the launcher fully and open it again.\n2. In Settings check Game memory (RAM): 4-6 GB is enough for most people.\n3. If you play a profile with mods, start the plain profile and see if that works.'],
+      opts: [['That helped', 'solved'], ['Still broken', 'start2'], ['Open Settings', 'view:settings']],
+    },
+    start2: {
+      say: ['Okay, let us dig deeper.', 'Click "Open game folder" in Settings. The crash-reports folder or logs (file latest.log) describe the error. The key lines contain Exception or Caused by.',
+        'Also update your graphics drivers and make sure no antivirus blocks the launcher.'],
+      opts: [['That helped', 'solved'], ['Send the error to the staff', 'ticket:start']],
+    },
+    login: {
+      say: ['Creator Client works only with a bought Minecraft (a Microsoft account with Minecraft: Java Edition).',
+        'If the sign-in window does not open or closes at once:\n1. Check on minecraft.net that this account owns Java.\n2. Sign out in Settings and sign in again.\n3. If the account is new, start the official launcher once and set a nick.'],
+      opts: [['That helped', 'solved'], ['I still cannot sign in', 'login2']],
+    },
+    login2: {
+      say: ['One more thing: check the date and time in Windows (a wrong clock breaks sign-in) and turn off any VPN for a moment.', 'Never give anyone your Microsoft password, the staff included. None of us will ever ask for it.'],
+      opts: [['That helped', 'solved'], ['Contact the staff', 'ticket:login']],
+    },
+    order: {
+      say: ['Coins usually arrive within a few minutes after buying.', 'Make sure you are signed in to the same account you bought on, and restart the launcher. The coin counter refreshes on start.'],
+      opts: [['Coins arrived', 'solved'], ['Still missing', 'order2'], ['I want a refund', 'order2']],
+    },
+    order2: {
+      say: ['The staff will handle this. In the ticket write:\n- the date and time of the purchase,\n- which pack you bought,\n- the order number or the e-mail from the receipt.', 'Never send card photos or sign-in details.'],
+      opts: [['Describe the order', 'ticket:order'], ['Back', 'menu']],
+    },
+    code: {
+      say: ['Codes go into the code field in the shop. Letter case does not matter, but check for spaces at the start or end.',
+        'Each code works once per account, and some expire.'],
+      opts: [['It worked', 'solved'], ['It says the code is wrong or used', 'code2']],
+    },
+    code2: {
+      say: ['If the code is new and surely unused, send it to the staff. We will check it by hand.'],
+      opts: [['Send the code to check', 'ticket:code'], ['Back', 'menu']],
+    },
+    cosmetics: {
+      say: ['Cosmetics are in the Wardrobe. Bought ones are marked "Owned" and also listed under "Owned".',
+        'A statrack counts kills (players and mobs) and grows level by level. In game, /statrack poziom <0-10> previews levels (only you see it), and /statrack reset goes back to your real kills.',
+        'If a cosmetic does not show in game, wear it again in the Wardrobe and restart the game from the launcher.'],
+      opts: [['That helped', 'solved'], ['I bought it but do not have it', 'ticket:cosmetics'], ['Open Wardrobe', 'view:skin']],
+    },
+    mods: {
+      say: ['Profiles are separate sets of mods. Mods added from search download by themselves; mods added by hand stay only on your PC (they are not shared in profile codes).',
+        'If the game fails after adding a mod, turn it off in the profile and check it matches your Minecraft and Fabric version.'],
+      opts: [['That helped', 'solved'], ['A profile code does not work', 'mods2'], ['Still a problem', 'ticket:mods']],
+    },
+    mods2: {
+      say: ['Type the profile code exactly as you got it. If the author changed the profile, ask for a new code.'],
+      opts: [['That helped', 'solved'], ['Report it', 'ticket:mods']],
+    },
+    badge: {
+      say: ['Connect your channel badge in Settings, under Badge. Sign in to your YouTube or TikTok channel there.',
+        'Once connected, the badge shows next to your nick in game. If you cannot see it, check that it is on and restart the game.'],
+      opts: [['That helped', 'solved'], ['The channel will not connect', 'ticket:badge'], ['Open Settings', 'view:settings']],
+    },
+    friends: {
+      say: ['Add friends by nick in the Friends tab. The other person must accept and also play on Creator Client.',
+        'You set your card (bio, style, pronouns) in the Wardrobe. Text with swear words is not saved.'],
+      opts: [['That helped', 'solved'], ['Still a problem', 'ticket:friends'], ['Open Friends', 'view:friends']],
+    },
+    lag: {
+      say: ['What usually helps with lag:\n1. Game memory 4-6 GB (more can slow it down too).\n2. A lower render distance in the in-game video settings.\n3. Turn off shaders and heavy mods in the profile.\n4. Close the browser and other programs in the background.',
+        'If it lags on one server only, it is most likely the server or your internet, not the launcher.'],
+      opts: [['That helped', 'solved'], ['Still lagging', 'ticket:lag'], ['Open Settings', 'view:settings']],
+    },
+    report: {
+      say: ['Sure. What would you like to send?'],
+      opts: [['Report a bug in the launcher or game', 'ticket:bug'], ['Something else for the staff', 'ticket:other'], ['Back', 'menu']],
+    },
+  },
+};
+
+export const CREO = { pl, en };

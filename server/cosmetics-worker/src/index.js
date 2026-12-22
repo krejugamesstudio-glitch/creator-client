@@ -25,6 +25,8 @@ export default {
       if (request.method === 'GET' && url.pathname === '/api/midas') return await levels(request, url, env, ctx);
       if (request.method === 'POST' && url.pathname === '/api/statrack/report') return await reportAll(request, env);
       if (request.method === 'GET' && url.pathname === '/api/statrack') return await statracks(url, env, ctx);
+      const tk = /^\/api\/tickets\/(\d+)(?:\/(messages|claim|close|reopen))?$/.exec(url.pathname);
+      if (tk) return await ticketRoute(request, url, env, Number(tk[1]), tk[2] || '');
       if (url.pathname.startsWith('/api/') && SOCIAL[`${request.method} ${url.pathname}`]) {
         return await SOCIAL[`${request.method} ${url.pathname}`](request, url, env, ctx);
       }
@@ -374,7 +376,159 @@ async function sendMessage(request, url, env, ctx, me) {
   return json({ ok: true, id: r.meta && r.meta.last_row_id });
 }
 
+// =================================================================================================================
+// Help tickets (Pomoc): a player writes to the staff from the launcher; staff take ("claim") a ticket and answer there.
+// Notifications (the bell): new answers, a ticket taken or closed; for staff: new tickets.
+const OWNER = 'bc8b6c89abdf43b8a991aee5e651f92a'; // Monaszi: the owner, can add and remove staff
+const TICKET_TOPICS = ['start', 'login', 'order', 'code', 'cosmetics', 'mods', 'badge', 'friends', 'lag', 'bug', 'other'];
+async function staffOf(env, uuid) {
+  if (uuid === OWNER) return { staff: true, owner: true };
+  const row = await env.DB.prepare('SELECT 1 AS ok FROM staff WHERE uuid = ?1').bind(uuid).first();
+  return { staff: Boolean(row), owner: false };
+}
+async function notify(env, uuid, kind, title, body, ticket) {
+  await env.DB.prepare('INSERT INTO notifications (uuid, kind, title, body, ticket, created, read) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)')
+    .bind(uuid, kind, clean(title, 80), clean(body, 160), ticket || 0, Date.now()).run();
+}
+async function notifyStaff(env, kind, title, body, ticket, except) {
+  const { results } = await env.DB.prepare('SELECT uuid FROM staff').all();
+  const all = new Set([OWNER, ...(results || []).map((r) => r.uuid)]);
+  all.delete(except);
+  for (const u of all) await notify(env, u, kind, title, body, ticket);
+}
+const ticketJson = (r) => ({ id: r.id, uuid: r.uuid, name: r.name, topic: r.topic, status: r.status, claimedBy: r.claimed_name || '',
+  claimedUuid: r.claimed_by || '', created: r.created, updated: r.updated, unread: r.unread || 0, preview: r.preview || '', version: r.version || '' });
+
+async function myTickets(request, url, env, ctx, me) {
+  const { results } = await env.DB.prepare(
+    'SELECT t.*, t.unread_user AS unread, (SELECT body FROM ticket_messages m WHERE m.ticket = t.id ORDER BY m.id DESC LIMIT 1) AS preview ' +
+      'FROM tickets t WHERE t.uuid = ?1 ORDER BY t.updated DESC LIMIT 50',
+  ).bind(me.uuid).all();
+  return json({ tickets: (results || []).map(ticketJson), ...(await staffOf(env, me.uuid)) });
+}
+async function newTicket(request, url, env, ctx, me) {
+  const body = await request.json().catch(() => ({}));
+  const topic = TICKET_TOPICS.includes(body.topic) ? body.topic : 'other';
+  const text = clean(body.body, 1500);
+  if (text.length < 3) return json({ error: 'EMPTY' }, 400);
+  const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM tickets WHERE uuid = ?1 AND status != 'closed'").bind(me.uuid).first();
+  if ((open && open.n) >= 5) return json({ error: 'TOO_MANY' }, 429);
+  const hour = await env.DB.prepare('SELECT COUNT(*) AS n FROM tickets WHERE uuid = ?1 AND created > ?2').bind(me.uuid, Date.now() - 3600000).first();
+  if ((hour && hour.n) >= 3) return json({ error: 'SLOW_DOWN' }, 429);
+  const now = Date.now();
+  const r = await env.DB.prepare("INSERT INTO tickets (uuid, name, topic, status, version, created, updated, unread_user, unread_staff) VALUES (?1, ?2, ?3, 'open', ?4, ?5, ?5, 0, 1)")
+    .bind(me.uuid, me.name, topic, clean(body.version, 20), now).run();
+  const id = r.meta.last_row_id;
+  await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, 0, ?4, ?5)').bind(id, me.uuid, me.name, text, now).run();
+  await notifyStaff(env, 'ticket_new', `Nowe zgloszenie #${id} od ${me.name}`, text.slice(0, 140), id, me.uuid);
+  return json({ ok: true, id });
+}
+async function staffTickets(request, url, env, ctx, me) {
+  const st = await staffOf(env, me.uuid);
+  if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
+  const status = url.searchParams.get('status') || 'active';
+  const where = status === 'closed' ? "t.status = 'closed'" : "t.status != 'closed'";
+  const { results } = await env.DB.prepare(
+    'SELECT t.*, t.unread_staff AS unread, (SELECT body FROM ticket_messages m WHERE m.ticket = t.id ORDER BY m.id DESC LIMIT 1) AS preview ' +
+      `FROM tickets t WHERE ${where} ORDER BY t.updated DESC LIMIT 100`,
+  ).all();
+  return json({ tickets: (results || []).map(ticketJson), ...st });
+}
+async function ticketRoute(request, url, env, id, action) {
+  const me = await auth(request, env);
+  if (!me) return json({ error: 'UNAUTHORIZED' }, 401);
+  const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?1').bind(id).first();
+  if (!t) return json({ error: 'NOT_FOUND' }, 404);
+  const st = await staffOf(env, me.uuid);
+  const mine = t.uuid === me.uuid;
+  if (!mine && !st.staff) return json({ error: 'FORBIDDEN' }, 403);
+  const now = Date.now();
+  if (request.method === 'GET' && !action) {
+    const { results } = await env.DB.prepare('SELECT id, sender, name, staff, body, created FROM ticket_messages WHERE ticket = ?1 ORDER BY id LIMIT 300').bind(id).all();
+    // reading clears the unread mark of this side
+    await env.DB.prepare(mine ? 'UPDATE tickets SET unread_user = 0 WHERE id = ?1' : 'UPDATE tickets SET unread_staff = 0 WHERE id = ?1').bind(id).run();
+    return json({ ticket: ticketJson(t), staff: st.staff, owner: st.owner,
+      messages: (results || []).map((m) => ({ id: m.id, mine: m.sender === me.uuid, staff: m.staff === 1, system: m.staff === 2, name: m.name, body: m.body, at: m.created })) });
+  }
+  if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
+  if (action === 'claim') {
+    if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
+    if (t.status === 'closed') return json({ error: 'CLOSED' }, 400);
+    await env.DB.prepare("UPDATE tickets SET status = 'claimed', claimed_by = ?2, claimed_name = ?3, updated = ?4, unread_user = unread_user + 1 WHERE id = ?1").bind(id, me.uuid, me.name, now).run();
+    await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, 2, ?4, ?5)').bind(id, me.uuid, me.name, `${me.name} zajmuje sie Twoim zgloszeniem.`, now).run();
+    await notify(env, t.uuid, 'ticket_claim', `Zgloszenie #${id}: ${me.name} sie nim zajmuje`, 'Administracja odpisze Ci w zakladce Pomoc.', id);
+    return json({ ok: true });
+  }
+  if (action === 'close' || action === 'reopen') {
+    if (action === 'reopen' && !st.staff) return json({ error: 'FORBIDDEN' }, 403);
+    const status = action === 'close' ? 'closed' : t.claimed_by ? 'claimed' : 'open';
+    await env.DB.prepare('UPDATE tickets SET status = ?2, updated = ?3 WHERE id = ?1').bind(id, status, now).run();
+    const who = st.staff && !mine ? me.name : 'Gracz';
+    await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, 2, ?4, ?5)')
+      .bind(id, me.uuid, me.name, action === 'close' ? `${who} zamyka zgloszenie.` : `${me.name} otwiera zgloszenie ponownie.`, now).run();
+    if (!mine) await notify(env, t.uuid, 'ticket_close', `Zgloszenie #${id} ${action === 'close' ? 'zamkniete' : 'otwarte ponownie'}`, '', id);
+    return json({ ok: true, status });
+  }
+  if (action === 'messages') {
+    const body = await request.json().catch(() => ({}));
+    const text = clean(body.body, 1500);
+    if (!text) return json({ error: 'EMPTY' }, 400);
+    if (t.status === 'closed') return json({ error: 'CLOSED' }, 400);
+    // staff answer only a ticket they took (the owner can always answer)
+    if (!mine && !st.owner && t.claimed_by !== me.uuid) return json({ error: 'NOT_CLAIMED' }, 403);
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM ticket_messages WHERE sender = ?1 AND created > ?2').bind(me.uuid, now - 60000).first();
+    if ((recent && recent.n) >= 10) return json({ error: 'SLOW_DOWN' }, 429);
+    const staffMsg = !mine;
+    await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(id, me.uuid, me.name, staffMsg ? 1 : 0, text, now).run();
+    await env.DB.prepare(staffMsg ? 'UPDATE tickets SET updated = ?2, unread_user = unread_user + 1 WHERE id = ?1' : 'UPDATE tickets SET updated = ?2, unread_staff = unread_staff + 1 WHERE id = ?1').bind(id, now).run();
+    if (staffMsg) await notify(env, t.uuid, 'ticket_reply', `Odpowiedz w zgloszeniu #${id}`, `${me.name}: ${text.slice(0, 120)}`, id);
+    else if (t.claimed_by) await notify(env, t.claimed_by, 'ticket_reply', `${me.name} odpisal w zgloszeniu #${id}`, text.slice(0, 140), id);
+    else await notifyStaff(env, 'ticket_reply', `${me.name} dopisal do zgloszenia #${id}`, text.slice(0, 140), id, me.uuid);
+    return json({ ok: true });
+  }
+  return json({ error: 'NOT_FOUND' }, 404);
+}
+async function notifications(request, url, env, ctx, me) {
+  const { results } = await env.DB.prepare('SELECT id, kind, title, body, ticket, created, read FROM notifications WHERE uuid = ?1 ORDER BY id DESC LIMIT 40').bind(me.uuid).all();
+  const unread = await env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE uuid = ?1 AND read = 0').bind(me.uuid).first();
+  return json({ unread: (unread && unread.n) || 0, items: (results || []).map((n) => ({ ...n, read: Boolean(n.read) })), ...(await staffOf(env, me.uuid)) });
+}
+async function notificationsRead(request, url, env, ctx, me) {
+  await env.DB.prepare('UPDATE notifications SET read = 1 WHERE uuid = ?1 AND read = 0').bind(me.uuid).run();
+  // keep the last 100 per player
+  await env.DB.prepare('DELETE FROM notifications WHERE uuid = ?1 AND id NOT IN (SELECT id FROM notifications WHERE uuid = ?1 ORDER BY id DESC LIMIT 100)').bind(me.uuid).run();
+  return json({ ok: true });
+}
+async function staffList(request, url, env, ctx, me) {
+  const st = await staffOf(env, me.uuid);
+  if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
+  const { results } = await env.DB.prepare('SELECT uuid, name, added FROM staff ORDER BY added').all();
+  return json({ staff: results || [], owner: st.owner });
+}
+async function staffChange(request, url, env, ctx, me) {
+  if (me.uuid !== OWNER) return json({ error: 'FORBIDDEN' }, 403);
+  const body = await request.json().catch(() => ({}));
+  if (body.remove) {
+    await env.DB.prepare('DELETE FROM staff WHERE uuid = ?1').bind(String(body.remove)).run();
+    return json({ ok: true });
+  }
+  const name = String(body.name || '').toLowerCase();
+  if (!/^[a-z0-9_]{3,16}$/.test(name)) return json({ error: 'BAD_NAME' }, 400);
+  const p = await env.DB.prepare('SELECT uuid, name FROM profiles WHERE name_lc = ?1 ORDER BY seen DESC LIMIT 1').bind(name).first();
+  if (!p) return json({ error: 'NOT_FOUND' }, 404);
+  await env.DB.prepare('INSERT OR REPLACE INTO staff (uuid, name, added) VALUES (?1, ?2, ?3)').bind(p.uuid, p.name, Date.now()).run();
+  await notify(env, p.uuid, 'staff', 'Jestes teraz w administracji Creator Client', 'W zakladce Pomoc masz panel zgloszen.', 0);
+  return json({ ok: true, name: p.name });
+}
+
 const SOCIAL = {
+  'GET /api/tickets': need(myTickets),
+  'POST /api/tickets': need(newTicket),
+  'GET /api/staff/tickets': need(staffTickets),
+  'GET /api/notifications': need(notifications),
+  'POST /api/notifications/read': need(notificationsRead),
+  'GET /api/staff': need(staffList),
+  'POST /api/staff': need(staffChange),
   'POST /api/auth': login,
   'PUT /api/me': need(saveMe),
   'GET /api/card': card,

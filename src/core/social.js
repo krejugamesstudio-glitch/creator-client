@@ -85,6 +85,19 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession, session
       return call('GET', `/api/messages?with=${withUuid}&after=${Math.max(0, Math.floor(Number(after) || 0))}`);
     },
     send: (to, body) => call('POST', '/api/messages', { to, body: String(body || '').slice(0, 500) }),
+    // help tickets (Pomoc), staff panel and the bell
+    tickets: () => call('GET', '/api/tickets'),
+    newTicket: (topic, body, version) => call('POST', '/api/tickets', { topic: String(topic || 'other'), body: String(body || '').slice(0, 1500), version }),
+    ticket: (id) => call('GET', `/api/tickets/${Math.floor(Number(id)) || 0}`),
+    ticketAction: (id, action, body) => {
+      if (!['messages', 'claim', 'close', 'reopen'].includes(action)) return Promise.reject(new SocialError('BAD_REQUEST', 400));
+      return call('POST', `/api/tickets/${Math.floor(Number(id)) || 0}/${action}`, body ? { body: String(body).slice(0, 1500) } : {});
+    },
+    staffTickets: (closed) => call('GET', `/api/staff/tickets?status=${closed ? 'closed' : 'active'}`),
+    staffList: () => call('GET', '/api/staff'),
+    staffChange: (payload) => call('POST', '/api/staff', payload && payload.remove ? { remove: String(payload.remove) } : { name: String((payload && payload.name) || '') }),
+    notifications: () => call('GET', '/api/notifications'),
+    notificationsRead: () => call('POST', '/api/notifications/read', {}),
   };
 }
 

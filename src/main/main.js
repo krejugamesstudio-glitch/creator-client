@@ -1118,6 +1118,16 @@ function registerIpc() {
   ipcMain.handle('social:remove', socialCall(({ uuid }) => social.remove(uuid)));
   ipcMain.handle('social:messages', socialCall(({ uuid, after }) => social.messages(uuid, after)));
   ipcMain.handle('social:send', socialCall(({ uuid, body }) => social.send(uuid, body)));
+  // ----- help tickets (Pomoc), staff panel, notifications (the bell) -----
+  ipcMain.handle('tickets:list', socialCall(() => social.tickets()));
+  ipcMain.handle('tickets:create', socialCall(({ topic, body }) => social.newTicket(topic, body, app.getVersion())));
+  ipcMain.handle('tickets:get', socialCall(({ id }) => social.ticket(id)));
+  ipcMain.handle('tickets:action', socialCall(({ id, action, body }) => social.ticketAction(id, action, body)));
+  ipcMain.handle('tickets:staff', socialCall(({ closed }) => social.staffTickets(closed)));
+  ipcMain.handle('staff:list', socialCall(() => social.staffList()));
+  ipcMain.handle('staff:change', socialCall((p) => social.staffChange(p)));
+  ipcMain.handle('notifications:list', socialCall(() => social.notifications()));
+  ipcMain.handle('notifications:read', socialCall(() => social.notificationsRead()));
   claimGift = async () => {
     if (shop.enabled) {
       try {
