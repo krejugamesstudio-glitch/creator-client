@@ -105,6 +105,7 @@ contextBridge.exposeInMainWorld('launcher', {
   staffChange: invoke('staff:change'),
   notifications: invoke('notifications:list'),
   notificationsRead: invoke('notifications:read'),
+  creoAsk: invoke('creo:ask'),
   onSocialPoke: listen('social:poke'),
   buyTest: invoke('coins:buyTest'),
   purchases: invoke('coins:purchases'),

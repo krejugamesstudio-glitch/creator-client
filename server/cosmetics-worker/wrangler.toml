@@ -8,3 +8,6 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "creator-cosmetics"
 database_id = "407ad887-c4e8-4eaa-afb7-22b7ba8a8f9f"
+
+[ai]
+binding = "AI"

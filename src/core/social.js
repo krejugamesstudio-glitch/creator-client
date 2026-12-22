@@ -98,6 +98,7 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession, session
     staffChange: (payload) => call('POST', '/api/staff', payload && payload.remove ? { remove: String(payload.remove) } : { name: String((payload && payload.name) || '') }),
     notifications: () => call('GET', '/api/notifications'),
     notificationsRead: () => call('POST', '/api/notifications/read', {}),
+    creo: (history, lang) => call('POST', '/api/creo', { history: (Array.isArray(history) ? history : []).slice(-8).map((m) => ({ me: Boolean(m && m.me), text: String((m && m.text) || '').slice(0, 600) })), lang }),
   };
 }
 

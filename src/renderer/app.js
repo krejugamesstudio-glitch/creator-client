@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.46', date: '2026-12-22', cat: 'social',
+    text: { pl: 'Creo jest teraz asystentem AI: odpowiada na pytania o launcher wlasnymi slowami, a gdy trzeba, wysyla zgloszenie do administracji.',
+      en: 'Creo is now an AI assistant: it answers launcher questions in its own words and sends a ticket to the staff when needed.' } },
   { ver: '0.15.45', date: '2026-12-22', cat: 'social',
     text: { pl: 'Creo lepiej rozumie, co do niego piszesz (takze z literowkami), odpowiada na powitania i podziekowania, a na przeklenstwa, spam i podawanie hasla reaguje spokojnym ostrzezeniem.',
       en: 'Creo understands what you write better (typos too), replies to greetings and thanks, and calmly warns about swearing, spam and sharing passwords.' } },
@@ -4622,7 +4625,7 @@ function renderHelpList() {
   if (hp.tab === 'me') {
     box.innerHTML = `<div class="fr-row hp-row${hp.open === 'creo' ? ' on' : ''}" data-ticket="creo">
         <span class="hp-ava"><img src="img/logo/logo-46.png" alt=""></span>
-        <span class="fr-who"><b>Creo</b><small>${esc(creoText().sub)}</small></span>
+        <span class="fr-who"><b>Creo <i class="hp-ai">AI</i></b><small>${esc(creoText().sub)}</small></span>
       </div>
       <h4 class="fr-sec">${esc(ui.myTickets)}</h4>
       ${hp.signedOut ? `<p class="fr-empty">${esc(ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk, false)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
@@ -4692,7 +4695,7 @@ function renderHelpMain() {
   if (hp.open === 'creo') {
     main.innerHTML = `<div class="fr-chat-head">
         <span class="hp-ava big"><img src="img/logo/logo-46.png" alt=""></span>
-        <span class="fr-who"><b>Creo</b><small>*${esc(creoText().sub)}</small></span>
+        <span class="fr-who"><b>Creo <i class="hp-ai">AI</i></b><small>*${esc(creoText().sub)}</small></span>
         <span class="grow"></span>
         <button class="pv-btn" id="hp-restart">${esc(ui.newChat)}</button>
       </div>
@@ -4864,6 +4867,27 @@ function creoUnderstand(text) {
   return { low, words, scores, talk };
 }
 const creoGuard = { times: [], swears: 0, pausedUntil: 0, last: '' };
+const PL_ASCII = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z', Ą: 'A', Ć: 'C', Ę: 'E', Ł: 'L', Ń: 'N', Ó: 'O', Ś: 'S', Ź: 'Z', Ż: 'Z' };
+async function creoAI(topic) {
+  const c = creoText();
+  hp.opts = [];
+  hp.typing = true;
+  paintCreo();
+  const history = hp.log.slice(-8).map((m) => ({ me: m.me, text: m.text }));
+  const [r] = await Promise.all([api.creoAsk({ history, lang: state.lang === 'en' ? 'en' : 'pl' }).catch(() => null), sleep(2200 + Math.random() * 1200)]);
+  hp.typing = false;
+  if (!r || r.error || r.fallback || !r.reply) {
+    paintCreo();
+    return false;
+  }
+  const text = r.reply.replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, (ch) => PL_ASCII[ch]);
+  hp.log.push({ me: false, text });
+  hp.trail = ['rozmowa z Creo AI'];
+  const tk = `ticket:${topic}`;
+  hp.opts = r.ticket ? [[c.ui.ticketBtn, tk], [c.ui.topicsBtn, 'menu']] : [[c.ui.helped, 'solved'], [c.ui.stillBad, tk], [c.ui.topicsBtn, 'menu']];
+  paintCreo();
+  return true;
+}
 async function creoTyped(text) {
   const c = creoText();
   hp.log.push({ me: true, text });
@@ -4896,6 +4920,11 @@ async function creoTyped(text) {
   }
   const all = c.topics.map(([id, label]) => [label, id]);
   if (gibberish) return creoSay(c.gibberish, all);
+  // Creo AI answers first; without sign-in, over the free daily limit or on an error the ready answers below take over
+  if (!u.talk || u.scores.length) {
+    const ai = await creoAI(u.scores[0] ? u.scores[0][0] : 'other');
+    if (ai) return;
+  }
   const best = u.scores[0];
   if (best) {
     hp.trail = [text.slice(0, 60)];

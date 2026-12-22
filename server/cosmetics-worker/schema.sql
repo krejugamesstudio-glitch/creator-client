@@ -37,3 +37,8 @@ CREATE INDEX IF NOT EXISTS ticket_messages_t ON ticket_messages (ticket, id);
 CREATE TABLE IF NOT EXISTS staff (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, added INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, ticket INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS notifications_uuid ON notifications (uuid, id);
+
+-- Creo AI: daily budget and per-player limits (0.15.46+)
+CREATE TABLE IF NOT EXISTS creo_usage (day TEXT PRIMARY KEY, neurons REAL NOT NULL DEFAULT 0, answers INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS creo_calls (uuid TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS creo_calls_uuid ON creo_calls (uuid, at);

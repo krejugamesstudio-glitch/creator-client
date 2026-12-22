@@ -14,6 +14,8 @@ const SESSION = 'https://sessionserver.mojang.com/session/minecraft/hasJoined';
 const HEX32 = /^[0-9a-f]{32}$/;
 const STATRACKS = ['midas', 'glitch'];
 
+import { makeCreo } from './creo.js';
+
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra } });
 
@@ -546,7 +548,10 @@ async function staffChange(request, url, env, ctx, me) {
   return json({ ok: true, name: p.name });
 }
 
+const creoAsk = makeCreo({ json, clean, hasBadWords });
+
 const SOCIAL = {
+  'POST /api/creo': need(creoAsk),
   'GET /api/tickets': need(myTickets),
   'POST /api/tickets': need(newTicket),
   'GET /api/staff/tickets': need(staffTickets),

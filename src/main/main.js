@@ -1128,6 +1128,7 @@ function registerIpc() {
   ipcMain.handle('staff:change', socialCall((p) => social.staffChange(p)));
   ipcMain.handle('notifications:list', socialCall(() => social.notifications()));
   ipcMain.handle('notifications:read', socialCall(() => social.notificationsRead()));
+  ipcMain.handle('creo:ask', socialCall(({ history, lang }) => social.creo(history, lang)));
   claimGift = async () => {
     if (shop.enabled) {
       try {
