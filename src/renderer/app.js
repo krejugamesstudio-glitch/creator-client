@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.45', date: '2026-12-22', cat: 'social',
+    text: { pl: 'Creo lepiej rozumie, co do niego piszesz (takze z literowkami), odpowiada na powitania i podziekowania, a na przeklenstwa, spam i podawanie hasla reaguje spokojnym ostrzezeniem.',
+      en: 'Creo understands what you write better (typos too), replies to greetings and thanks, and calmly warns about swearing, spam and sharing passwords.' } },
   { ver: '0.15.44', date: '2026-12-22', cat: 'social',
     text: { pl: 'W zgloszeniach administracja moze oznaczac sie przez @nick (oznaczony dostaje powiadomienie), a Creo przy kazdym zgloszeniu oznacza wlasciciela i opisuje, co gracz juz sprawdzil.',
       en: 'In tickets the staff can tag each other with @nick (the tagged person gets a notification), and Creo tags the owner on every ticket with what the player already tried.' } },
@@ -4834,16 +4837,78 @@ function creoPick(i) {
   else if (!o[1].startsWith('view:') && !o[1].startsWith('open:')) hp.trail.push(o[0]);
   creoGo(o[1]);
 }
-async function creoTyped(text) {
-  hp.log.push({ me: true, text });
-  if (hp.mode === 'details') return creoSendTicket(text);
+// ----- reading what the player typed (no AI: word matching with typos allowed, all on this computer) -----
+const creoNorm = (text) => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l')
+  .replace(/[^a-z0-9@ ]+/g, ' ').replace(/(.)\1{2,}/g, '$1$1').replace(/\s+/g, ' ').trim();
+function creoClose(a, b) { // at most one letter wrong, missing or extra
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, miss = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++miss > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return miss + (a.length - i) + (b.length - j) <= 1;
+}
+function creoHas(words, low, stem) {
+  if (stem.includes(' ')) return (' ' + low + ' ').includes(' ' + stem);
+  return words.some((w) => w.startsWith(stem) || (stem.length >= 5 && w.length >= 4 && creoClose(w.slice(0, stem.length), stem)));
+}
+function creoUnderstand(text) {
   const c = creoText();
-  const low = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
-  const hit = c.keywords.find(([re]) => re.test(low));
-  hp.trail = [text.slice(0, 60)];
-  if (hit) return creoGo(hit[1]);
+  const low = creoNorm(text);
+  const words = low.split(' ').filter(Boolean);
+  const scores = Object.entries(c.match).map(([topic, stems]) => [topic, stems.filter((st) => creoHas(words, low, st)).length]).filter((x) => x[1] > 0)
+    .sort((x, y) => y[1] - x[1]);
+  const talk = c.talk.find(([stems]) => stems.some((st) => creoHas(words, low, st) && (st.includes(' ') || words.length <= 4)));
+  return { low, words, scores, talk };
+}
+const creoGuard = { times: [], swears: 0, pausedUntil: 0, last: '' };
+async function creoTyped(text) {
+  const c = creoText();
+  hp.log.push({ me: true, text });
+  const now = Date.now();
+  // weird behaviour: a pause after insults, too many messages, the same message again and again
+  if (now < creoGuard.pausedUntil) return creoSay(c.swearStop, []);
+  creoGuard.times = creoGuard.times.filter((x) => now - x < 20000).concat(now);
+  const same = creoNorm(text) === creoGuard.last;
+  creoGuard.last = creoNorm(text);
+  if (creoGuard.times.length > 5 || (same && creoGuard.times.length > 2)) return creoSay(c.spam, hp.opts.length ? hp.opts : c.topics.map(([id, label]) => [label, id]));
+  if (/(haslo|password|passwd)\s*[:=-]|\bmoje haslo|\bmy password/i.test(creoNorm(text).replace(/ ([:=-])/g, '$1')) || /(haslo|password)\s*[:=]/i.test(text)) {
+    hp.log[hp.log.length - 1].text = '***';
+    return creoSay(c.secret, hp.mode === 'details' ? [[c.ui.back, 'menu']] : c.topics.map(([id, label]) => [label, id]));
+  }
+  if (hasBadWords(text)) {
+    creoGuard.swears++;
+    if (creoGuard.swears >= 3) {
+      creoGuard.swears = 0;
+      creoGuard.pausedUntil = now + 60000;
+      return creoSay(c.swearStop, []);
+    }
+    return creoSay(hp.mode === 'details' ? c.noSwearTicket : c.swear, hp.mode === 'details' ? [[c.ui.back, 'menu']] : c.topics.map(([id, label]) => [label, id]));
+  }
+  const u = creoUnderstand(text);
+  const letters = u.low.replace(/[^a-z]/g, '');
+  const gibberish = !letters.length || (letters.length > 5 && !/[aeiouy]/.test(letters)) || (letters.length > 3 && new Set(letters).size <= 2);
+  if (hp.mode === 'details') {
+    if (gibberish || letters.length < 12) return creoSay(c.tooShort, [[c.ui.back, 'menu']]);
+    return creoSendTicket(text);
+  }
+  const all = c.topics.map(([id, label]) => [label, id]);
+  if (gibberish) return creoSay(c.gibberish, all);
+  const best = u.scores[0];
+  if (best) {
+    hp.trail = [text.slice(0, 60)];
+    const second = u.scores[1];
+    if (second && second[1] === best[1]) {
+      const name = (id) => topicName(id);
+      return creoSay([c.which[0].replace('{a}', name(best[0])).replace('{b}', name(second[0]))], [[name(best[0]), best[0]], [name(second[0]), second[0]]]);
+    }
+    return creoGo(best[0]);
+  }
+  if (u.talk) return creoSay(u.talk[1], all);
   hp.opts = [];
-  return creoSay(c.unknown, c.topics.map(([id, label]) => [label, id]));
+  return creoSay(c.unknown, all);
 }
 async function creoSendTicket(text) {
   const c = creoText();
