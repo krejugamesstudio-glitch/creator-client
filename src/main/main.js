@@ -1680,9 +1680,18 @@ function startBridge() {
     // friends, chat and cards for the game's "Znajomi" and "Wizytowka" screens (the launcher holds the sign-in)
     if (url.pathname.startsWith('/social/')) {
       try {
-        if (req.method === 'GET' && url.pathname === '/social/friends') return reply(200, await social.friends());
+        // the in-game chat gets swear words covered with stars too (also older messages)
+        if (req.method === 'GET' && url.pathname === '/social/friends') {
+          const r = await social.friends();
+          for (const f of r.friends || []) if (f.last && f.last.body) f.last.body = censor(f.last.body);
+          return reply(200, r);
+        }
         if (req.method === 'GET' && url.pathname === '/social/card') return reply(200, await cardFor(url.searchParams.get('name')));
-        if (req.method === 'GET' && url.pathname === '/social/messages') return reply(200, await social.messages(url.searchParams.get('with'), url.searchParams.get('after')));
+        if (req.method === 'GET' && url.pathname === '/social/messages') {
+          const r = await social.messages(url.searchParams.get('with'), url.searchParams.get('after'));
+          for (const m of r.messages || []) m.body = censor(m.body);
+          return reply(200, r);
+        }
         if (req.method === 'POST' && url.pathname === '/social/send') {
           const r = await social.send(url.searchParams.get('to'), await readBody(req));
           send('social:poke');
@@ -1747,7 +1756,7 @@ function readBody(req) {
 }
 
 // ---------- card (wizytowka) ----------
-const { hasBadWords } = require('../core/badwords');
+const { hasBadWords, censor } = require('../core/badwords');
 function cleanCardSettings(c, s) {
   const prev = s.card || {};
   const owned = s.ownedCardStyles || ['default'];

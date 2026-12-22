@@ -9,7 +9,7 @@ import { gildPixels, midasCard, midasLevel, MIDAS_LEVELS } from './midas-skin.js
 import { glitchPixels, glitchCard, glitchStage, GLITCH_STAGES } from './glitch-skin.js';
 import { voxelizeOuterLayer } from './voxel-layer.js';
 import { createGlitchFx } from './glitch-fx.js';
-import { hasBadWords } from '../core/badwords.js';
+import { hasBadWords, censor } from '../core/badwords.js';
 import { CREO } from './creo-script.js';
 import pl from './i18n/pl.json';
 import en from './i18n/en.json';
@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.50', date: '2026-12-22', cat: 'social',
+    text: { pl: 'Przeklenstwa po polsku i angielsku sa zamazywane gwiazdkami (np. *****) w czacie ze znajomymi w launcherze i w grze, w zgloszeniach i w rozmowie z Creo.',
+      en: 'Polish and English swear words are covered with stars (like *****) in the friends chat in the launcher and in game, in tickets and in the chat with Creo.' } },
   { ver: '0.15.49', date: '2026-12-22', cat: 'fixes',
     text: { pl: 'Creo lepiej rozumie zwykle prosby (np. wspolprace), nie wita sie dwa razy, a przy blokadzie czerwony komunikat jest na srodku czatu i znika pole do pisania.',
       en: 'Creo understands ordinary requests better (like collaborations), no longer greets twice, and during a block the red notice sits in the middle of the chat and the text field is hidden.' } },
@@ -4146,7 +4149,7 @@ function setUnread(n) {
   dot.textContent = n > 9 ? '9+' : String(n);
 }
 function friendRow(f, mode) {
-  const last = f.last ? `${f.last.mine ? t('friends.you') + ' ' : ''}${f.last.body}` : t(f.online ? 'friends.online' : 'friends.offline');
+  const last = f.last ? `${f.last.mine ? t('friends.you') + ' ' : ''}${censor(f.last.body)}` : t(f.online ? 'friends.online' : 'friends.offline');
   const actions =
     f.state === 'in' ? `<button class="fr-act ok" data-accept="${f.uuid}">${esc(t('friends.accept'))}</button><button class="fr-act" data-remove="${f.uuid}">${esc(t('friends.decline'))}</button>`
     : f.state === 'out' ? `<button class="fr-act" data-remove="${f.uuid}">${esc(t('friends.cancel'))}</button>`
@@ -4243,7 +4246,7 @@ function renderChat() {
     const day = new Date(m.at).toDateString();
     const sep = day !== prevDay ? `<div class="fr-day">${esc(new Date(m.at).toLocaleDateString(state.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: 'numeric', month: 'long' }))}</div>` : '';
     prevDay = day;
-    return `${sep}<div class="fr-msg${m.mine ? ' mine' : ''}"><span>${esc(m.body)}</span><small>${timeOf(m.at)}</small></div>`;
+    return `${sep}<div class="fr-msg${m.mine ? ' mine' : ''}"><span>${esc(censor(m.body))}</span><small>${timeOf(m.at)}</small></div>`;
   }).join('');
   main.dataset.with = f.uuid;
   main.innerHTML = `
@@ -4630,7 +4633,7 @@ function ticketRow(tk, staffView) {
   const state2 = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : ui.status[tk.status] || tk.status;
   return `<div class="fr-row hp-row${hp.open === tk.id ? ' on' : ''}" data-ticket="${tk.id}">
     <span class="hp-st ${esc(tk.status)}"></span>
-    <span class="fr-who"><b>#${tk.id} ${who}${esc(topicName(tk.topic))}</b><small>${esc(state2)} · ${esc(tk.preview || '')}</small></span>
+    <span class="fr-who"><b>#${tk.id} ${who}${esc(topicName(tk.topic))}</b><small>${esc(state2)} · ${esc(censor(tk.preview || ''))}</small></span>
     ${tk.unread ? `<i class="fr-count">${tk.unread > 9 ? '9+' : tk.unread}</i>` : ''}
   </div>`;
 }
@@ -4736,7 +4739,7 @@ function renderHelpMain() {
   if (tk.status !== 'closed') btns.push(`<button class="pv-btn danger" data-tact="close">${esc(ui.close)}</button>`);
   else if (th.staff) btns.push(`<button class="pv-btn" data-tact="reopen">${esc(ui.reopen)}</button>`);
   const myName = String((hp.me && hp.me.name) || '').toLowerCase();
-  const withAt = (text) => esc(text).replace(/@([A-Za-z0-9_]{3,16})/g, (all, n) => `<em class="hp-at${n.toLowerCase() === myName ? ' me' : ''}">@${n}</em>`);
+  const withAt = (text) => esc(censor(text)).replace(/@([A-Za-z0-9_]{3,16})/g, (all, n) => `<em class="hp-at${n.toLowerCase() === myName ? ' me' : ''}">@${n}</em>`);
   const msgs = th.messages.map((m) => m.system
     ? `<div class="fr-day">${esc(m.body)}</div>`
     : m.creo
@@ -4834,7 +4837,7 @@ function paintCreo() {
   const box = $('hp-msgs');
   if (!box) return;
   const ui = creoText().ui;
-  box.innerHTML = hp.log.map((m) => `<div class="fr-msg${m.me ? ' mine' : m.warn ? ' warn' : ' creo'}"><span>${esc(m.text)}</span></div>`).join('') +
+  box.innerHTML = hp.log.map((m) => `<div class="fr-msg${m.me ? ' mine' : m.warn ? ' warn' : ' creo'}"><span>${esc(m.me ? censor(m.text) : m.text)}</span></div>`).join('') +
     (hp.typing ? `<div class="fr-msg creo typing"><span>${esc(ui.typing)}<i></i><i></i><i></i></span></div>` : '');
   box.scrollTop = box.scrollHeight;
   const blocked = creoBlocked();

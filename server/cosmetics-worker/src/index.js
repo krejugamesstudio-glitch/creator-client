@@ -186,6 +186,17 @@ function hasBadWords(text) {
   return false;
 }
 
+/** the text with each swear word covered by stars of the same length (kurwa -> *****); word by word, simple spellings only */
+function censor(text) {
+  return String(text == null ? '' : text).replace(/[\p{L}\p{N}$@]+/gu, (word) => {
+    const raw = letters(word).replace(/[^a-z]/g, '');
+    if (!raw) return word;
+    const w = plain(raw);
+    const bad = RAW_ROOTS.some((r) => raw.includes(r)) || ROOTS.some((r) => w.includes(plain(r))) || STARTS.some((r) => w.startsWith(plain(r))) || WORDS.includes(raw) || WORDS.includes(w);
+    return bad ? '*'.repeat([...word].length) : word;
+  });
+}
+
 
 const DAY = 86400000;
 const ONLINE_MS = 3 * 60 * 1000; // seen in the last 3 minutes = online
@@ -372,7 +383,7 @@ async function getMessages(request, url, env, ctx, me) {
 async function sendMessage(request, url, env, ctx, me) {
   const body = await request.json().catch(() => ({}));
   const to = String(body.to || '');
-  const text = clean(body.body, 500);
+  const text = censor(clean(body.body, 500));
   if (!text) return json({ error: 'EMPTY' }, 400);
   if (!HEX32.test(to) || !(await areFriends(env, me.uuid, to))) return json({ error: 'NOT_FRIENDS' }, 403);
   const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM messages WHERE sender = ?1 AND created > ?2').bind(me.uuid, Date.now() - 60000).first();
@@ -433,7 +444,7 @@ async function newTicket(request, url, env, ctx, me) {
   const ws = await warns.state(env, me.uuid);
   if (ws.blocked) return json({ error: 'BLOCKED', ...ws }, 403);
   const topic = TICKET_TOPICS.includes(body.topic) ? body.topic : 'other';
-  const text = clean(body.body, 1500);
+  const text = censor(clean(body.body, 1500));
   if (text.length < 3) return json({ error: 'EMPTY' }, 400);
   const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM tickets WHERE uuid = ?1 AND status != 'closed'").bind(me.uuid).first();
   if ((open && open.n) >= 5) return json({ error: 'TOO_MANY' }, 429);
@@ -504,7 +515,7 @@ async function ticketRoute(request, url, env, id, action) {
   }
   if (action === 'messages') {
     const body = await request.json().catch(() => ({}));
-    const text = clean(body.body, 1500);
+    const text = censor(clean(body.body, 1500));
     if (!text) return json({ error: 'EMPTY' }, 400);
     if (t.status === 'closed') return json({ error: 'CLOSED' }, 400);
     if (mine && !st.staff && ws.blocked) return json({ error: 'BLOCKED', ...ws }, 403);

@@ -57,4 +57,15 @@ function hasBadWords(text) {
   return false;
 }
 
-module.exports = { hasBadWords };
+/** the text with each swear word covered by stars of the same length (kurwa -> *****); word by word, simple spellings only */
+function censor(text) {
+  return String(text == null ? '' : text).replace(/[\p{L}\p{N}$@]+/gu, (word) => {
+    const raw = letters(word).replace(/[^a-z]/g, '');
+    if (!raw) return word;
+    const w = plain(raw);
+    const bad = RAW_ROOTS.some((r) => raw.includes(r)) || ROOTS.some((r) => w.includes(plain(r))) || STARTS.some((r) => w.startsWith(plain(r))) || WORDS.includes(raw) || WORDS.includes(w);
+    return bad ? '*'.repeat([...word].length) : word;
+  });
+}
+
+module.exports = { hasBadWords, censor };
