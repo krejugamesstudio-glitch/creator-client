@@ -11,6 +11,10 @@ shutil.copy(f'{SRC}/src/renderer/boot-screen.js', OUT)
 pre = open(f'{SRC}/src/main/preload.js').read()
 methods = re.findall(r"^\s+(\w+): (invoke|listen)\('([^']+)'\)", pre, re.M)
 skin = base64.b64encode(open(f'{SRC}/test/tmp/skin.png' if os.path.exists(f'{SRC}/test/tmp/skin.png') else f'{SRC}/src/renderer/img/default-skin.png', 'rb').read()).decode()
+# Creo AI: the same notes and rules as the server
+_creo = open(f'{SRC}/server/cosmetics-worker/src/creo.js').read()
+creo_notes = re.search(r"const NOTES = `(.*?)`;", _creo, re.S).group(1)
+creo_rules = dict(re.findall(r"  (pl|en): `(.*?)`,", _creo, re.S))
 mock = """'use strict';
 // Fake launcher data so the real UI can run in a normal browser (preview only).
 (function () {
@@ -104,7 +108,34 @@ mock = """'use strict';
     'staff:change': ({ name }) => (name ? { ok: true, name } : { ok: true }),
     'notifications:list': () => ({ unread: NOTE.filter((n) => !n.read).length, items: NOTE, staff: true, owner: true }),
     'notifications:read': () => { NOTE.forEach((n) => { n.read = true; }); return { ok: true }; },
+    // Creo AI in the preview: the same model and notes as the server, run through the owner's Cloudflare connector
+    'creo:ask': async ({ history, lang }) => {
+      try {
+        const mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
+        if (!mcp) return { fallback: true };
+        const L = lang === 'en' ? 'en' : 'pl';
+        const body = { messages: [{ role: 'system', content: CREO_RULES[L] + '\\n\\nNotatki:\\n' + CREO_NOTES + '\\nGracz ma nick: Monaszi.' },
+          ...(history || []).slice(-8).map((m) => ({ role: m.me ? 'user' : 'assistant', content: String(m.text).slice(0, 600) }))],
+          max_tokens: 320, temperature: 0.3, chat_template_kwargs: { enable_thinking: false } };
+        const code = 'async () => { const r = await cloudflare.request({ method: "POST", path: `/accounts/${accountId}/ai/run/@cf/google/gemma-4-26b-a4b-it`, body: ' +
+          JSON.stringify(body) + ' }); return { creoReply: r.result.choices[0].message.content }; }';
+        const res = await mcp.callTool('Cloudflare', 'execute', { code });
+        let text = '';
+        const dig = (v) => { if (text || v == null) return; if (typeof v === 'string') { const m = /"creoReply":\\s*("(?:[^"\\\\]|\\\\.)*")/.exec(v); if (m) text = JSON.parse(m[1]); else if (!/[{}]/.test(v)) text = v; return; }
+          if (typeof v === 'object') { if (typeof v.creoReply === 'string') { text = v.creoReply; return; } for (const k of Object.keys(v)) dig(v[k]); } };
+        dig(res && res.payload); dig(res);
+        if (!text) return { fallback: true };
+        const ticket = /\\[ZGLOSZENIE\\]/i.test(text);
+        text = text.replace(/\\[ZGLOSZENIE\\]/gi, '').replace(/[*#`_]{1,3}/g, '').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 900);
+        return text ? { reply: text, ticket } : { fallback: true };
+      } catch (e) {
+        console.warn('creo preview', e);
+        return { fallback: true };
+      }
+    },
   };
+  const CREO_NOTES = CREONOTES;
+  const CREO_RULES = CREORULES;
   const ME = 'bc8b6c89abdf43b8a991aee5e651f92a';
   const tkRow = (t) => ({ id: t.id, uuid: t.uuid, name: t.name, topic: t.topic, status: t.status, claimedBy: t.claimedBy, claimedUuid: t.claimedUuid, created: t.created, updated: t.updated, unread: t.unread || 0, preview: t.msgs[t.msgs.length - 1].body, version: t.version });
   const TK = [
@@ -147,7 +178,7 @@ mock = """'use strict';
   window.addEventListener('resize', fit);
   document.addEventListener('DOMContentLoaded', fit);
 })();
-""".replace('SKIN', skin).replace('APPVERSION', json.load(open(f'{SRC}/package.json'))['version']).replace('METHODS', json.dumps(methods))
+""".replace('SKIN', skin).replace('APPVERSION', json.load(open(f'{SRC}/package.json'))['version']).replace('METHODS', json.dumps(methods)).replace('CREONOTES', json.dumps(creo_notes)).replace('CREORULES', json.dumps(creo_rules))
 open(f'{OUT}/api-mock.js', 'w').write(mock)
 open(f'{OUT}/preview.css', 'w').write("""html { background: #0b0b0d; overflow: hidden; height: 100%; }
 body { position: absolute; top: 0; left: 0; width: 1280px !important; height: 720px !important; min-width: 0 !important; min-height: 0 !important; margin: 0; transform-origin: 0 0; overflow: hidden; }
