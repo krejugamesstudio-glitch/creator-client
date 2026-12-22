@@ -1120,7 +1120,7 @@ function registerIpc() {
   ipcMain.handle('social:send', socialCall(({ uuid, body }) => social.send(uuid, body)));
   // ----- help tickets (Pomoc), staff panel, notifications (the bell) -----
   ipcMain.handle('tickets:list', socialCall(() => social.tickets()));
-  ipcMain.handle('tickets:create', socialCall(({ topic, body }) => social.newTicket(topic, body, app.getVersion())));
+  ipcMain.handle('tickets:create', socialCall(({ topic, body, trail }) => social.newTicket(topic, body, app.getVersion(), trail)));
   ipcMain.handle('tickets:get', socialCall(({ id }) => social.ticket(id)));
   ipcMain.handle('tickets:action', socialCall(({ id, action, body }) => social.ticketAction(id, action, body)));
   ipcMain.handle('tickets:staff', socialCall(({ closed }) => social.staffTickets(closed)));

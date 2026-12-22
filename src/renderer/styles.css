@@ -2383,3 +2383,9 @@ a.pc-social:hover { background: rgba(0,0,0,.65); }
 .titlebar { position: relative; z-index: 70; }
 #view-help { top: 64px; }
 .hp-page .fr-chat-head .fr-who { min-width: 0; } .hp-page .fr-chat-head .fr-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 0.15.44: @mentions */
+.hp-at { font-style: normal; color: #7fd0ff; }
+.hp-at.me { padding: 0 2px; color: #111; background: #f0c94a; }
+.hp-creo { display: block; margin-bottom: 3px; font-weight: 400; font-size: 12px; color: #7fe0d2; }
+.hp-at-pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 0; background: #1b1b1b; }
+.bell-item.at b::before { content: '@ '; color: #f0c94a; }

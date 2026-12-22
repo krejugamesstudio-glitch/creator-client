@@ -393,8 +393,25 @@ async function notify(env, uuid, kind, title, body, ticket) {
 async function notifyStaff(env, kind, title, body, ticket, except) {
   const { results } = await env.DB.prepare('SELECT uuid FROM staff').all();
   const all = new Set([OWNER, ...(results || []).map((r) => r.uuid)]);
-  all.delete(except);
+  for (const x of [].concat(except)) all.delete(x);
   for (const u of all) await notify(env, u, kind, title, body, ticket);
+}
+// @nick in a staff message (or from Creo) pings that staff member or the owner: a "mention" notification
+const TOPIC_PL = { start: 'gra sie nie uruchamia', login: 'logowanie', order: 'zamowienie i monety', code: 'kod nie dziala', cosmetics: 'kosmetyki',
+  mods: 'mody i profile', badge: 'plakietka', friends: 'znajomi', lag: 'lagi', bug: 'blad', other: 'inna sprawa' };
+async function ownerName(env) {
+  const p = await env.DB.prepare('SELECT name FROM profiles WHERE uuid = ?1 ORDER BY seen DESC LIMIT 1').bind(OWNER).first();
+  return (p && p.name) || 'Monaszi';
+}
+async function notifyMentions(env, t, me, text) {
+  const names = [...new Set((text.match(/@[A-Za-z0-9_]{3,16}/g) || []).map((x) => x.slice(1).toLowerCase()))].slice(0, 5);
+  if (!names.length) return;
+  const owner = (await ownerName(env)).toLowerCase();
+  for (const n of names) {
+    const row = await env.DB.prepare('SELECT uuid FROM staff WHERE lower(name) = ?1').bind(n).first();
+    const uuid = row ? row.uuid : n === owner ? OWNER : null;
+    if (uuid && uuid !== me.uuid) await notify(env, uuid, 'mention', `${me.name} oznaczyl Cie w zgloszeniu #${t.id}`, text.slice(0, 140), t.id);
+  }
 }
 const ticketJson = (r) => ({ id: r.id, uuid: r.uuid, name: r.name, topic: r.topic, status: r.status, claimedBy: r.claimed_name || '',
   claimedUuid: r.claimed_by || '', created: r.created, updated: r.updated, unread: r.unread || 0, preview: r.preview || '', version: r.version || '' });
@@ -420,7 +437,14 @@ async function newTicket(request, url, env, ctx, me) {
     .bind(me.uuid, me.name, topic, clean(body.version, 20), now).run();
   const id = r.meta.last_row_id;
   await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, 0, ?4, ?5)').bind(id, me.uuid, me.name, text, now).run();
-  await notifyStaff(env, 'ticket_new', `Nowe zgloszenie #${id} od ${me.name}`, text.slice(0, 140), id, me.uuid);
+  // Creo pings the owner with everything it knows about the problem
+  const owner = await ownerName(env);
+  const trail = clean(body.trail, 300);
+  const summary = `@${owner} potrzebna pomoc administracji. Gracz: ${me.name}, temat: ${TOPIC_PL[topic]}, wersja launchera: ${clean(body.version, 20) || '?'}.` +
+    (trail ? ` Z Creo sprawdzil juz: ${trail}.` : ' Gracz od razu napisal do administracji.');
+  await env.DB.prepare("INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, 'creo', 'Creo', 3, ?2, ?3)").bind(id, summary, now + 1).run();
+  await notify(env, OWNER, 'mention', `Creo oznaczyl Cie w zgloszeniu #${id}`, `${me.name}: ${text.slice(0, 120)}`, id);
+  await notifyStaff(env, 'ticket_new', `Nowe zgloszenie #${id} od ${me.name}`, text.slice(0, 140), id, [me.uuid, OWNER]);
   return json({ ok: true, id });
 }
 async function staffTickets(request, url, env, ctx, me) {
@@ -448,7 +472,7 @@ async function ticketRoute(request, url, env, id, action) {
     // reading clears the unread mark of this side
     await env.DB.prepare(mine ? 'UPDATE tickets SET unread_user = 0 WHERE id = ?1' : 'UPDATE tickets SET unread_staff = 0 WHERE id = ?1').bind(id).run();
     return json({ ticket: ticketJson(t), staff: st.staff, owner: st.owner,
-      messages: (results || []).map((m) => ({ id: m.id, mine: m.sender === me.uuid, staff: m.staff === 1, system: m.staff === 2, name: m.name, body: m.body, at: m.created })) });
+      messages: (results || []).map((m) => ({ id: m.id, mine: m.sender === me.uuid, staff: m.staff === 1, system: m.staff === 2, creo: m.staff === 3, name: m.name, body: m.body, at: m.created })) });
   }
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
   if (action === 'claim') {
@@ -484,6 +508,7 @@ async function ticketRoute(request, url, env, id, action) {
     if (staffMsg) await notify(env, t.uuid, 'ticket_reply', `Odpowiedz w zgloszeniu #${id}`, `${me.name}: ${text.slice(0, 120)}`, id);
     else if (t.claimed_by) await notify(env, t.claimed_by, 'ticket_reply', `${me.name} odpisal w zgloszeniu #${id}`, text.slice(0, 140), id);
     else await notifyStaff(env, 'ticket_reply', `${me.name} dopisal do zgloszenia #${id}`, text.slice(0, 140), id, me.uuid);
+    if (st.staff) await notifyMentions(env, t, me, text);
     return json({ ok: true });
   }
   return json({ error: 'NOT_FOUND' }, 404);
@@ -503,7 +528,7 @@ async function staffList(request, url, env, ctx, me) {
   const st = await staffOf(env, me.uuid);
   if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
   const { results } = await env.DB.prepare('SELECT uuid, name, added FROM staff ORDER BY added').all();
-  return json({ staff: results || [], owner: st.owner });
+  return json({ staff: results || [], owner: st.owner, ownerName: await ownerName(env) });
 }
 async function staffChange(request, url, env, ctx, me) {
   if (me.uuid !== OWNER) return json({ error: 'FORBIDDEN' }, 403);

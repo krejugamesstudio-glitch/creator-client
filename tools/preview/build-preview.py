@@ -100,7 +100,7 @@ mock = """'use strict';
       if (action === 'reopen') { t.status = t.claimedUuid ? 'claimed' : 'open'; }
       if (action === 'messages') t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: t.uuid === ME ? 0 : 1, body, at: Date.now() });
       return { ok: true }; },
-    'staff:list': () => ({ staff: [{ uuid: '1'.repeat(32), name: 'Janosik_PL', added: Date.now() }], owner: true }),
+    'staff:list': () => ({ staff: [{ uuid: '1'.repeat(32), name: 'Janosik_PL', added: Date.now() }], owner: true, ownerName: 'Monaszi' }),
     'staff:change': ({ name }) => (name ? { ok: true, name } : { ok: true }),
     'notifications:list': () => ({ unread: NOTE.filter((n) => !n.read).length, items: NOTE, staff: true, owner: true }),
     'notifications:read': () => { NOTE.forEach((n) => { n.read = true; }); return { ok: true }; },

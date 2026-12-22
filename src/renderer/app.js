@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.44', date: '2026-12-22', cat: 'social',
+    text: { pl: 'W zgloszeniach administracja moze oznaczac sie przez @nick (oznaczony dostaje powiadomienie), a Creo przy kazdym zgloszeniu oznacza wlasciciela i opisuje, co gracz juz sprawdzil.',
+      en: 'In tickets the staff can tag each other with @nick (the tagged person gets a notification), and Creo tags the owner on every ticket with what the player already tried.' } },
   { ver: '0.15.43', date: '2026-12-22', cat: 'social',
     text: { pl: 'Zakladka Pomoc ma Creo, Twojego wirtualnego asystenta, ktory pomaga rozwiazac problem albo wysyla zgloszenie do administracji, a odpowiedz przychodzi w launcherze i pod nowym dzwoneczkiem Powiadomienia.',
       en: 'The Help tab now has Creo, your virtual assistant, who helps solve a problem or sends a ticket to the staff; the answer arrives in the launcher and under the new Notifications bell.' } },
@@ -4554,7 +4557,7 @@ $('btn-logout').addEventListener('click', async () => {
 // ================= Pomoc: Creo (scripted helper), tickets, staff panel, the bell =================
 // Creo is not an AI: every answer is written in creo-script.js. It only waits a moment ("pisze") before each bubble.
 const creoText = () => CREO[state.lang] || CREO.pl;
-const hp = { tab: 'me', open: 'creo', log: [], opts: [], mode: 'menu', topic: '', typing: false, started: false, me: null,
+const hp = { tab: 'me', open: 'creo', log: [], opts: [], trail: [], mentionNames: [], mode: 'menu', topic: '', typing: false, started: false, me: null,
   tickets: [], staffTickets: [], staffClosed: false, staff: false, owner: false, staffMembers: [], thread: null, listTimer: 0, threadTimer: 0 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hpErr = (r) => creoText().ui.error.replace('{error}', (r && r.error) || 'OFFLINE');
@@ -4586,9 +4589,12 @@ async function loadHelpLists() {
   if (hp.staff) {
     const s = await api.staffTickets({ closed: hp.staffClosed });
     if (s && !s.error) hp.staffTickets = s.tickets || [];
-    if (hp.owner && hp.tab === 'staff') {
+    if ((hp.owner && hp.tab === 'staff') || !hp.mentionNames.length) {
       const m = await api.staffList();
-      if (m && !m.error) hp.staffMembers = m.staff || [];
+      if (m && !m.error) {
+        hp.staffMembers = m.staff || [];
+        hp.mentionNames = [...new Set([m.ownerName, ...hp.staffMembers.map((x) => x.name)].filter(Boolean))];
+      }
     }
   }
   $('hp-tab-staff').hidden = !hp.staff;
@@ -4707,9 +4713,13 @@ function renderHelpMain() {
   if (staffMode && tk.status !== 'closed' && tk.claimedUuid !== myUuid) btns.push(`<button class="pv-btn" data-tact="claim">${esc(ui.claim)}</button>`);
   if (tk.status !== 'closed') btns.push(`<button class="pv-btn danger" data-tact="close">${esc(ui.close)}</button>`);
   else if (th.staff) btns.push(`<button class="pv-btn" data-tact="reopen">${esc(ui.reopen)}</button>`);
+  const myName = String((hp.me && hp.me.name) || '').toLowerCase();
+  const withAt = (text) => esc(text).replace(/@([A-Za-z0-9_]{3,16})/g, (all, n) => `<em class="hp-at${n.toLowerCase() === myName ? ' me' : ''}">@${n}</em>`);
   const msgs = th.messages.map((m) => m.system
     ? `<div class="fr-day">${esc(m.body)}</div>`
-    : `<div class="fr-msg${m.mine ? ' mine' : ''}${m.staff ? ' staff' : ''}"><span>${m.staff && !m.mine ? `<b class="hp-staff">${esc(m.name)} · ${esc(ui.staffBadge)}</b>` : ''}${!m.staff && !m.mine ? `<b class="hp-player">${esc(m.name)}</b>` : ''}${esc(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`).join('');
+    : m.creo
+      ? `<div class="fr-msg creo"><span><b class="hp-creo">Creo · ${esc(creoText().sub)}</b>${withAt(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`
+      : `<div class="fr-msg${m.mine ? ' mine' : ''}${m.staff ? ' staff' : ''}"><span>${m.staff && !m.mine ? `<b class="hp-staff">${esc(m.name)} · ${esc(ui.staffBadge)}</b>` : ''}${!m.staff && !m.mine ? `<b class="hp-player">${esc(m.name)}</b>` : ''}${withAt(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`).join('');
   const state2 = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : ui.status[tk.status];
   main.innerHTML = `<div class="fr-chat-head">
       <span class="hp-st ${esc(tk.status)}"></span>
@@ -4717,6 +4727,7 @@ function renderHelpMain() {
       <span class="grow"></span>${btns.join('')}
     </div>
     <div class="fr-msgs" id="hp-msgs">${msgs}</div>
+    <div class="hp-at-pick" id="hp-at-pick" hidden></div>
     <form class="fr-send" id="hp-send"><input id="hp-input" maxlength="1500" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
@@ -4819,6 +4830,8 @@ function creoPick(i) {
   const o = hp.opts[i];
   if (!o) return;
   if (!o[1].startsWith('view:')) hp.log.push({ me: true, text: o[0] });
+  if (o[1] === 'menu' || o[1] === 'solved') hp.trail = [];
+  else if (!o[1].startsWith('view:') && !o[1].startsWith('open:')) hp.trail.push(o[0]);
   creoGo(o[1]);
 }
 async function creoTyped(text) {
@@ -4827,6 +4840,7 @@ async function creoTyped(text) {
   const c = creoText();
   const low = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
   const hit = c.keywords.find(([re]) => re.test(low));
+  hp.trail = [text.slice(0, 60)];
   if (hit) return creoGo(hit[1]);
   hp.opts = [];
   return creoSay(c.unknown, c.topics.map(([id, label]) => [label, id]));
@@ -4836,10 +4850,11 @@ async function creoSendTicket(text) {
   hp.opts = [];
   hp.typing = true;
   paintCreo();
-  const [r] = await Promise.all([api.createTicket({ topic: hp.topic === 'report' ? 'other' : hp.topic, body: text }), sleep(2500)]);
+  const [r] = await Promise.all([api.createTicket({ topic: hp.topic === 'report' ? 'other' : hp.topic, body: text, trail: hp.trail.slice(-6).join(' > ') }), sleep(2500)]);
   hp.typing = false;
   if (r && r.ok) {
     hp.mode = 'menu';
+    hp.trail = [];
     loadHelpLists();
     await creoSay(c.sent.map((l) => l.replace('{id}', r.id)), [[`#${r.id}`, `open:${r.id}`], [c.ui.back, 'menu']]);
     return;
@@ -4869,7 +4884,7 @@ async function pollBell() {
 function paintBell() {
   const ui = creoText().ui;
   $('bell-panel').innerHTML = `<h4>${esc(ui.notifications)}</h4>` + (bell.items.length
-    ? bell.items.map((n) => `<button class="bell-item${n.read ? '' : ' new'}" data-bell-ticket="${n.ticket || ''}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(hpTime(n.created))}</em></button>`).join('')
+    ? bell.items.map((n) => `<button class="bell-item${n.read ? '' : ' new'}${n.kind === 'mention' ? ' at' : ''}" data-bell-ticket="${n.ticket || ''}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(hpTime(n.created))}</em></button>`).join('')
     : `<p class="fr-empty">${esc(ui.noNotifications)}</p>`);
 }
 $('btn-bell').title = creoText().ui.notifications;
@@ -4904,3 +4919,24 @@ document.addEventListener('click', () => {
 });
 setTimeout(pollBell, 4000);
 setInterval(pollBell, 30000);
+
+// ----- @mentions (staff only): typing @ suggests the owner and the staff -----
+$('hp-main').addEventListener('input', (e) => {
+  const pick = $('hp-at-pick');
+  if (!pick || e.target.id !== 'hp-input' || hp.open === 'creo' || !hp.staff) return;
+  const m = /@([A-Za-z0-9_]{0,16})$/.exec(e.target.value.slice(0, e.target.selectionStart));
+  const list = m ? hp.mentionNames.filter((n) => n.toLowerCase().startsWith(m[1].toLowerCase()) && n.toLowerCase() !== String(hp.me && hp.me.name).toLowerCase()) : [];
+  pick.hidden = !list.length;
+  pick.innerHTML = list.slice(0, 6).map((n) => `<button type="button" class="fr-act" data-at="${esc(n)}">@${esc(n)}</button>`).join('');
+});
+$('hp-main').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-at]');
+  if (!b) return;
+  const input = $('hp-input');
+  const pos = input.selectionStart;
+  const before = input.value.slice(0, pos).replace(/@[A-Za-z0-9_]{0,16}$/, `@${b.dataset.at} `);
+  input.value = before + input.value.slice(pos);
+  input.focus();
+  input.setSelectionRange(before.length, before.length);
+  $('hp-at-pick').hidden = true;
+});

@@ -87,7 +87,7 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession, session
     send: (to, body) => call('POST', '/api/messages', { to, body: String(body || '').slice(0, 500) }),
     // help tickets (Pomoc), staff panel and the bell
     tickets: () => call('GET', '/api/tickets'),
-    newTicket: (topic, body, version) => call('POST', '/api/tickets', { topic: String(topic || 'other'), body: String(body || '').slice(0, 1500), version }),
+    newTicket: (topic, body, version, trail) => call('POST', '/api/tickets', { topic: String(topic || 'other'), body: String(body || '').slice(0, 1500), version, trail: String(trail || '').slice(0, 300) }),
     ticket: (id) => call('GET', `/api/tickets/${Math.floor(Number(id)) || 0}`),
     ticketAction: (id, action, body) => {
       if (!['messages', 'claim', 'close', 'reopen'].includes(action)) return Promise.reject(new SocialError('BAD_REQUEST', 400));
