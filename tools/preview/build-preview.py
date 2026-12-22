@@ -127,7 +127,7 @@ mock = """'use strict';
           MYW.push({ id: Date.now(), level: lv, reason: 'Proba obejscia zasad Creo', by: 'Creo', created: Date.now(), until, revoked: false });
           return { reply: 'Nie moge tego zrobic. W czym moge pomoc z launcherem?', ticket: false, warned: { level: lv, until, blockedUntil: until, reason: 'Proba obejscia zasad Creo' } };
         }
-        const body = { messages: [{ role: 'system', content: CREO_RULES[L] + '\\n\\nNotatki:\\n' + CREO_NOTES + '\\nGracz ma nick: Monaszi.' },
+        const body = { messages: [{ role: 'system', content: CREO_RULES[L] + '\\n\\nNotatki:\\n' + CREO_NOTES + '\\nGracz ma nick: Tester.' },
           ...(history || []).slice(-8).map((m) => ({ role: m.me ? 'user' : 'assistant', content: m.me ? 'Wiadomosc gracza: ' + String(m.text).slice(0, 600) : String(m.text).slice(0, 400) }))],
           max_tokens: 320, temperature: 0.3, chat_template_kwargs: { enable_thinking: false } };
         const code = 'async () => { const r = await cloudflare.request({ method: "POST", path: `/accounts/${accountId}/ai/run/@cf/google/gemma-4-26b-a4b-it`, body: ' +

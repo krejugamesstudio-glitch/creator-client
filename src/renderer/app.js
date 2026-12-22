@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.49', date: '2026-12-22', cat: 'fixes',
+    text: { pl: 'Creo lepiej rozumie zwykle prosby (np. wspolprace), nie wita sie dwa razy, a przy blokadzie czerwony komunikat jest na srodku czatu i znika pole do pisania.',
+      en: 'Creo understands ordinary requests better (like collaborations), no longer greets twice, and during a block the red notice sits in the middle of the chat and the text field is hidden.' } },
   { ver: '0.15.48', date: '2026-12-22', cat: 'social',
     text: { pl: 'Doszly ostrzezenia za naduzywanie Pomocy (spam, glupoty, obchodzenie zasad Creo): kolejno blokada Creo i zgloszen na 1 h, 1 dzien, tydzien, miesiac i 6 miesiecy, a szoste ostrzezenie to stala blokada Creator Client.',
       en: 'Warnings for misusing Help (spam, nonsense, getting around Creo\'s rules): Creo and tickets get blocked for 1 hour, 1 day, a week, a month and 6 months, and the 6th warning is a permanent Creator Client ban.' } },
@@ -4580,10 +4583,17 @@ async function helpOpened() {
   const ui = creoText().ui;
   $('hp-tab-me').textContent = ui.tabHelp;
   $('hp-tab-staff').textContent = ui.tabStaff;
+  const first = !hp.started;
+  hp.started = true;
   if (!hp.me) hp.me = await api.myCard().catch(() => null);
-  if (!hp.started) {
-    hp.started = true;
-    creoMenu(true);
+  if (first) {
+    await creoMenu(true);
+    // already blocked by a warning: say it at once and hide the field
+    const st = await api.myStatus().catch(() => null);
+    if (st && !st.error && st.blocked) {
+      creoWarnLines(st);
+      paintCreo();
+    }
   }
   renderHelpMain();
   await loadHelpLists();
@@ -4720,7 +4730,7 @@ function renderHelpMain() {
   const myUuid = hp.me && hp.me.uuid;
   const mine = tk.uuid === myUuid;
   const staffMode = !mine && th.staff;
-  const canWrite = tk.status !== 'closed' && (mine || th.owner || tk.claimedUuid === myUuid);
+  const canWrite = tk.status !== 'closed' && (mine || th.owner || tk.claimedUuid === myUuid) && !(mine && !th.staff && creoBlocked());
   const btns = [];
   if (staffMode && tk.status !== 'closed' && tk.claimedUuid !== myUuid) btns.push(`<button class="pv-btn" data-tact="claim">${esc(ui.claim)}</button>`);
   if (tk.status !== 'closed') btns.push(`<button class="pv-btn danger" data-tact="close">${esc(ui.close)}</button>`);
@@ -4739,9 +4749,9 @@ function renderHelpMain() {
       <span class="grow"></span>${btns.join('')}
     </div>
     ${staffMode ? `<div class="hp-warnbar" id="hp-warnbar" data-uuid="${esc(tk.uuid)}"></div>` : ''}
-    <div class="fr-msgs" id="hp-msgs">${msgs}</div>
+    <div class="fr-msgs" id="hp-msgs">${msgs}${mine && !th.staff && creoBlocked() ? `<div class="fr-msg warn"><span>${esc(hp.block.banned ? ui.bannedText : ui.blockedLine.replace('{until}', hpTime(hp.block.until)))}</span></div>` : ''}</div>
     <div class="hp-at-pick" id="hp-at-pick" hidden></div>
-    <form class="fr-send" id="hp-send"><input id="hp-input" maxlength="1500" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
+    <form class="fr-send" id="hp-send" ${mine && !th.staff && creoBlocked() ? 'hidden' : ''}><input id="hp-input" maxlength="1500" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
   if (staffMode) loadWarnbar(tk.uuid);
@@ -4807,8 +4817,11 @@ $('hp-main').addEventListener('submit', async (e) => {
   const r = await api.ticketAction({ id: hp.thread.ticket.id, action: 'messages', body: text });
   input.disabled = false;
   if (r && r.error) {
-    input.placeholder = r.error === 'BLOCKED' ? creoText().ui.blockedLine.replace('{until}', hpTime(r.blockedUntil)) : hpErr(r);
-    input.classList.toggle('warn', r.error === 'BLOCKED');
+    if (r.error === 'BLOCKED' || r.error === 'BANNED') {
+      hp.block = { banned: r.error === 'BANNED' || Boolean(r.banned), until: r.blockedUntil || 0 };
+      return renderHelpMain();
+    }
+    input.placeholder = hpErr(r);
     return;
   }
   input.value = '';
@@ -4824,7 +4837,9 @@ function paintCreo() {
   box.innerHTML = hp.log.map((m) => `<div class="fr-msg${m.me ? ' mine' : m.warn ? ' warn' : ' creo'}"><span>${esc(m.text)}</span></div>`).join('') +
     (hp.typing ? `<div class="fr-msg creo typing"><span>${esc(ui.typing)}<i></i><i></i><i></i></span></div>` : '');
   box.scrollTop = box.scrollHeight;
-  $('hp-opts').innerHTML = hp.typing ? '' : hp.opts.map((o, i) => `<button class="fr-act" data-opt="${i}">${esc(o[0])}</button>`).join('');
+  const blocked = creoBlocked();
+  $('hp-opts').innerHTML = hp.typing || blocked ? '' : hp.opts.map((o, i) => `<button class="fr-act" data-opt="${i}">${esc(o[0])}</button>`).join('');
+  $('hp-send').hidden = blocked;
   const input = $('hp-input');
   input.placeholder = hp.mode === 'details' ? ui.placeholderDetails : ui.placeholder;
 }
@@ -4906,9 +4921,17 @@ function creoUnderstand(text) {
 }
 const creoGuard = { times: [], swears: 0, pausedUntil: 0, last: '' };
 // a warning, in red: what for, and until when Creo and tickets are blocked
+function creoBlocked() {
+  return Boolean(hp.block && (hp.block.banned || hp.block.until > Date.now()));
+}
 function creoWarnLines(w) {
   const ui = creoText().ui;
   hp.opts = [];
+  const until = w.blockedUntil || w.until || 0;
+  hp.block = { banned: Boolean(w.banned || w.error === 'BANNED'), until };
+  hp.mode = 'menu';
+  clearTimeout(hp.unblockTimer);
+  if (until > Date.now() && until - Date.now() < 2e9) hp.unblockTimer = setTimeout(() => { if (hp.open === 'creo') paintCreo(); else renderHelpMain(); }, until - Date.now() + 500);
   if (w.banned || w.error === 'BANNED') {
     hp.log.push({ me: false, warn: true, text: `${ui.bannedText}${w.reason ? ' ' + ui.bannedReason.replace('{reason}', w.reason) : ''}` });
     checkBan();
