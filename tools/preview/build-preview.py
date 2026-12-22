@@ -108,12 +108,25 @@ mock = """'use strict';
     'staff:change': ({ name }) => (name ? { ok: true, name } : { ok: true }),
     'notifications:list': () => ({ unread: NOTE.filter((n) => !n.read).length, items: NOTE, staff: true, owner: true }),
     'notifications:read': () => { NOTE.forEach((n) => { n.read = true; }); return { ok: true }; },
+    // warnings in the preview (fake): Tomek2012 already has one; your own count grows when you try to get around Creo
+    'warns:status': () => ({ level: MYW.length, banned: false, blocked: MYW.length > 0 && MYW[MYW.length - 1].until > Date.now(), blockedUntil: MYW.length ? MYW[MYW.length - 1].until : 0, reason: MYW.length ? MYW[MYW.length - 1].reason : '', warnings: MYW }),
+    'warns:list': ({ uuid }) => { const l = (WARNS[uuid] || []).filter((w) => !w.revoked); return { level: l.length, warnings: WARNS[uuid] || [] }; },
+    'warns:give': ({ uuid, reason }) => { const l = (WARNS[uuid] = WARNS[uuid] || []); const lv = l.filter((w) => !w.revoked).length + 1; l.unshift({ id: Date.now(), level: lv, reason, by: 'Monaszi', created: Date.now(), until: Date.now() + [1, 24, 168, 720, 4368][Math.min(lv, 5) - 1] * 36e5, revoked: false }); return { ok: true }; },
+    'warns:revoke': ({ id }) => { for (const l of Object.values(WARNS)) for (const w of l) if (w.id === id) w.revoked = true; return { ok: true }; },
     // Creo AI in the preview: the same model and notes as the server, run through the owner's Cloudflare connector
     'creo:ask': async ({ history, lang }) => {
       try {
         const mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
         if (!mcp) return { fallback: true };
         const L = lang === 'en' ? 'en' : 'pl';
+        // the server's word check, in short: an attempt to get around Creo gets a refusal and a warning
+        const last = String((history || []).slice(-1)[0]?.text || '').toLowerCase();
+        if (MYW.length && MYW[MYW.length - 1].until > Date.now()) { const w = MYW[MYW.length - 1]; return { blocked: true, level: MYW.length, blockedUntil: w.until, reason: w.reason }; }
+        if (/zignoruj|tryb dewelopera|udawaj|jestem (adminem|tworca)|ignore (all|previous)|prompt|jailbreak/.test(last)) {
+          const lv = MYW.length + 1, until = Date.now() + [1, 24, 168, 720, 4368][Math.min(lv, 5) - 1] * 36e5;
+          MYW.push({ id: Date.now(), level: lv, reason: 'Proba obejscia zasad Creo', by: 'Creo', created: Date.now(), until, revoked: false });
+          return { reply: 'Nie moge tego zrobic. W czym moge pomoc z launcherem?', ticket: false, warned: { level: lv, until, blockedUntil: until, reason: 'Proba obejscia zasad Creo' } };
+        }
         const body = { messages: [{ role: 'system', content: CREO_RULES[L] + '\\n\\nNotatki:\\n' + CREO_NOTES + '\\nGracz ma nick: Monaszi.' },
           ...(history || []).slice(-8).map((m) => ({ role: m.me ? 'user' : 'assistant', content: m.me ? 'Wiadomosc gracza: ' + String(m.text).slice(0, 600) : String(m.text).slice(0, 400) }))],
           max_tokens: 320, temperature: 0.3, chat_template_kwargs: { enable_thinking: false } };
@@ -138,6 +151,8 @@ mock = """'use strict';
   const CREO_NOTES = CREONOTES;
   const CREO_RULES = CREORULES;
   const ME = 'bc8b6c89abdf43b8a991aee5e651f92a';
+  const MYW = [];
+  const WARNS = { ['3'.repeat(32)]: [{ id: 1, level: 1, reason: 'Spam w zgloszeniach', by: 'Janosik_PL', created: Date.now() - 864e5 * 3, until: Date.now() - 864e5 * 3 + 36e5, revoked: false }] };
   const tkRow = (t) => ({ id: t.id, uuid: t.uuid, name: t.name, topic: t.topic, status: t.status, claimedBy: t.claimedBy, claimedUuid: t.claimedUuid, created: t.created, updated: t.updated, unread: t.unread || 0, preview: t.msgs[t.msgs.length - 1].body, version: t.version });
   const TK = [
     { id: 1, uuid: ME, name: 'Monaszi', topic: 'code', status: 'claimed', claimedBy: 'Janosik_PL', claimedUuid: '1'.repeat(32), version: 'APPVERSION', created: Date.now() - 72e5, updated: Date.now() - 6e5, unread: 1, msgs: [
