@@ -794,6 +794,11 @@ function registerIpc() {
     try {
       const account = await ensureFreshAccount();
       if (!account) return { error: 'NOT_LOGGED_IN' };
+      // 6th warning: a permanent ban, the game does not start (checked on the server; offline it cannot be checked)
+      if (social.enabled) {
+        const ban = await social.status().catch(() => null);
+        if (ban && ban.banned) return { error: 'BANNED' };
+      }
       const settings = readSettings();
 
       // Every profile runs on Fabric with the built-in mods.
@@ -1128,6 +1133,10 @@ function registerIpc() {
   ipcMain.handle('staff:change', socialCall((p) => social.staffChange(p)));
   ipcMain.handle('notifications:list', socialCall(() => social.notifications()));
   ipcMain.handle('notifications:read', socialCall(() => social.notificationsRead()));
+  ipcMain.handle('warns:status', socialCall(() => social.status()));
+  ipcMain.handle('warns:give', socialCall(({ uuid, reason }) => social.staffWarn(uuid, reason)));
+  ipcMain.handle('warns:revoke', socialCall(({ id }) => social.staffUnwarn(id)));
+  ipcMain.handle('warns:list', socialCall(({ uuid }) => social.staffWarnings(uuid)));
   ipcMain.handle('creo:ask', socialCall(({ history, lang }) => social.creo(history, lang)));
   claimGift = async () => {
     if (shop.enabled) {

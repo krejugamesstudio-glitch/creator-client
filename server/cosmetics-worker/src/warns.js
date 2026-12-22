@@ -1,0 +1,74 @@
+// Warnings (ostrzezenia) for misusing Pomoc: nonsense tickets, spam, trying to get around Creo's rules.
+// 1st: 1 hour, 2nd: 1 day, 3rd: 1 week, 4th: 1 month, 5th: 6 months without Creo and tickets; 6th: permanent ban from Creator Client.
+// Staff give them from a ticket; Creo gives one by itself for an attempt to get around its rules (at most one per 10 minutes).
+// Staff can take a warning back (the filter can be wrong, and players are often kids).
+const HOUR = 3600000;
+const DURATIONS = [HOUR, 24 * HOUR, 7 * 24 * HOUR, 30 * 24 * HOUR, 182 * 24 * HOUR];
+export const BAN_LEVEL = 6;
+
+export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
+  const when = (ms) => new Date(ms).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const rowJson = (r) => ({ id: r.id, level: r.level, reason: r.reason, by: r.auto ? 'Creo' : r.by_name, auto: Boolean(r.auto), created: r.created, until: r.until, revoked: Boolean(r.revoked) });
+
+  async function state(env, uuid) {
+    const { results } = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 AND revoked = 0 ORDER BY id').bind(uuid).all();
+    const list = results || [];
+    const last = list[list.length - 1];
+    const level = list.length;
+    const banned = level >= BAN_LEVEL;
+    const blockedUntil = banned ? 0 : last && last.until > Date.now() ? last.until : 0;
+    return { level, banned, blocked: banned || blockedUntil > 0, blockedUntil, reason: last ? last.reason : '' };
+  }
+
+  async function warn(env, target, reason, by, auto) {
+    const now = Date.now();
+    if (auto) {
+      const recent = await env.DB.prepare('SELECT 1 AS x FROM warnings WHERE uuid = ?1 AND auto = 1 AND revoked = 0 AND created > ?2').bind(target.uuid, now - 10 * 60000).first();
+      if (recent) return null;
+    }
+    const before = await state(env, target.uuid);
+    if (before.banned) return before;
+    const level = before.level + 1;
+    const until = level >= BAN_LEVEL ? 0 : now + DURATIONS[level - 1];
+    await env.DB.prepare('INSERT INTO warnings (uuid, name, level, reason, by_uuid, by_name, auto, created, until, revoked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)')
+      .bind(target.uuid, target.name, level, clean(reason, 120), by ? by.uuid : 'creo', by ? by.name : 'Creo', auto ? 1 : 0, now, until).run();
+    const text = level >= BAN_LEVEL ? `Stala blokada Creator Client. Powod: ${reason}` : `Powod: ${reason}. Creo i zgloszenia sa zablokowane do ${when(until)}.`;
+    await notify(env, target.uuid, 'warn', `Ostrzezenie ${level}/${BAN_LEVEL}`, text, 0);
+    if (level >= BAN_LEVEL && target.uuid !== OWNER) await notify(env, OWNER, 'warn', `${target.name} dostal stala blokade`, `Powod: ${reason}`, 0);
+    return { level, until, reason: clean(reason, 120), banned: level >= BAN_LEVEL, blocked: true, blockedUntil: until };
+  }
+
+  async function status(request, url, env, ctx, me) {
+    const { results } = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 ORDER BY id DESC LIMIT 20').bind(me.uuid).all();
+    return json({ ...(await state(env, me.uuid)), warnings: (results || []).map(rowJson) });
+  }
+  async function staffWarn(request, url, env, ctx, me) {
+    const st = await staffOf(env, me.uuid);
+    if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
+    const body = await request.json().catch(() => ({}));
+    const uuid = String(body.uuid || '');
+    const reason = clean(body.reason, 120);
+    if (reason.length < 3) return json({ error: 'NO_REASON' }, 400);
+    if (!/^[0-9a-f]{32}$/.test(uuid) || uuid === me.uuid || uuid === OWNER) return json({ error: 'FORBIDDEN' }, 403);
+    if (!st.owner && (await staffOf(env, uuid)).staff) return json({ error: 'FORBIDDEN' }, 403);
+    const p = await env.DB.prepare('SELECT name FROM profiles WHERE uuid = ?1 ORDER BY seen DESC LIMIT 1').bind(uuid).first();
+    const w = await warn(env, { uuid, name: (p && p.name) || '?' }, reason, me, false);
+    return json({ ok: true, warning: w });
+  }
+  async function staffUnwarn(request, url, env, ctx, me) {
+    if (!(await staffOf(env, me.uuid)).staff) return json({ error: 'FORBIDDEN' }, 403);
+    const body = await request.json().catch(() => ({}));
+    const row = await env.DB.prepare('SELECT * FROM warnings WHERE id = ?1').bind(Math.floor(Number(body.id)) || 0).first();
+    if (!row || row.revoked) return json({ error: 'NOT_FOUND' }, 404);
+    await env.DB.prepare('UPDATE warnings SET revoked = 1 WHERE id = ?1').bind(row.id).run();
+    await notify(env, row.uuid, 'warn_revoked', 'Cofnieto ostrzezenie', `${me.name} cofnal Twoje ostrzezenie (${row.reason}).`, 0);
+    return json({ ok: true });
+  }
+  async function staffWarnings(request, url, env, ctx, me) {
+    if (!(await staffOf(env, me.uuid)).staff) return json({ error: 'FORBIDDEN' }, 403);
+    const uuid = String(url.searchParams.get('uuid') || '');
+    const { results } = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 ORDER BY id DESC LIMIT 30').bind(uuid).all();
+    return json({ ...(await state(env, uuid)), warnings: (results || []).map(rowJson) });
+  }
+  return { state, warn, status, staffWarn, staffUnwarn, staffWarnings };
+}

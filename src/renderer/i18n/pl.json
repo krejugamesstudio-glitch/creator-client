@@ -530,5 +530,6 @@
   "tour.next": "Dalej",
   "tour.start": "Zaczynamy",
   "tour.done": "Graj!",
-  "tour.again": "Pokaz samouczek"
+  "tour.again": "Pokaz samouczek",
+  "error.BANNED": "Twoje konto ma stala blokade w Creator Client."
 }

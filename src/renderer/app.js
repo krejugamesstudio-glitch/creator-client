@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.48', date: '2026-12-22', cat: 'social',
+    text: { pl: 'Doszly ostrzezenia za naduzywanie Pomocy (spam, glupoty, obchodzenie zasad Creo): kolejno blokada Creo i zgloszen na 1 h, 1 dzien, tydzien, miesiac i 6 miesiecy, a szoste ostrzezenie to stala blokada Creator Client.',
+      en: 'Warnings for misusing Help (spam, nonsense, getting around Creo\'s rules): Creo and tickets get blocked for 1 hour, 1 day, a week, a month and 6 months, and the 6th warning is a permanent Creator Client ban.' } },
   { ver: '0.15.47', date: '2026-12-22', cat: 'social',
     text: { pl: 'Creo sam rozpoznaje, o co chodzi (bez wybierania kategorii), przekazuje administracji takze sprawy jak wspolpraca czy zgloszenie gracza i nie daje sie namowic do lamania zasad.',
       en: 'Creo now works out what you need by itself (no topic buttons), passes things like collaborations or player reports to the staff, and cannot be talked into breaking its rules.' } },
@@ -4735,12 +4738,43 @@ function renderHelpMain() {
       <span class="fr-who"><b>#${tk.id} · ${esc(topicName(tk.topic))}${staffMode ? ` · ${esc(tk.name)}` : ''}</b><small>${esc(state2)}${staffMode && tk.version ? ` · v${esc(tk.version)}` : ''}</small></span>
       <span class="grow"></span>${btns.join('')}
     </div>
+    ${staffMode ? `<div class="hp-warnbar" id="hp-warnbar" data-uuid="${esc(tk.uuid)}"></div>` : ''}
     <div class="fr-msgs" id="hp-msgs">${msgs}</div>
     <div class="hp-at-pick" id="hp-at-pick" hidden></div>
     <form class="fr-send" id="hp-send"><input id="hp-input" maxlength="1500" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
+  if (staffMode) loadWarnbar(tk.uuid);
 }
+// staff: the player's warnings, a reason field with "Ostrzez", and "Cofnij" on each warning
+async function loadWarnbar(uuid) {
+  const bar = $('hp-warnbar');
+  if (!bar) return;
+  const ui = creoText().ui;
+  const r = await api.playerWarnings({ uuid });
+  if (!$('hp-warnbar') || bar.dataset.uuid !== uuid) return;
+  const list = (r && r.warnings) || [];
+  bar.innerHTML = `<div class="hp-warnrow"><b class="${r && r.level ? 'bad' : ''}">${esc(ui.warnsOf.replace('{n}', (r && r.level) || 0))}</b>
+      <input id="hp-warn-reason" maxlength="120" placeholder="${esc(ui.warnReason)}"><button class="fr-act bad" data-warn="${esc(uuid)}">${esc(ui.warnBtn)}</button></div>
+    ${list.filter((w) => !w.revoked).map((w) => `<div class="hp-warnitem"><span>${w.level}/6 · ${esc(w.reason)} · ${esc(w.by)} · ${esc(hpTime(w.created))}</span><button class="fr-act" data-unwarn="${w.id}">${esc(ui.revoke)}</button></div>`).join('')}`;
+}
+$('hp-main').addEventListener('click', async (e) => {
+  const wb = e.target.closest('[data-warn]');
+  if (wb) {
+    const reason = $('hp-warn-reason').value.trim();
+    if (reason.length < 3) return $('hp-warn-reason').focus();
+    wb.disabled = true;
+    const r = await api.giveWarning({ uuid: wb.dataset.warn, reason });
+    if (r && r.error) wb.textContent = hpErr(r);
+    return loadWarnbar(wb.dataset.warn);
+  }
+  const uw = e.target.closest('[data-unwarn]');
+  if (uw) {
+    uw.disabled = true;
+    await api.revokeWarning({ id: Number(uw.dataset.unwarn) });
+    return loadWarnbar($('hp-warnbar').dataset.uuid);
+  }
+});
 $('hp-main').addEventListener('click', async (e) => {
   if (e.target.id === 'hp-restart') {
     hp.log = [];
@@ -4773,7 +4807,8 @@ $('hp-main').addEventListener('submit', async (e) => {
   const r = await api.ticketAction({ id: hp.thread.ticket.id, action: 'messages', body: text });
   input.disabled = false;
   if (r && r.error) {
-    input.placeholder = hpErr(r);
+    input.placeholder = r.error === 'BLOCKED' ? creoText().ui.blockedLine.replace('{until}', hpTime(r.blockedUntil)) : hpErr(r);
+    input.classList.toggle('warn', r.error === 'BLOCKED');
     return;
   }
   input.value = '';
@@ -4786,7 +4821,7 @@ function paintCreo() {
   const box = $('hp-msgs');
   if (!box) return;
   const ui = creoText().ui;
-  box.innerHTML = hp.log.map((m) => `<div class="fr-msg${m.me ? ' mine' : ' creo'}"><span>${esc(m.text)}</span></div>`).join('') +
+  box.innerHTML = hp.log.map((m) => `<div class="fr-msg${m.me ? ' mine' : m.warn ? ' warn' : ' creo'}"><span>${esc(m.text)}</span></div>`).join('') +
     (hp.typing ? `<div class="fr-msg creo typing"><span>${esc(ui.typing)}<i></i><i></i><i></i></span></div>` : '');
   box.scrollTop = box.scrollHeight;
   $('hp-opts').innerHTML = hp.typing ? '' : hp.opts.map((o, i) => `<button class="fr-act" data-opt="${i}">${esc(o[0])}</button>`).join('');
@@ -4870,6 +4905,20 @@ function creoUnderstand(text) {
   return { low, words, scores, talk };
 }
 const creoGuard = { times: [], swears: 0, pausedUntil: 0, last: '' };
+// a warning, in red: what for, and until when Creo and tickets are blocked
+function creoWarnLines(w) {
+  const ui = creoText().ui;
+  hp.opts = [];
+  if (w.banned || w.error === 'BANNED') {
+    hp.log.push({ me: false, warn: true, text: `${ui.bannedText}${w.reason ? ' ' + ui.bannedReason.replace('{reason}', w.reason) : ''}` });
+    checkBan();
+    return;
+  }
+  const lines = [];
+  if (w.level) lines.push(ui.warnLine.replace('{level}', w.level).replace('{reason}', w.reason || '?'));
+  if (w.blockedUntil || w.until) lines.push(ui.blockedLine.replace('{until}', hpTime(w.blockedUntil || w.until)));
+  hp.log.push({ me: false, warn: true, text: lines.join(' ') });
+}
 const PL_ASCII = { ą: 'a', ć: 'c', ę: 'e', ł: 'l', ń: 'n', ó: 'o', ś: 's', ź: 'z', ż: 'z', Ą: 'A', Ć: 'C', Ę: 'E', Ł: 'L', Ń: 'N', Ó: 'O', Ś: 'S', Ź: 'Z', Ż: 'Z' };
 async function creoAI(topic) {
   const c = creoText();
@@ -4879,12 +4928,22 @@ async function creoAI(topic) {
   const history = hp.log.slice(-8).map((m) => ({ me: m.me, text: m.text }));
   const [r] = await Promise.all([api.creoAsk({ history, lang: state.lang === 'en' ? 'en' : 'pl' }).catch(() => null), sleep(2200 + Math.random() * 1200)]);
   hp.typing = false;
+  if (r && (r.blocked || r.error === 'BANNED')) {
+    creoWarnLines(r);
+    paintCreo();
+    return true;
+  }
   if (!r || r.error || r.fallback || !r.reply) {
     paintCreo();
     return false;
   }
   const text = r.reply.replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, (ch) => PL_ASCII[ch]);
   hp.log.push({ me: false, text });
+  if (r.warned) {
+    creoWarnLines(r.warned);
+    paintCreo();
+    return true;
+  }
   hp.trail = ['rozmowa z Creo AI: ' + hp.log.filter((m) => m.me).slice(-3).map((m) => m.text.slice(0, 80)).join(' / ')];
   const tk = `ticket:${r.ticket && r.topic ? r.topic : topic}`;
   hp.opts = r.ticket ? [[c.ui.ticketBtn, tk]] : [[c.ui.helped, 'solved'], [c.ui.stillBad, tk]];
@@ -4954,6 +5013,12 @@ async function creoSendTicket(text) {
     return;
   }
   const err = (r && r.error) || 'OFFLINE';
+  if (err === 'BLOCKED' || err === 'BANNED') {
+    hp.mode = 'menu';
+    creoWarnLines(r);
+    paintCreo();
+    return;
+  }
   const login = ['NOT_LOGGED_IN', 'UNAUTHORIZED', 'JOIN_FAILED', 'LOGIN_FAILED'].includes(err);
   const busy = err === 'TOO_MANY' || err === 'SLOW_DOWN';
   hp.mode = login || busy ? 'menu' : 'details'; // after a network error the next message tries again
@@ -4978,7 +5043,7 @@ async function pollBell() {
 function paintBell() {
   const ui = creoText().ui;
   $('bell-panel').innerHTML = `<h4>${esc(ui.notifications)}</h4>` + (bell.items.length
-    ? bell.items.map((n) => `<button class="bell-item${n.read ? '' : ' new'}${n.kind === 'mention' ? ' at' : ''}" data-bell-ticket="${n.ticket || ''}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(hpTime(n.created))}</em></button>`).join('')
+    ? bell.items.map((n) => `<button class="bell-item${n.read ? '' : ' new'}${n.kind === 'mention' ? ' at' : ''}${n.kind === 'warn' ? ' warn' : ''}" data-bell-ticket="${n.ticket || ''}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(hpTime(n.created))}</em></button>`).join('')
     : `<p class="fr-empty">${esc(ui.noNotifications)}</p>`);
 }
 $('btn-bell').title = creoText().ui.notifications;
@@ -5034,3 +5099,19 @@ $('hp-main').addEventListener('click', (e) => {
   input.setSelectionRange(before.length, before.length);
   $('hp-at-pick').hidden = true;
 });
+
+// ----- 6th warning: a permanent ban covers the whole launcher -----
+async function checkBan() {
+  const r = await api.myStatus().catch(() => null);
+  if (!r || r.error || !r.banned) return;
+  const ui = creoText().ui;
+  let el = $('ban-screen');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'ban-screen';
+    document.getElementById('app').appendChild(el);
+  }
+  el.innerHTML = `<div class="ban-box"><h2>${esc(ui.bannedTitle)}</h2><p>${esc(ui.bannedText)}</p>${r.reason ? `<p class="ban-why">${esc(ui.bannedReason.replace('{reason}', r.reason))}</p>` : ''}</div>`;
+}
+setTimeout(checkBan, 3000);
+setInterval(checkBan, 5 * 60000);

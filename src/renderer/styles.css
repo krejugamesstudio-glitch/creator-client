@@ -2390,3 +2390,21 @@ a.pc-social:hover { background: rgba(0,0,0,.65); }
 .hp-at-pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 0; background: #1b1b1b; }
 .bell-item.at b::before { content: '@ '; color: #f0c94a; }
 .hp-ai { margin-left: 4px; padding: 0 4px; font-style: normal; font-size: 10px; vertical-align: middle; color: #111; background: #7fe0d2; }
+/* 0.15.48: warnings and the ban screen */
+.fr-msg.warn span { color: #ffd6d6; background: #4a1717; box-shadow: inset 0 0 0 2px #e03a3a; }
+.fr-send input.warn::placeholder { color: #ff8a8a; }
+.hp-warnbar { padding: 8px 16px; background: #1b1b1b; border-bottom: 2px solid #111; }
+.hp-warnbar:empty { display: none; }
+.hp-warnrow { display: flex; align-items: center; gap: 8px; }
+.hp-warnrow b { flex: none; font-weight: 400; font-size: 13px; color: #aaa; }
+.hp-warnrow b.bad { color: #ff6b6b; }
+.hp-warnrow input { flex: 1; height: 30px; padding: 0 8px; border: 0; background: #121212; color: #fff; box-shadow: inset 0 0 0 2px #3a3a3a; font: inherit; font-size: 13px; outline: none; }
+.fr-act.bad { background: #7a2020; color: #fff; box-shadow: inset 0 0 0 2px #a83232; }
+.hp-warnitem { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; color: #ff9a9a; }
+.bell-item.warn b { color: #ff6b6b; }
+.bell-item.warn { border-left-color: #e03a3a; }
+#ban-screen { position: fixed; inset: 40px 0 0 0; z-index: 65; display: grid; place-items: center; background: rgba(10,10,10,.94); }
+.ban-box { max-width: 520px; padding: 28px 32px; text-align: center; background: #2a1111; box-shadow: 0 0 0 3px #000, inset 0 0 0 3px #e03a3a, 8px 8px 0 rgba(0,0,0,.5); }
+.ban-box h2 { margin: 0 0 12px; font-weight: 400; font-size: 30px; color: #ff5555; }
+.ban-box p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; color: #f3d0d0; }
+.ban-box .ban-why { color: #ff9a9a; }

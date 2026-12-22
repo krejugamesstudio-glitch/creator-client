@@ -15,6 +15,7 @@ const HEX32 = /^[0-9a-f]{32}$/;
 const STATRACKS = ['midas', 'glitch'];
 
 import { makeCreo } from './creo.js';
+import { makeWarns } from './warns.js';
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra } });
@@ -206,6 +207,8 @@ async function auth(request, env) {
 const need = (fn) => async (request, url, env, ctx) => {
   const me = await auth(request, env);
   if (!me) return json({ error: 'UNAUTHORIZED' }, 401);
+  // a permanent ban (6th warning) shuts the account out of everything but its own status
+  if (url.pathname !== '/api/me/status' && (await warns.state(env, me.uuid)).banned) return json({ error: 'BANNED' }, 403);
   return fn(request, url, env, ctx, me);
 };
 
@@ -427,6 +430,8 @@ async function myTickets(request, url, env, ctx, me) {
 }
 async function newTicket(request, url, env, ctx, me) {
   const body = await request.json().catch(() => ({}));
+  const ws = await warns.state(env, me.uuid);
+  if (ws.blocked) return json({ error: 'BLOCKED', ...ws }, 403);
   const topic = TICKET_TOPICS.includes(body.topic) ? body.topic : 'other';
   const text = clean(body.body, 1500);
   if (text.length < 3) return json({ error: 'EMPTY' }, 400);
@@ -468,6 +473,8 @@ async function ticketRoute(request, url, env, id, action) {
   const st = await staffOf(env, me.uuid);
   const mine = t.uuid === me.uuid;
   if (!mine && !st.staff) return json({ error: 'FORBIDDEN' }, 403);
+  const ws = await warns.state(env, me.uuid);
+  if (ws.banned) return json({ error: 'BANNED' }, 403);
   const now = Date.now();
   if (request.method === 'GET' && !action) {
     const { results } = await env.DB.prepare('SELECT id, sender, name, staff, body, created FROM ticket_messages WHERE ticket = ?1 ORDER BY id LIMIT 300').bind(id).all();
@@ -500,6 +507,7 @@ async function ticketRoute(request, url, env, id, action) {
     const text = clean(body.body, 1500);
     if (!text) return json({ error: 'EMPTY' }, 400);
     if (t.status === 'closed') return json({ error: 'CLOSED' }, 400);
+    if (mine && !st.staff && ws.blocked) return json({ error: 'BLOCKED', ...ws }, 403);
     // staff answer only a ticket they took (the owner can always answer)
     if (!mine && !st.owner && t.claimed_by !== me.uuid) return json({ error: 'NOT_CLAIMED' }, 403);
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM ticket_messages WHERE sender = ?1 AND created > ?2').bind(me.uuid, now - 60000).first();
@@ -548,10 +556,15 @@ async function staffChange(request, url, env, ctx, me) {
   return json({ ok: true, name: p.name });
 }
 
-const creoAsk = makeCreo({ json, clean, hasBadWords });
+const warns = makeWarns({ json, clean, notify, staffOf, OWNER });
+const creoAsk = makeCreo({ json, clean, hasBadWords, warns });
 
 const SOCIAL = {
   'POST /api/creo': need(creoAsk),
+  'GET /api/me/status': need(warns.status),
+  'POST /api/staff/warn': need(warns.staffWarn),
+  'POST /api/staff/unwarn': need(warns.staffUnwarn),
+  'GET /api/staff/warnings': need(warns.staffWarnings),
   'GET /api/tickets': need(myTickets),
   'POST /api/tickets': need(newTicket),
   'GET /api/staff/tickets': need(staffTickets),

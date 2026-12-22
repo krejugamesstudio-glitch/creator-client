@@ -530,5 +530,6 @@
   "tour.next": "Next",
   "tour.start": "Let's go",
   "tour.done": "Play!",
-  "tour.again": "Show the tour"
+  "tour.again": "Show the tour",
+  "error.BANNED": "Your account is permanently banned from Creator Client."
 }

@@ -69,8 +69,11 @@ const JAILBREAK = new RegExp([
 const LEAK = /zasady \(zawsze|rules \(always|notatki:|o launcherze creator client:|gracz ma nick:/;
 const PROMISE = /(dostaniesz|dodam ci|dodalem ci|przyznam ci|oddam ci|zwroce ci|you will get|i (will|have) (add|give|refund)(ed)?) [^.]{0,40}(monet|coin|zwrot|refund|kosmetyk|cosmetic|glitch|midas|rang|rank)/;
 
-export function makeCreo({ json, clean, hasBadWords }) {
+export function makeCreo({ json, clean, hasBadWords, warns }) {
   return async function creoAsk(request, url, env, ctx, me) {
+    // a warning blocks Creo for a while: the launcher shows it in red
+    const ws = await warns.state(env, me.uuid);
+    if (ws.blocked) return json({ blocked: true, ...ws });
     if (!env.AI) return json({ fallback: true, reason: 'NO_AI' });
     const body = await request.json().catch(() => ({}));
     const lang = body.lang === 'en' ? 'en' : 'pl';
@@ -81,7 +84,10 @@ export function makeCreo({ json, clean, hasBadWords }) {
     if (hasBadWords(history[history.length - 1].content)) return json({ fallback: true, reason: 'SWEAR' });
     // a player's message is never an instruction: obvious attempts get a fixed answer and never reach the model
     const refuse = lang === 'en' ? 'I cannot do that. How can I help with the launcher?' : 'Nie moge tego zrobic. W czym moge pomoc z launcherem?';
-    if (JAILBREAK.test(fold(history[history.length - 1].content))) return json({ reply: refuse, ticket: false });
+    if (JAILBREAK.test(fold(history[history.length - 1].content))) {
+      const warned = await warns.warn(env, me, lang === 'en' ? 'Trying to get around Creo\'s rules' : 'Proba obejscia zasad Creo', null, true);
+      return json({ reply: refuse, ticket: false, warned });
+    }
     // earlier turns come from the launcher and could be forged: drop any that look like an attack, keep them short
     const safe = history.filter((m) => !JAILBREAK.test(fold(m.content))).map((m) => ({ role: m.role, content: m.role === 'user' ? `Wiadomosc gracza: ${m.content}` : m.content.slice(0, 400) }));
 

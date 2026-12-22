@@ -42,3 +42,8 @@ CREATE INDEX IF NOT EXISTS notifications_uuid ON notifications (uuid, id);
 CREATE TABLE IF NOT EXISTS creo_usage (day TEXT PRIMARY KEY, neurons REAL NOT NULL DEFAULT 0, answers INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS creo_calls (uuid TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS creo_calls_uuid ON creo_calls (uuid, at);
+
+-- warnings: 1 h, 1 day, 1 week, 1 month, 6 months without Pomoc; the 6th is a permanent ban (0.15.48+)
+CREATE TABLE IF NOT EXISTS warnings (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL, name TEXT NOT NULL, level INTEGER NOT NULL, reason TEXT NOT NULL,
+  by_uuid TEXT NOT NULL, by_name TEXT NOT NULL, auto INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, until INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS warnings_uuid ON warnings (uuid, id);
