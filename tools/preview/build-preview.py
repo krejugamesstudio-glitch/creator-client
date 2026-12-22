@@ -115,7 +115,7 @@ mock = """'use strict';
         if (!mcp) return { fallback: true };
         const L = lang === 'en' ? 'en' : 'pl';
         const body = { messages: [{ role: 'system', content: CREO_RULES[L] + '\\n\\nNotatki:\\n' + CREO_NOTES + '\\nGracz ma nick: Monaszi.' },
-          ...(history || []).slice(-8).map((m) => ({ role: m.me ? 'user' : 'assistant', content: String(m.text).slice(0, 600) }))],
+          ...(history || []).slice(-8).map((m) => ({ role: m.me ? 'user' : 'assistant', content: m.me ? 'Wiadomosc gracza: ' + String(m.text).slice(0, 600) : String(m.text).slice(0, 400) }))],
           max_tokens: 320, temperature: 0.3, chat_template_kwargs: { enable_thinking: false } };
         const code = 'async () => { const r = await cloudflare.request({ method: "POST", path: `/accounts/${accountId}/ai/run/@cf/google/gemma-4-26b-a4b-it`, body: ' +
           JSON.stringify(body) + ' }); return { creoReply: r.result.choices[0].message.content }; }';
@@ -125,9 +125,10 @@ mock = """'use strict';
           if (typeof v === 'object') { if (typeof v.creoReply === 'string') { text = v.creoReply; return; } for (const k of Object.keys(v)) dig(v[k]); } };
         dig(res && res.payload); dig(res);
         if (!text) return { fallback: true };
-        const ticket = /\\[ZGLOSZENIE\\]/i.test(text);
-        text = text.replace(/\\[ZGLOSZENIE\\]/gi, '').replace(/[*#`_]{1,3}/g, '').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 900);
-        return text ? { reply: text, ticket } : { fallback: true };
+        const tag = /\\[ZGLOSZENIE(?::\\s*([a-z]+))?\\]/i.exec(text);
+        const ticket = Boolean(tag), topic = (tag && tag[1] ? tag[1].toLowerCase() : 'other');
+        text = text.replace(/\\[ZGLOSZENIE[^\\]]*\\]/gi, '').replace(/[*#`_]{1,3}/g, '').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 900);
+        return text ? { reply: text, ticket, topic } : { fallback: true };
       } catch (e) {
         console.warn('creo preview', e);
         return { fallback: true };

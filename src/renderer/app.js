@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.47', date: '2026-12-22', cat: 'social',
+    text: { pl: 'Creo sam rozpoznaje, o co chodzi (bez wybierania kategorii), przekazuje administracji takze sprawy jak wspolpraca czy zgloszenie gracza i nie daje sie namowic do lamania zasad.',
+      en: 'Creo now works out what you need by itself (no topic buttons), passes things like collaborations or player reports to the staff, and cannot be talked into breaking its rules.' } },
   { ver: '0.15.46', date: '2026-12-22', cat: 'social',
     text: { pl: 'Creo jest teraz asystentem AI: odpowiada na pytania o launcher wlasnymi slowami, a gdy trzeba, wysyla zgloszenie do administracji.',
       en: 'Creo is now an AI assistant: it answers launcher questions in its own words and sends a ticket to the staff when needed.' } },
@@ -4811,7 +4814,7 @@ function creoMenu(first) {
   hp.mode = 'menu';
   const name = first && hp.me && hp.me.name ? ` ${hp.me.name}` : '';
   const lines = first ? c.hello.map((l) => l.replace('{name}', name)) : c.menuAgain;
-  return creoSay(lines, c.topics.map(([id, label]) => [label, id]));
+  return creoSay(lines, []);
 }
 function creoGo(next) {
   const c = creoText();
@@ -4882,9 +4885,9 @@ async function creoAI(topic) {
   }
   const text = r.reply.replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, (ch) => PL_ASCII[ch]);
   hp.log.push({ me: false, text });
-  hp.trail = ['rozmowa z Creo AI'];
-  const tk = `ticket:${topic}`;
-  hp.opts = r.ticket ? [[c.ui.ticketBtn, tk], [c.ui.topicsBtn, 'menu']] : [[c.ui.helped, 'solved'], [c.ui.stillBad, tk], [c.ui.topicsBtn, 'menu']];
+  hp.trail = ['rozmowa z Creo AI: ' + hp.log.filter((m) => m.me).slice(-3).map((m) => m.text.slice(0, 80)).join(' / ')];
+  const tk = `ticket:${r.ticket && r.topic ? r.topic : topic}`;
+  hp.opts = r.ticket ? [[c.ui.ticketBtn, tk]] : [[c.ui.helped, 'solved'], [c.ui.stillBad, tk]];
   paintCreo();
   return true;
 }
@@ -4897,10 +4900,10 @@ async function creoTyped(text) {
   creoGuard.times = creoGuard.times.filter((x) => now - x < 20000).concat(now);
   const same = creoNorm(text) === creoGuard.last;
   creoGuard.last = creoNorm(text);
-  if (creoGuard.times.length > 5 || (same && creoGuard.times.length > 2)) return creoSay(c.spam, hp.opts.length ? hp.opts : c.topics.map(([id, label]) => [label, id]));
+  if (creoGuard.times.length > 5 || (same && creoGuard.times.length > 2)) return creoSay(c.spam, hp.opts);
   if (/(haslo|password|passwd)\s*[:=-]|\bmoje haslo|\bmy password/i.test(creoNorm(text).replace(/ ([:=-])/g, '$1')) || /(haslo|password)\s*[:=]/i.test(text)) {
     hp.log[hp.log.length - 1].text = '***';
-    return creoSay(c.secret, hp.mode === 'details' ? [[c.ui.back, 'menu']] : c.topics.map(([id, label]) => [label, id]));
+    return creoSay(c.secret, hp.mode === 'details' ? [[c.ui.back, 'menu']] : []);
   }
   if (hasBadWords(text)) {
     creoGuard.swears++;
@@ -4909,7 +4912,7 @@ async function creoTyped(text) {
       creoGuard.pausedUntil = now + 60000;
       return creoSay(c.swearStop, []);
     }
-    return creoSay(hp.mode === 'details' ? c.noSwearTicket : c.swear, hp.mode === 'details' ? [[c.ui.back, 'menu']] : c.topics.map(([id, label]) => [label, id]));
+    return creoSay(hp.mode === 'details' ? c.noSwearTicket : c.swear, hp.mode === 'details' ? [[c.ui.back, 'menu']] : []);
   }
   const u = creoUnderstand(text);
   const letters = u.low.replace(/[^a-z]/g, '');
@@ -4918,13 +4921,10 @@ async function creoTyped(text) {
     if (gibberish || letters.length < 12) return creoSay(c.tooShort, [[c.ui.back, 'menu']]);
     return creoSendTicket(text);
   }
-  const all = c.topics.map(([id, label]) => [label, id]);
-  if (gibberish) return creoSay(c.gibberish, all);
-  // Creo AI answers first; without sign-in, over the free daily limit or on an error the ready answers below take over
-  if (!u.talk || u.scores.length) {
-    const ai = await creoAI(u.scores[0] ? u.scores[0][0] : 'other');
-    if (ai) return;
-  }
+  const all = [[c.ui.contactStaff, 'ticket:other']];
+  if (gibberish) return creoSay(c.gibberish, []);
+  // Creo AI works out the topic and answers; without sign-in, over the free daily limit or on an error the ready answers below take over
+  if (await creoAI(u.scores[0] ? u.scores[0][0] : 'other')) return;
   const best = u.scores[0];
   if (best) {
     hp.trail = [text.slice(0, 60)];

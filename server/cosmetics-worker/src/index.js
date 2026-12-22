@@ -382,7 +382,7 @@ async function sendMessage(request, url, env, ctx, me) {
 // Help tickets (Pomoc): a player writes to the staff from the launcher; staff take ("claim") a ticket and answer there.
 // Notifications (the bell): new answers, a ticket taken or closed; for staff: new tickets.
 const OWNER = 'bc8b6c89abdf43b8a991aee5e651f92a'; // Monaszi: the owner, can add and remove staff
-const TICKET_TOPICS = ['start', 'login', 'order', 'code', 'cosmetics', 'mods', 'badge', 'friends', 'lag', 'bug', 'other'];
+const TICKET_TOPICS = ['start', 'login', 'order', 'code', 'cosmetics', 'mods', 'badge', 'friends', 'lag', 'bug', 'collab', 'other'];
 async function staffOf(env, uuid) {
   if (uuid === OWNER) return { staff: true, owner: true };
   const row = await env.DB.prepare('SELECT 1 AS ok FROM staff WHERE uuid = ?1').bind(uuid).first();
@@ -400,7 +400,7 @@ async function notifyStaff(env, kind, title, body, ticket, except) {
 }
 // @nick in a staff message (or from Creo) pings that staff member or the owner: a "mention" notification
 const TOPIC_PL = { start: 'gra sie nie uruchamia', login: 'logowanie', order: 'zamowienie i monety', code: 'kod nie dziala', cosmetics: 'kosmetyki',
-  mods: 'mody i profile', badge: 'plakietka', friends: 'znajomi', lag: 'lagi', bug: 'blad', other: 'inna sprawa' };
+  mods: 'mody i profile', badge: 'plakietka', friends: 'znajomi', lag: 'lagi', bug: 'blad', collab: 'wspolpraca', other: 'inna sprawa' };
 async function ownerName(env) {
   const p = await env.DB.prepare('SELECT name FROM profiles WHERE uuid = ?1 ORDER BY seen DESC LIMIT 1').bind(OWNER).first();
   return (p && p.name) || 'Monaszi';
