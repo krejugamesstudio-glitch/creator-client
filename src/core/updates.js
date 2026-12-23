@@ -9,7 +9,7 @@ const PLAY_CHECK_MS = 7000; // how long starting the game may wait for the check
 const COUNTDOWN_S = 10;
 
 function createUpdates({ updater, isAuto, isBusy, onStatus, install, countdown = COUNTDOWN_S, checkTimeout = PLAY_CHECK_MS }) {
-  let status = { state: 'off' };
+  let status = { state: 'idle' }; // nothing checked yet ('off' = this copy does not update itself)
   let pending = ''; // the newer version that is out ('' = this is the newest one)
   let wanted = false; // the player clicked "Aktualizuj": install as soon as it is downloaded
   let downloading = false;
@@ -43,7 +43,7 @@ function createUpdates({ updater, isAuto, isBusy, onStatus, install, countdown =
     }, 1000);
   }
   async function download() {
-    if (downloading || !pending) return;
+    if (downloading || !pending || status.state === 'ready') return;
     downloading = true;
     set({ state: 'downloading', percent: 0 });
     try {
