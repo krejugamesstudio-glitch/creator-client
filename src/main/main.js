@@ -545,7 +545,7 @@ function badgeModFor(gameVersion) {
 
 // ---------- automatic updates (GitHub Releases) ----------
 // Only the installed copy updates itself (the installer writes app-update.yml next to the app). It looks for a
-// newer release on github.com/krejugamesstudio-glitch/creator-client at start and every hour (rules: core/updates.js).
+// newer release on github.com/krejugamesstudio-glitch/creator-client at start, every 10 minutes and when the player comes back to the window (rules: core/updates.js).
 // Settings, accounts and games are kept: they live in the user folders, not in the app folder.
 let updates = null;
 let gameStarting = false;
@@ -568,7 +568,8 @@ function setupUpdater() {
     },
   });
   setTimeout(updates.check, 4000);
-  setInterval(updates.check, 60 * 60 * 1000);
+  setInterval(updates.check, 10 * 60 * 1000);
+  app.on('browser-window-focus', () => updates.checkIfOld());
 }
 
 // ---------- IPC ----------

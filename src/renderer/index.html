@@ -394,12 +394,14 @@
               <label for="music-range"><span data-i18n="settings.musicVolume"></span>: <b id="music-value"></b></label>
               <input type="range" id="music-range" min="0" max="100" step="5">
             </div>
-            <div class="row buttons">
+            <div class="row buttons" style="flex-wrap: wrap">
               <button class="btn" id="btn-folder" data-i18n="settings.folder"></button>
+              <button class="btn" id="btn-update-check" data-i18n="update.check"></button>
               <button class="btn" id="btn-tour" data-i18n="tour.again"></button>
               <button class="btn" id="btn-settings-login" data-i18n="account.login"></button>
               <button class="btn danger" id="btn-logout" data-i18n="settings.logout"></button>
             </div>
+            <p class="hint small" id="update-check-msg"></p>
             <p class="muted small" id="account-line"></p>
             <p class="muted small" id="app-version"></p>
             <p class="legal small"><a href="#" id="link-terms" data-i18n="legal.terms"></a> · <a href="#" id="link-privacy" data-i18n="legal.privacy"></a></p>

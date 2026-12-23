@@ -14,6 +14,7 @@ function createUpdates({ updater, isAuto, isBusy, onStatus, install, countdown =
   let wanted = false; // the player clicked "Aktualizuj": install as soon as it is downloaded
   let downloading = false;
   let checkedAt = 0;
+  let triedAt = 0; // also counts checks that failed
   let timer = null;
 
   const set = (next) => {
@@ -58,6 +59,7 @@ function createUpdates({ updater, isAuto, isBusy, onStatus, install, countdown =
   }
   async function check() {
     if (downloading || status.state === 'ready') return;
+    triedAt = Date.now();
     await updater.checkForUpdates();
     checkedAt = Date.now();
   }
@@ -81,6 +83,8 @@ function createUpdates({ updater, isAuto, isBusy, onStatus, install, countdown =
   return {
     status: () => status,
     check: () => check().then(() => true, () => false),
+    // the player came back to the window: look again, but not more often than every 5 minutes
+    checkIfOld: () => (triedAt && Date.now() - triedAt > FRESH_MS ? check().catch(() => {}) : undefined),
     // true = this is the newest version (or it cannot be checked)
     async ensureLatest() {
       if (!pending && Date.now() - checkedAt > FRESH_MS) {

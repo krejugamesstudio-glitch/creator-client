@@ -729,10 +729,17 @@ function renderModel() {
   const slim = activeSkin().slim;
   for (const b of document.querySelectorAll('#skin-model button')) b.classList.toggle('on', (b.dataset.model === 'slim') === slim);
 }
-function updateSkinHint(text) {
+// a message under a field; bad = something went wrong (red)
+function say(el, text, bad) {
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('bad', Boolean(bad));
+}
+function updateSkinHint(text, bad) {
   const hint = $('skin-hint');
   if (!hint) return;
   hint.classList.remove('ok');
+  hint.classList.toggle('bad', Boolean(text && bad));
   if (text) {
     hint.textContent = text;
     hint.classList.toggle('ok', text.startsWith('✔'));
@@ -752,7 +759,7 @@ $('skin-file').addEventListener('change', (e) => {
     const img = new Image();
     img.onload = async () => {
       if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) {
-        updateSkinHint(t('error.SKIN_INVALID'));
+        updateSkinHint(t('error.SKIN_INVALID'), true);
         return;
       }
       const list = savedSkins();
@@ -760,7 +767,7 @@ $('skin-file').addEventListener('change', (e) => {
       storeSavedSkins(list.slice(0, 24));
       await selectSkin({ dataUrl, slim: activeSkin().slim });
     };
-    img.onerror = () => updateSkinHint(t('error.SKIN_INVALID'));
+    img.onerror = () => updateSkinHint(t('error.SKIN_INVALID'), true);
     img.src = dataUrl;
   };
   reader.readAsDataURL(file);
@@ -819,7 +826,7 @@ async function uploadSkin() {
     refreshSkins();
     updateSkinHint(t('skin.uploaded'));
   } else {
-    updateSkinHint(errorText(res));
+    updateSkinHint(errorText(res), true);
   }
 }
 $('btn-skin-upload').addEventListener('click', () => {
@@ -844,7 +851,7 @@ function storeSavedSkins(list) {
 async function selectSkin(skin) {
   const saved = await api.setLocalSkin(skin);
   if (saved && saved.error) {
-    updateSkinHint(errorText(saved));
+    updateSkinHint(errorText(saved), true);
     return;
   }
   state.localSkin = saved;
@@ -1547,6 +1554,7 @@ function showUpdate(st) {
     ready: st.waiting ? 'update.waiting' : st.left ? 'update.countdown' : 'update.ready',
   };
   bar.hidden = !texts[st.state];
+  bar.classList.toggle('bad', st.state === 'failed');
   if (bar.hidden) return;
   $('update-text').textContent = t(texts[st.state], v);
   btn.hidden = st.state === 'downloading' || Boolean(st.waiting);
@@ -1556,6 +1564,26 @@ if (api.onUpdate) {
   api.onUpdate(showUpdate);
   api.updateStatus().then(showUpdate).catch(() => {});
   $('update-btn').addEventListener('click', () => api.installUpdate());
+  // Ustawienia: look for a new version right now (a found one shows up in the update bar and downloads)
+  $('btn-update-check').addEventListener('click', async () => {
+    const btn = $('btn-update-check');
+    const msg = $('update-check-msg');
+    btn.disabled = true;
+    msg.classList.remove('ok');
+    say(msg, t('update.checking'));
+    const ok = await api.checkUpdate().catch(() => false);
+    const st = (await api.updateStatus().catch(() => null)) || { state: 'off' };
+    btn.disabled = false;
+    if (st.state === 'off') return say(msg, t('update.off'), true);
+    if (!ok) return say(msg, t('update.checkFailed'), true);
+    if (!st.version) {
+      msg.classList.add('ok');
+      return say(msg, t('update.latest'));
+    }
+    say(msg, t('update.found', { version: st.version }));
+    // not downloading yet (automatic updates are off, or the last try failed): the click means "I want it"
+    if (st.state === 'available' || st.state === 'failed') api.installUpdate();
+  });
 }
 
 api.onSettingsChanged((next) => {
@@ -1777,7 +1805,7 @@ $('link-privacy').addEventListener('click', (e) => {
 function openShop() {
   renderShop();
   showCoins(Number(state.settings.coins) || 0);
-  $('promo-hint').textContent = '';
+  say($('promo-hint'), '');
   $('shop-modal').hidden = false;
   $('promo-err').hidden = true;
   fitShop();
@@ -2184,6 +2212,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.56', date: '2026-12-23', cat: 'fixes',
+    text: { pl: 'Launcher szybciej znajduje nowe wersje, w ustawieniach jest przycisk "Sprawdz aktualizacje", a komunikaty o bledach sa czerwone.',
+      en: 'The launcher finds new versions sooner, settings have a "Check for updates" button, and error messages are red.' } },
   { ver: '0.15.55', date: '2026-12-23', cat: 'fixes',
     text: { pl: 'W ustawieniach zakladka Plakietka znow pokazuje wybor plakietki, a panel nie zaslania juz zakladek.',
       en: 'In settings, the Badge tab shows the badge picker again and the panel no longer covers the tabs.' } },
@@ -2491,7 +2522,7 @@ function shopErrorHint(res) {
   const hint = $('promo-hint');
   hint.classList.remove('ok');
   const key = `shop.err.${code}`;
-  hint.textContent = LANGS[state.lang][key] || en[key] ? t(key) : t('shop.err.SHOP_SERVER');
+  say(hint, LANGS[state.lang][key] || en[key] ? t(key) : t('shop.err.SHOP_SERVER'), true);
 }
 async function refreshShopState() {
   const res = await api.giftStatus();
@@ -2615,9 +2646,9 @@ $('promo-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = $('promo-code').value.trim();
   const hint = $('promo-hint');
-  hint.classList.remove('ok');
+  hint.classList.remove('ok', 'bad');
   if (!code) {
-    hint.textContent = t('shop.promoEmpty');
+    say(hint, t('shop.promoEmpty'), true);
     return;
   }
   sfx('pop');
@@ -3132,7 +3163,7 @@ async function openProfileModal(id) {
   $('pm-delete').hidden = !editingProfile || state.profiles.length < 2;
   $('pm-delete').dataset.confirm = '';
   $('pm-delete').textContent = t('profile.delete');
-  $('pm-hint').textContent = '';
+  say($('pm-hint'), '');
   $('pm-code-row').hidden = Boolean(editingProfile);
   $('pm-code').value = '';
   pickedIcon = editingProfile ? editingProfile.icon || 0 : state.profiles.length % PROFILE_COLORS.length;
@@ -3154,15 +3185,15 @@ $('pm-code').addEventListener('input', () => {
 $('pm-code-go').addEventListener('click', async () => {
   const code = $('pm-code').value.trim();
   if (code.replace(/-/g, '').length !== 8) {
-    $('pm-hint').textContent = t('profile.codeBad');
+    say($('pm-hint'), t('profile.codeBad'), true);
     return;
   }
   $('pm-code-go').disabled = true;
-  $('pm-hint').textContent = t('profile.importStart');
+  say($('pm-hint'), t('profile.importStart'));
   const res = await api.importProfile({ code });
   $('pm-code-go').disabled = false;
   if (!res || res.error) {
-    $('pm-hint').textContent = t(res && res.error === 'BAD_CODE' ? 'profile.codeBad' : res && res.error === 'SHOP_NOT_CONFIGURED' ? 'profile.codeNoServer' : 'profile.codeError');
+    say($('pm-hint'), t(res && res.error === 'BAD_CODE' ? 'profile.codeBad' : res && res.error === 'SHOP_NOT_CONFIGURED' ? 'profile.codeNoServer' : 'profile.codeError'), true);
     return;
   }
   state.profiles = await api.listProfiles();
@@ -3260,7 +3291,7 @@ $('pm-delete').addEventListener('click', async () => {
   }
   const res = await api.deleteProfile({ id: editingProfile.id });
   if (res && res.error) {
-    $('pm-hint').textContent = t('profile.lastOne');
+    say($('pm-hint'), t('profile.lastOne'), true);
     return;
   }
   state.settings = await api.getSettings();
@@ -4005,15 +4036,15 @@ $('pc-modal').addEventListener('click', (e) => {
 async function showCardOf(name, msgEl) {
   const nick = String(name || '').trim();
   if (!/^[A-Za-z0-9_]{3,16}$/.test(nick)) {
-    if (msgEl) msgEl.textContent = t('friends.badNick');
+    say(msgEl, t('friends.badNick'), true);
     return;
   }
-  if (msgEl) msgEl.textContent = t('card.looking');
+  say(msgEl, t('card.looking'));
   const r = await api.cardOf({ name: nick });
   if (r && !r.error) {
-    if (msgEl) msgEl.textContent = '';
+    say(msgEl, '');
     openCardModal(r);
-  } else if (msgEl) msgEl.textContent = t(r && r.error === 'NOT_FOUND' ? 'card.notFound' : 'friends.offlineErr');
+  } else say(msgEl, t(r && r.error === 'NOT_FOUND' ? 'card.notFound' : 'friends.offlineErr'), true);
 }
 
 // ----- Wardrobe > Wizytowka: the card on the left, what you can change on the right -----
@@ -4116,7 +4147,7 @@ function renderCardPane() {
         const price = rarityPrice(st.rarity);
         if (styleArmed !== id) {
           styleArmed = id;
-          $('wr-style-msg').textContent = t('card.styleBuySure', { n: price });
+          say($('wr-style-msg'), t('card.styleBuySure', { n: price }));
           setTimeout(() => {
             if (styleArmed === id) styleArmed = '';
           }, 4000);
@@ -4133,12 +4164,12 @@ function renderCardPane() {
             $('wr-style-msg').textContent = t('wr.bought');
           } else {
             const code = r && r.error;
-            $('wr-style-msg').textContent = code === 'NOT_ENOUGH' ? t('wr.notEnough', { n: r.need }) : code === 'SHOP_SOON' ? t('wr.shopSoon') : t('friends.offlineErr');
+            say($('wr-style-msg'), code === 'NOT_ENOUGH' ? t('wr.notEnough', { n: r.need }) : code === 'SHOP_SOON' ? t('wr.shopSoon') : t('friends.offlineErr'), true);
           }
         });
         return;
       }
-      $('wr-style-msg').textContent = '';
+      say($('wr-style-msg'), '');
       saveCardSoon({ style: id });
       for (const x of $('wr-card').querySelectorAll('[data-style]')) x.classList.toggle('on', x === b);
       renderCardPane();
@@ -4206,7 +4237,7 @@ function renderFriendsList() {
     return;
   }
   if (fr.error && !fr.list.length) {
-    box.innerHTML = `<p class="fr-empty">${esc(t('friends.offlineErr'))}</p>`;
+    box.innerHTML = `<p class="fr-empty bad">${esc(t('friends.offlineErr'))}</p>`;
     return;
   }
   const friends = fr.list.filter((f) => f.state === 'friend');
@@ -4236,7 +4267,7 @@ function renderFriendsList() {
 }
 async function friendAction(promise) {
   const r = await promise;
-  if (r && r.error) $('fr-add-msg').textContent = t('friends.offlineErr');
+  if (r && r.error) say($('fr-add-msg'), t('friends.offlineErr'), true);
   await loadFriends();
   renderFriendsList();
   renderChat();
@@ -4312,6 +4343,7 @@ function renderChat() {
     if (!body) return;
     $('fr-input').value = '';
     const r = await api.sendFriendMessage({ uuid: f.uuid, body });
+    $('fr-input').classList.toggle('bad', Boolean(r && r.error));
     if (r && r.error) {
       $('fr-input').value = body;
       $('fr-input').placeholder = t(r.error === 'SLOW_DOWN' ? 'friends.slowDown' : 'friends.offlineErr');
@@ -4365,23 +4397,23 @@ $('fr-add').addEventListener('submit', async (e) => {
   const name = $('fr-add-input').value.trim();
   const msg = $('fr-add-msg');
   if (!state.profile) {
-    msg.textContent = t('friends.signIn');
+    say(msg, t('friends.signIn'), true);
     return;
   }
   if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
-    msg.textContent = t('friends.badNick');
+    say(msg, t('friends.badNick'), true);
     return;
   }
   const r = await api.addFriend({ name });
   if (r && !r.error) {
-    msg.textContent = t(r.state === 'friend' ? 'friends.nowFriends' : 'friends.requestSent', { name: r.name });
+    say(msg, t(r.state === 'friend' ? 'friends.nowFriends' : 'friends.requestSent', { name: r.name }));
     $('fr-add-input').value = '';
     fr.tab = 'friends';
     await loadFriends();
     renderFriendsList();
   } else {
     const code = r && r.error;
-    msg.textContent = t(code === 'NOT_FOUND' ? 'friends.notOnClient' : code === 'SELF' ? 'friends.self' : code === 'TOO_MANY' ? 'friends.tooMany' : 'friends.offlineErr');
+    say(msg, t(code === 'NOT_FOUND' ? 'friends.notOnClient' : code === 'SELF' ? 'friends.self' : code === 'TOO_MANY' ? 'friends.tooMany' : 'friends.offlineErr'), true);
   }
 });
 $('fr-card-look').addEventListener('click', () => showCardOf($('fr-add-input').value, $('fr-add-msg')));
@@ -4735,7 +4767,7 @@ function renderHelpList() {
         <span class="fr-who"><b>Creo <i class="hp-ai">AI</i></b><small>${esc(creoText().sub)}</small></span>
       </div>
       <h4 class="fr-sec">${esc(ui.myTickets)}</h4>
-      ${hp.signedOut ? `<p class="fr-empty">${esc(hp.me ? ui.error.replace('{error}', hp.listErr) : ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk, false)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
+      ${hp.signedOut ? `<p class="fr-empty${hp.me ? ' bad' : ''}">${esc(hp.me ? ui.error.replace('{error}', hp.listErr) : ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk, false)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
   } else {
     box.innerHTML = `<div class="hp-filter"><button class="fr-act${hp.staffClosed ? '' : ' ok'}" data-filter="active">${esc(ui.active)}</button><button class="fr-act${hp.staffClosed ? ' ok' : ''}" data-filter="closed">${esc(ui.closed)}</button></div>
       ${hp.staffTickets.length ? hp.staffTickets.map((tk) => ticketRow(tk, true)).join('') : `<p class="fr-empty">—</p>`}
@@ -4767,7 +4799,7 @@ $('hp-list').addEventListener('click', async (e) => {
   }
   if (e.target.id === 'hp-staff-add') {
     const r = await api.staffChange({ name: $('hp-staff-nick').value.trim() });
-    $('hp-staff-msg').textContent = r && r.ok ? `+ ${r.name}` : hpErr(r);
+    say($('hp-staff-msg'), r && r.ok ? `+ ${r.name}` : hpErr(r), !(r && r.ok));
     if (r && r.ok) loadHelpLists();
   }
 });
@@ -4814,7 +4846,7 @@ function renderHelpMain() {
   }
   const th = hp.thread;
   if (!th || th.error || !th.ticket) {
-    main.innerHTML = `<div class="fr-blank"><p>${th && th.error ? esc(hpErr(th)) : '...'}</p></div>`;
+    main.innerHTML = `<div class="fr-blank"><p${th && th.error ? ' class="bad"' : ''}>${th && th.error ? esc(hpErr(th)) : '...'}</p></div>`;
     return;
   }
   const tk = th.ticket;
@@ -4912,6 +4944,7 @@ $('hp-main').addEventListener('submit', async (e) => {
       hp.block = { banned: r.error === 'BANNED' || Boolean(r.banned), until: r.blockedUntil || 0 };
       return renderHelpMain();
     }
+    input.classList.add('bad');
     input.placeholder = hpErr(r);
     return;
   }
