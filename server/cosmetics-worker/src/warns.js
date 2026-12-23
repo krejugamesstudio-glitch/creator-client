@@ -21,9 +21,10 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     return { level, banned, blocked: banned || blockedUntil > 0, blockedUntil, reason: last ? last.reason : '' };
   }
 
+  // ms: block for exactly this long instead of the level's usual time.
   // to: jump straight to this level (staff: "kara 2 poziomu", a ban = 6). The skipped levels are stored with the same
   // time, so taking the punishment back takes all of them back.
-  async function warn(env, target, reason, by, auto, to) {
+  async function warn(env, target, reason, by, auto, to, ms) {
     const now = Date.now();
     if (auto) {
       if ((await staffOf(env, target.uuid)).staff) return null; // the staff test Creo: no warnings for them
@@ -32,8 +33,10 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     }
     const before = await state(env, target.uuid);
     if (before.banned) return before;
+    // already at the last level before a ban: a timed punishment replaces the time instead of banning
+    if (ms && before.level >= BAN_LEVEL - 1) return { ...(await state(env, target.uuid)), until: await changeLast(env, target.uuid, ms, by, reason) };
     const level = Math.max(before.level + 1, Math.min(BAN_LEVEL, Math.floor(Number(to)) || 0));
-    const until = level >= BAN_LEVEL ? 0 : now + DURATIONS[level - 1];
+    const until = level >= BAN_LEVEL ? 0 : now + (ms || DURATIONS[level - 1]);
     const add = env.DB.prepare('INSERT INTO warnings (uuid, name, level, reason, by_uuid, by_name, auto, created, until, revoked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)');
     const rows = [];
     for (let l = before.level + 1; l <= level; l++) rows.push(add.bind(target.uuid, target.name, l, clean(reason, 120), by ? by.uuid : 'creo', by ? by.name : 'Creo', auto ? 1 : 0, now, until));
@@ -49,6 +52,15 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
   async function revoke(env, row, me) {
     await env.DB.prepare('UPDATE warnings SET revoked = 1 WHERE uuid = ?1 AND created = ?2 AND by_uuid = ?3').bind(row.uuid, row.created, row.by_uuid).run();
     await notify(env, row.uuid, 'warn_revoked', 'Cofnieto ostrzezenie', `${me.name} cofnal Twoje ostrzezenie (${row.reason}).`, 0);
+  }
+  // the current punishment lasts this long from now on -> the new end (0 = there is none)
+  async function changeLast(env, uuid, ms, me, reason) {
+    const row = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 AND revoked = 0 ORDER BY id DESC LIMIT 1').bind(uuid).first();
+    if (!row) return 0;
+    const until = Date.now() + ms;
+    await env.DB.prepare('UPDATE warnings SET until = ?2, reason = ?3 WHERE uuid = ?1 AND created = ?4 AND by_uuid = ?5').bind(uuid, until, clean(reason || row.reason, 120), row.created, row.by_uuid).run();
+    await notify(env, uuid, 'warn', 'Zmieniono Twoja kare', `Creo i zgloszenia sa zablokowane do ${when(until)}.`, 0);
+    return until;
   }
   async function revokeLast(env, uuid, me) {
     const row = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 AND revoked = 0 ORDER BY id DESC LIMIT 1').bind(uuid).first();
@@ -87,5 +99,5 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     const { results } = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 ORDER BY id DESC LIMIT 30').bind(uuid).all();
     return json({ ...(await state(env, uuid)), warnings: (results || []).map(rowJson) });
   }
-  return { state, warn, revokeLast, status, staffWarn, staffUnwarn, staffWarnings };
+  return { state, warn, revokeLast, changeLast, status, staffWarn, staffUnwarn, staffWarnings };
 }
