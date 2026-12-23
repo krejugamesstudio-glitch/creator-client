@@ -15,6 +15,7 @@ const HEX32 = /^[0-9a-f]{32}$/;
 const STATRACKS = ['midas', 'glitch'];
 
 import { makeCreo } from './creo.js';
+import { makeConsult } from './consult.js';
 import { makeWarns } from './warns.js';
 import { checkProof } from './proof.js';
 import { makeAccount } from './account.js';
@@ -30,8 +31,8 @@ export default {
       if (request.method === 'GET' && url.pathname === '/api/midas') return await levels(request, url, env, ctx);
       if (request.method === 'POST' && url.pathname === '/api/statrack/report') return await reportAll(request, env);
       if (request.method === 'GET' && url.pathname === '/api/statrack') return await statracks(url, env, ctx);
-      const tk = /^\/api\/tickets\/(\d+)(?:\/(messages|claim|close|reopen))?$/.exec(url.pathname);
-      if (tk) return await ticketRoute(request, url, env, Number(tk[1]), tk[2] || '');
+      const tk = /^\/api\/tickets\/(\d+)(?:\/(messages|claim|release|close|reopen|order|confirm))?$/.exec(url.pathname);
+      if (tk) return await ticketRoute(request, url, env, ctx, Number(tk[1]), tk[2] || '');
       if (url.pathname.startsWith('/api/') && SOCIAL[`${request.method} ${url.pathname}`]) {
         return await SOCIAL[`${request.method} ${url.pathname}`](request, url, env, ctx);
       }
@@ -462,13 +463,11 @@ async function newTicket(request, url, env, ctx, me) {
     .bind(me.uuid, me.name, topic, clean(body.version, 20), now).run();
   const id = r.meta.last_row_id;
   await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, 0, ?4, ?5)').bind(id, me.uuid, me.name, text, now).run();
-  // Creo pings the owner with everything it knows about the problem
-  const owner = await ownerName(env);
-  const trail = clean(body.trail, 300);
-  const summary = `@${owner} potrzebna pomoc administracji. Gracz: ${me.name}, temat: ${TOPIC_PL[topic]}, wersja launchera: ${clean(body.version, 20) || '?'}.` +
-    (trail ? ` Z Creo sprawdzil juz: ${trail}.` : ' Gracz od razu napisal do administracji.');
-  await env.DB.prepare("INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, 'creo', 'Creo', 3, ?2, ?3)").bind(id, summary, now + 1).run();
-  await notify(env, OWNER, 'mention', `Creo oznaczyl Cie w zgloszeniu #${id}`, `${me.name}: ${text.slice(0, 120)}`, id);
+  // Creo looks after the ticket: a word to the player, and a clear report in the staff's private room (consult.js)
+  const hi = 'Mam Twoje zgloszenie i przekazalem je administracji. Zajmuje sie nim razem z nimi, wiec jesli chcesz cos dodac, napisz tutaj.';
+  await env.DB.prepare("INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, 'creo', 'Creo', 3, ?2, ?3)").bind(id, hi, now + 1).run();
+  await consult.open(env, ctx, { id, uuid: me.uuid, name: me.name, topic, version: clean(body.version, 20), status: 'open' }, text, clean(body.trail, 600));
+  await notify(env, OWNER, 'mention', `Creo: nowe zgloszenie #${id}`, `${me.name}: ${text.slice(0, 120)}`, id);
   await notifyStaff(env, 'ticket_new', `Nowe zgloszenie #${id} od ${me.name}`, text.slice(0, 140), id, [me.uuid, OWNER]);
   return json({ ok: true, id });
 }
@@ -483,7 +482,7 @@ async function staffTickets(request, url, env, ctx, me) {
   ).all();
   return json({ tickets: (results || []).map(ticketJson), ...st });
 }
-async function ticketRoute(request, url, env, id, action) {
+async function ticketRoute(request, url, env, ctx, id, action) {
   const me = await auth(request, env);
   if (!me) return json({ error: 'UNAUTHORIZED' }, 401);
   const t = await env.DB.prepare('SELECT * FROM tickets WHERE id = ?1').bind(id).first();
@@ -497,11 +496,25 @@ async function ticketRoute(request, url, env, id, action) {
   if (request.method === 'GET' && !action) {
     const { results } = await env.DB.prepare('SELECT id, sender, name, staff, body, created FROM ticket_messages WHERE ticket = ?1 ORDER BY id LIMIT 300').bind(id).all();
     // reading clears the unread mark of this side
-    await env.DB.prepare(mine ? 'UPDATE tickets SET unread_user = 0 WHERE id = ?1' : 'UPDATE tickets SET unread_staff = 0 WHERE id = ?1').bind(id).run();
-    return json({ ticket: ticketJson(t), staff: st.staff, owner: st.owner,
+    // (as=staff: the staff panel, also for the owner's own ticket)
+    const asStaff = st.staff && (!mine || url.searchParams.get('as') === 'staff');
+    if (asStaff) await consult.ensureOpen(env, ctx, t);
+    await env.DB.prepare(!asStaff ? 'UPDATE tickets SET unread_user = 0 WHERE id = ?1' : 'UPDATE tickets SET unread_staff = 0 WHERE id = ?1').bind(id).run();
+    return json({ ticket: ticketJson(t), staff: st.staff, owner: st.owner, ...(asStaff ? { orders: await consult.orders(env, id, me) } : {}),
       messages: (results || []).map((m) => ({ id: m.id, mine: m.sender === me.uuid, staff: m.staff === 1, system: m.staff === 2, creo: m.staff === 3, name: m.name, body: m.body, at: m.created })) });
   }
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
+  if (action === 'order' || action === 'confirm') { // the staff's private room with Creo
+    if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
+    return consult[action](request, env, t, me, st);
+  }
+  if (action === 'release') { // "Oddaj Creo"
+    if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
+    if (t.status !== 'claimed') return json({ error: 'NOT_CLAIMED' }, 400);
+    await env.DB.prepare("UPDATE tickets SET status = 'open', claimed_by = NULL, claimed_name = NULL, updated = ?2 WHERE id = ?1").bind(id, now).run();
+    await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, 2, ?4, ?5)').bind(id, me.uuid, me.name, 'Creo znowu zajmuje sie Twoim zgloszeniem.', now).run();
+    return json({ ok: true });
+  }
   if (action === 'claim') {
     if (!st.staff) return json({ error: 'FORBIDDEN' }, 403);
     if (t.status === 'closed') return json({ error: 'CLOSED' }, 400);
@@ -530,9 +543,14 @@ async function ticketRoute(request, url, env, id, action) {
     if (!mine && !st.owner && t.claimed_by !== me.uuid) return json({ error: 'NOT_CLAIMED' }, 403);
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM ticket_messages WHERE sender = ?1 AND created > ?2').bind(me.uuid, now - 60000).first();
     if ((recent && recent.n) >= 10) return json({ error: 'SLOW_DOWN' }, 429);
-    const staffMsg = !mine;
-    await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(id, me.uuid, me.name, staffMsg ? 1 : 0, text, now).run();
+    const staffMsg = st.staff && (!mine || body.as === 'staff');
+    const ins = await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(id, me.uuid, me.name, staffMsg ? 1 : 0, text, now).run();
     await env.DB.prepare(staffMsg ? 'UPDATE tickets SET updated = ?2, unread_user = unread_user + 1 WHERE id = ?1' : 'UPDATE tickets SET updated = ?2, unread_staff = unread_staff + 1 WHERE id = ?1').bind(id, now).run();
+    // nobody took it over: Creo answers (after this response) and asks the staff only when a decision is needed
+    if (!staffMsg && t.status === 'open') {
+      ctx.waitUntil(consult.playerWrote(env, t, me, text, ins.meta.last_row_id).catch(() => notifyStaff(env, 'ticket_reply', `${me.name} dopisal do zgloszenia #${id}`, text.slice(0, 140), id, [])));
+      return json({ ok: true, creo: true });
+    }
     if (staffMsg) await notify(env, t.uuid, 'ticket_reply', `Odpowiedz w zgloszeniu #${id}`, `${me.name}: ${text.slice(0, 120)}`, id);
     else if (t.claimed_by) await notify(env, t.claimed_by, 'ticket_reply', `${me.name} odpisal w zgloszeniu #${id}`, text.slice(0, 140), id);
     else await notifyStaff(env, 'ticket_reply', `${me.name} dopisal do zgloszenia #${id}`, text.slice(0, 140), id, me.uuid);
@@ -575,14 +593,15 @@ async function staffChange(request, url, env, ctx, me) {
 }
 
 const warns = makeWarns({ json, clean, notify, staffOf, OWNER });
-const creoAsk = makeCreo({ json, clean, hasBadWords, warns });
+const creo = makeCreo({ json, clean, hasBadWords, warns });
+const consult = makeConsult({ json, clean, censor, notify, notifyStaff, staffOf, warns, creo, TOPIC_PL, OWNER });
 
 const account = makeAccount({ json });
 
 const SOCIAL = {
   'GET /api/account': need(account.get),
   'PUT /api/account': need(account.put),
-  'POST /api/creo': need(creoAsk),
+  'POST /api/creo': need(creo.ask),
   'GET /api/me/status': need(warns.status),
   'POST /api/staff/warn': need(warns.staffWarn),
   'POST /api/staff/unwarn': need(warns.staffUnwarn),

@@ -20,7 +20,9 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     return { level, banned, blocked: banned || blockedUntil > 0, blockedUntil, reason: last ? last.reason : '' };
   }
 
-  async function warn(env, target, reason, by, auto) {
+  // to: jump straight to this level (staff: "kara 2 poziomu", a ban = 6). The skipped levels are stored with the same
+  // time, so taking the punishment back takes all of them back.
+  async function warn(env, target, reason, by, auto, to) {
     const now = Date.now();
     if (auto) {
       const recent = await env.DB.prepare('SELECT 1 AS x FROM warnings WHERE uuid = ?1 AND auto = 1 AND revoked = 0 AND created > ?2').bind(target.uuid, now - 10 * 60000).first();
@@ -28,14 +30,27 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     }
     const before = await state(env, target.uuid);
     if (before.banned) return before;
-    const level = before.level + 1;
+    const level = Math.max(before.level + 1, Math.min(BAN_LEVEL, Math.floor(Number(to)) || 0));
     const until = level >= BAN_LEVEL ? 0 : now + DURATIONS[level - 1];
-    await env.DB.prepare('INSERT INTO warnings (uuid, name, level, reason, by_uuid, by_name, auto, created, until, revoked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)')
-      .bind(target.uuid, target.name, level, clean(reason, 120), by ? by.uuid : 'creo', by ? by.name : 'Creo', auto ? 1 : 0, now, until).run();
+    const add = env.DB.prepare('INSERT INTO warnings (uuid, name, level, reason, by_uuid, by_name, auto, created, until, revoked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0)');
+    const rows = [];
+    for (let l = before.level + 1; l <= level; l++) rows.push(add.bind(target.uuid, target.name, l, clean(reason, 120), by ? by.uuid : 'creo', by ? by.name : 'Creo', auto ? 1 : 0, now, until));
+    await env.DB.batch(rows);
     const text = level >= BAN_LEVEL ? `Stala blokada Creator Client. Powod: ${reason}` : `Powod: ${reason}. Creo i zgloszenia sa zablokowane do ${when(until)}.`;
     await notify(env, target.uuid, 'warn', `Ostrzezenie ${level}/${BAN_LEVEL}`, text, 0);
     if (level >= BAN_LEVEL && target.uuid !== OWNER) await notify(env, OWNER, 'warn', `${target.name} dostal stala blokade`, `Powod: ${reason}`, 0);
     return { level, until, reason: clean(reason, 120), banned: level >= BAN_LEVEL, blocked: true, blockedUntil: until };
+  }
+
+  // takes back one punishment (all the levels it added)
+  async function revoke(env, row, me) {
+    await env.DB.prepare('UPDATE warnings SET revoked = 1 WHERE uuid = ?1 AND created = ?2 AND by_uuid = ?3').bind(row.uuid, row.created, row.by_uuid).run();
+    await notify(env, row.uuid, 'warn_revoked', 'Cofnieto ostrzezenie', `${me.name} cofnal Twoje ostrzezenie (${row.reason}).`, 0);
+  }
+  async function revokeLast(env, uuid, me) {
+    const row = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 AND revoked = 0 ORDER BY id DESC LIMIT 1').bind(uuid).first();
+    if (row) await revoke(env, row, me);
+    return Boolean(row);
   }
 
   async function status(request, url, env, ctx, me) {
@@ -60,8 +75,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     const body = await request.json().catch(() => ({}));
     const row = await env.DB.prepare('SELECT * FROM warnings WHERE id = ?1').bind(Math.floor(Number(body.id)) || 0).first();
     if (!row || row.revoked) return json({ error: 'NOT_FOUND' }, 404);
-    await env.DB.prepare('UPDATE warnings SET revoked = 1 WHERE id = ?1').bind(row.id).run();
-    await notify(env, row.uuid, 'warn_revoked', 'Cofnieto ostrzezenie', `${me.name} cofnal Twoje ostrzezenie (${row.reason}).`, 0);
+    await revoke(env, row, me);
     return json({ ok: true });
   }
   async function staffWarnings(request, url, env, ctx, me) {
@@ -70,5 +84,5 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     const { results } = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 ORDER BY id DESC LIMIT 30').bind(uuid).all();
     return json({ ...(await state(env, uuid)), warnings: (results || []).map(rowJson) });
   }
-  return { state, warn, status, staffWarn, staffUnwarn, staffWarnings };
+  return { state, warn, revokeLast, status, staffWarn, staffUnwarn, staffWarnings };
 }

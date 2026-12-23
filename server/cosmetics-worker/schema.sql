@@ -50,3 +50,8 @@ CREATE INDEX IF NOT EXISTS warnings_uuid ON warnings (uuid, id);
 
 -- the Creator Client account: platforms, settings, wardrobe and profiles on every computer (0.15.54+)
 CREATE TABLE IF NOT EXISTS accounts (uuid TEXT PRIMARY KEY, data TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 1, updated INTEGER NOT NULL);
+
+-- the staff's private room with Creo in each ticket; the player never gets these rows (0.15.57+)
+CREATE TABLE IF NOT EXISTS ticket_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket INTEGER NOT NULL, sender TEXT NOT NULL, name TEXT NOT NULL,
+  kind TEXT NOT NULL, body TEXT NOT NULL, action TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ticket_orders_t ON ticket_orders (ticket, id);
