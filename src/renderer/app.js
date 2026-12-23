@@ -5187,7 +5187,8 @@ function creoMenu(first) {
 }
 // "zamknij ticket" in the chat with Creo: closes the open ticket (asks which when there are more), or ends the chat
 const creoWantsClose = (text) => /(^|(?<!nie) )(zamknij(cie)?|zakoncz|skoncz|close|end) (\S+ ){0,2}(tic?k\S*|zglosz\S*|rozmow\S*|spraw\S*|czat\S*|chat)( |$)/.test(creoNorm(text));
-async function creoCloseTicket(ids) {
+// ask: the player did not say it outright (the AI guessed), so never close an open ticket without a click
+async function creoCloseTicket(ids, ask) {
   const c = creoText();
   hp.mode = 'menu';
   if (!ids) {
@@ -5198,7 +5199,7 @@ async function creoCloseTicket(ids) {
     hp.typing = false;
     if (r && !r.error) hp.tickets = r.tickets || [];
     const open = hp.tickets.filter((tk) => tk.status !== 'closed');
-    if (open.length > 1) return creoSay(c.closeWhich, [...open.slice(0, 5).map((tk) => [`#${tk.id} ${topicName(tk.topic)}`, `close:${tk.id}`]), [c.ui.closeAll, `close:${open.map((tk) => tk.id).join(',')}`], [c.ui.back, 'menu']]);
+    if (open.length > 1 || (ask && open.length)) return creoSay(open.length > 1 ? c.closeWhich : c.closeSure, [...open.slice(0, 5).map((tk) => [`#${tk.id} ${topicName(tk.topic)}`, `close:${tk.id}`]), ...(open.length > 1 ? [[c.ui.closeAll, `close:${open.map((tk) => tk.id).join(',')}`]] : []), [c.ui.back, 'menu']]);
     if (!open.length) return creoSay(c.closeNone, [[c.ui.newChat, 'restart']]);
     ids = [open[0].id];
   }
@@ -5322,7 +5323,7 @@ async function creoAI(topic) {
   }
   if (r.close) {
     paintCreo();
-    creoCloseTicket();
+    creoCloseTicket(null, true);
     return true;
   }
   hp.trail = [hp.log.filter((m) => m.me).slice(-5).map((m) => m.text.slice(0, 110)).join(' / ')]; // Creo sums it up for the staff
