@@ -2173,9 +2173,12 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.53', date: '2026-12-23', cat: 'fixes',
+    text: { pl: 'Samouczek pokazuje Szafke i Posiadane bez zakladania kosmetyku, bo nie kazdy go ma na start.',
+      en: 'The tutorial shows the Wardrobe and Owned without putting on a cosmetic, because not everyone has one at the start.' } },
   { ver: '0.15.52', date: '2026-12-23', cat: 'look',
-    text: { pl: 'Nowy samouczek: sam wchodzisz do Szafki, zakladasz chibi, a na koniec odpalasz gre.',
-      en: 'New tutorial: you open the Wardrobe yourself, put on the chibi and start the game at the end.' } },
+    text: { pl: 'Nowy samouczek: sam wchodzisz do Szafki, a na koniec odpalasz gre.',
+      en: 'New tutorial: you open the Wardrobe yourself and start the game at the end.' } },
   { ver: '0.15.52', date: '2026-12-23', cat: 'game',
     text: { pl: 'Gra rusza tylko na najnowszej wersji klienta, a aktualizacje instaluja sie same (mozna to wylaczyc w Ustawieniach i aktualizowac recznie).',
       en: 'The game starts only on the newest client version, and updates install by themselves (you can turn that off in Settings and update by hand).' } },
@@ -4372,27 +4375,18 @@ api.onSocialPoke(() => {
 
 // ---------- first start: a tutorial done by hand (can be skipped; Settings can show it again) ----------
 // Steps with act: the player has to click the lit thing (other clicks are blocked) and the tutorial moves on by itself.
-// ready(): the step can be done now; when it cannot (e.g. the chibi is already on) it only explains, with "Dalej".
-const chibiOn = () => wornPet() === 'chibi';
+// ready(): the step can be done now; when it cannot (e.g. the game already runs) it only explains, with "Gotowe".
+// Only things everybody has: no step may need a cosmetic (the chibi is an event item).
 const TOUR = [
   { key: 'hello', view: 'home' },
   { key: 'wardrobe', view: 'home', target: '.navbtn[data-view="skin"]', act: true },
   { key: 'cosmetics', view: 'skin', target: '.wr-cat[data-wcat="cosmetics"]', act: true, prepare: () => { wr.sub = null; } },
-  { key: 'pick', view: 'skin', target: '#wr-items [data-item="chibi"]', act: true, prepare: () => tourCosmetics(null) },
-  { key: 'wear', view: 'skin', target: '#wr-buy-btn', act: true, prepare: () => tourCosmetics('chibi'), ready: () => !chibiOn(), done: chibiOn },
+  { key: 'owned', view: 'skin', target: '.wr-cat[data-wcat="outfits"]', act: true },
   { key: 'home', view: 'skin', target: '.navbtn[data-view="home"]', act: true },
   { key: 'profile', view: 'home', target: '#profile-select' },
   { key: 'play', view: 'home', target: '#btn-play', act: true, ready: () => playMode() === 'idle' },
 ];
 const tour = { step: -1, act: false, clicked: false, timer: 0 };
-// the cosmetics page with this item chosen (also when coming back a step)
-function tourCosmetics(item) {
-  if (wr.cat === 'cosmetics' && !wr.sub && wr.item === item) return;
-  wr.cat = 'cosmetics';
-  wr.sub = null;
-  wr.item = item;
-  renderWardrobe();
-}
 const tourTarget = () => {
   const s = TOUR[tour.step];
   const el = s && s.target ? document.querySelector(s.target) : null;
@@ -4457,7 +4451,7 @@ function tourNext() {
 function tourTick() {
   if (tour.step < 0) return;
   const s = TOUR[tour.step];
-  if (tour.act && (s.done ? s.done() : tour.clicked)) tourNext();
+  if (tour.act && tour.clicked) tourNext();
   else tourPlace();
 }
 function tourGo(i) {
