@@ -80,6 +80,7 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession }) {
     // help tickets (Pomoc), staff panel and the bell
     tickets: () => call('GET', '/api/tickets'),
     newTicket: (topic, body, version, trail) => call('POST', '/api/tickets', { topic: String(topic || 'other'), body: String(body || '').slice(0, 1500), version, trail: String(trail || '').slice(0, 600) }),
+    hideTickets: (id) => call('POST', '/api/tickets/hide', { id: Math.floor(Number(id)) || 0 }), // 0 = all closed ones
     // as 'staff': the staff panel's view (also for your own ticket), with the private room (orders) that the player never gets
     ticket: (id, as) => call('GET', `/api/tickets/${Math.floor(Number(id)) || 0}${as === 'staff' ? '?as=staff' : ''}`),
     ticketAction: (id, action, p = {}) => {

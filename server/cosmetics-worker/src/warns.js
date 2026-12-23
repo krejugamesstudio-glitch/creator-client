@@ -2,6 +2,7 @@
 // 1st: 1 hour, 2nd: 1 day, 3rd: 1 week, 4th: 1 month, 5th: 6 months without Creo and tickets; 6th: permanent ban from Creator Client.
 // Staff give them from a ticket; Creo gives one by itself for an attempt to get around its rules (at most one per 10 minutes).
 // Staff can take a warning back (the filter can be wrong, and players are often kids).
+import { left } from './consult.js';
 const HOUR = 3600000;
 const DURATIONS = [HOUR, 24 * HOUR, 7 * 24 * HOUR, 30 * 24 * HOUR, 182 * 24 * HOUR];
 export const BAN_LEVEL = 6;
@@ -10,6 +11,15 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
   const when = (ms) => new Date(ms).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const rowJson = (r) => ({ id: r.id, level: r.level, reason: r.reason, by: r.auto ? 'Creo' : r.by_name, auto: Boolean(r.auto), created: r.created, until: r.until, revoked: Boolean(r.revoked) });
 
+  // a line in the player's ticket, like "Monaszi zajmuje sie Twoim zgloszeniem" (staff 4 = a punishment, red; 5 = taken back, green)
+  async function announce(env, uuid, me, tone, line) {
+    const { results } = await env.DB.prepare("SELECT id, status FROM tickets WHERE uuid = ?1 ORDER BY status = 'closed', updated DESC LIMIT 5").bind(uuid).all();
+    const list = results || [];
+    const open = list.filter((t) => t.status !== 'closed');
+    for (const t of open.length ? open : list.slice(0, 1)) {
+      await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(t.id, me.uuid, me.name, tone, line, Date.now()).run();
+    }
+  }
   async function state(env, uuid) {
     if (uuid === OWNER) return { level: 0, banned: false, blocked: false, blockedUntil: 0, reason: '' }; // the owner cannot lock himself out
     const { results } = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 AND revoked = 0 ORDER BY id').bind(uuid).all();
@@ -18,7 +28,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     const level = list.length;
     const banned = level >= BAN_LEVEL;
     const blockedUntil = banned ? 0 : last && last.until > Date.now() ? last.until : 0;
-    return { level, banned, blocked: banned || blockedUntil > 0, blockedUntil, reason: last ? last.reason : '' };
+    return { level, banned, blocked: banned || blockedUntil > 0, blockedUntil, reason: last ? last.reason : '', auto: Boolean(last && last.auto) };
   }
 
   // ms: block for exactly this long instead of the level's usual time.
@@ -41,6 +51,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     const rows = [];
     for (let l = before.level + 1; l <= level; l++) rows.push(add.bind(target.uuid, target.name, l, clean(reason, 120), by ? by.uuid : 'creo', by ? by.name : 'Creo', auto ? 1 : 0, now, until));
     await env.DB.batch(rows);
+    if (by) await announce(env, target.uuid, by, 4, level >= BAN_LEVEL ? `${by.name} zbanowal gracza ${target.name} na stale. Powod: ${clean(reason, 120)}` : `${by.name} dal kare graczowi ${target.name}: ${left(until)} (ostrzezenie ${level}/${BAN_LEVEL}). Powod: ${clean(reason, 120)}`);
     const text = level >= BAN_LEVEL ? `Stala blokada Creator Client. Powod: ${reason}` : `Powod: ${reason}. Creo i zgloszenia sa zablokowane do ${when(until)}.`;
     await notify(env, target.uuid, 'warn', `Ostrzezenie ${level}/${BAN_LEVEL}`, text, 0);
     // the owner hears about every punishment given by someone else from the staff (Creo's own ones come with a ticket)
@@ -51,6 +62,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
   // takes back one punishment (all the levels it added)
   async function revoke(env, row, me) {
     await env.DB.prepare('UPDATE warnings SET revoked = 1 WHERE uuid = ?1 AND created = ?2 AND by_uuid = ?3').bind(row.uuid, row.created, row.by_uuid).run();
+    await announce(env, row.uuid, me, 5, row.level >= BAN_LEVEL ? `${me.name} cofnal bana gracza ${row.name}.` : `${me.name} cofnal kare gracza ${row.name}.`);
     await notify(env, row.uuid, 'warn_revoked', 'Cofnieto ostrzezenie', `${me.name} cofnal Twoje ostrzezenie (${row.reason}).`, 0);
   }
   // the current punishment lasts this long from now on -> the new end (0 = there is none)
@@ -59,6 +71,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     if (!row) return 0;
     const until = Date.now() + ms;
     await env.DB.prepare('UPDATE warnings SET until = ?2, reason = ?3 WHERE uuid = ?1 AND created = ?4 AND by_uuid = ?5').bind(uuid, until, clean(reason || row.reason, 120), row.created, row.by_uuid).run();
+    await announce(env, uuid, me, 4, `${me.name} zmienil kare gracza ${row.name}: ${left(until)} od teraz.`);
     await notify(env, uuid, 'warn', 'Zmieniono Twoja kare', `Creo i zgloszenia sa zablokowane do ${when(until)}.`, 0);
     return until;
   }

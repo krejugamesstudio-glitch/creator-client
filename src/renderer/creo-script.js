@@ -8,6 +8,7 @@
 
 const pl = {
   ui: {
+    hideOne: 'Usun z historii', hideAll: 'Usun zamkniete', closeAll: 'Zamknij wszystkie',
     people: 'Osoby', peopleHint: 'Osoby z tej listy maja zakladke Administracja: odpowiadaja na zgloszenia i moga dawac ostrzezenia.', noPeople: 'Nikogo jeszcze nie dodano.', pickTicket: 'Wybierz zgloszenie z listy.', noActive: 'Brak zgloszen. Nowe pojawia sie tutaj same.', noClosed: 'Brak zamknietych zgloszen.', byCreo: 'Prowadzi Creo', chatRow: 'Czat z Creo', myTickets: 'Moje zgloszenia', noTickets: 'Nie masz jeszcze zgloszen.',
     typing: 'Creo pisze', placeholder: 'Napisz do Creo...', placeholderDetails: 'Opisz problem i wklej blad...', send: 'Wyslij',
     active: 'Aktywne', closed: 'Zamkniete', staffList: 'Osoby w administracji', addStaff: 'Dodaj', staffNick: 'Nick gracza', remove: 'Usun',
@@ -15,12 +16,17 @@ const pl = {
     claim: 'Przejmij', release: 'Oddaj Creo', roomCreo: 'Creo (tylko administracja)', roomPlayer: 'Rozmowa z graczem', orderHint: 'Wydaj polecenie Creo...', orderClaimed: 'Prowadzisz to zgloszenie. Oddaj je Creo, zeby wydawac polecenia.',
     wrote: '{name} napisal', creoSent: 'Creo odpisal graczowi', creoReport: 'Creo · raport', confirm: 'Potwierdz', cancel: 'Anuluj', confirmed: 'Potwierdzone', cancelled: 'Anulowane', close: 'Zamknij', reopen: 'Otworz ponownie', reply: 'Napisz odpowiedz...', closedInfo: 'Zgloszenie jest zamkniete.',
     claimFirst: 'Kliknij Przejmij, zeby pisac samemu.', notifications: 'Powiadomienia', noNotifications: 'Brak powiadomien.',
-    signIn: 'Zaloguj sie, zeby widziec zgloszenia.', ticketBtn: 'Wyslij zgloszenie', warnLine: 'Ostrzezenie {level}/6: {reason}.', blockedLine: 'Pisanie do Creo i zgloszenia sa zablokowane do {until}.', bannedTitle: 'Konto zablokowane', bannedText: 'Twoje konto dostalo 6. ostrzezenie i ma stala blokade w Creator Client.', bannedReason: 'Ostatni powod: {reason}', warnBtn: 'Ostrzez', warnReason: 'Powod ostrzezenia', warnsOf: 'Ostrzezenia gracza: {n}/6', revoke: 'Cofnij', helped: 'Pomoglo', stillBad: 'Nadal mam problem', topicsBtn: 'Tematy', error: 'Nie udalo sie ({error}).', newChat: 'Nowa rozmowa', back: 'Wroc',
+    signIn: 'Zaloguj sie, zeby widziec zgloszenia.', ticketBtn: 'Wyslij zgloszenie', warnLine: 'Ostrzezenie {level}/6: {reason}.', blockedLine: 'Pisanie do Creo i zgloszenia sa zablokowane do {until}.', bannedTitle: 'Konto zablokowane', bannedText: 'Twoje konto dostalo 6. ostrzezenie i ma stala blokade w Creator Client.', bannedReason: 'Ostatni powod: {reason}', warnBtn: 'Ostrzez', warnReason: 'Powod ostrzezenia', warnsOf: 'Ostrzezenia gracza: {n}/6', revoke: 'Cofnij', sure: 'Na pewno?', helped: 'Pomoglo', stillBad: 'Nadal mam problem', topicsBtn: 'Tematy', error: 'Nie udalo sie ({error}).', newChat: 'Nowa rozmowa', back: 'Wroc',
     topicNames: { warn: 'Ostrzezenie', bug: 'Blad', collab: 'Wspolpraca', player: 'Zgloszenie gracza', idea: 'Pomysl', other: 'Inna sprawa' }, contactStaff: 'Napisz do administracji',
   },
   sub: 'Twoj wirtualny asystent',
   hello: ['Czesc{name}! Jestem Creo, Twoj wirtualny asystent AI w Creator Client.', 'Napisz, w czym moge pomoc: problem z launcherem, pytanie albo sprawa do administracji. Jako AI moge sie czasem pomylic, a w sprawach zamowien i zwrotow zawsze decyduje administracja.'],
   menuAgain: ['W czym jeszcze moge pomoc?'],
+  closeSure: ['Zamknac Twoje otwarte zgloszenie?'],
+  closeWhich: ['Masz kilka otwartych zgloszen. Ktore zamknac?'],
+  closeNone: ['Nie masz zadnych otwartych zgloszen, wiec koncze te rozmowe. Milej gry!'],
+  closeDone: ['Zamkniete: {id}. Mozesz je usunac z listy przyciskiem X.'],
+  closeFail: ['Nie udalo mi sie zamknac zgloszenia. Sprawdz internet i sprobuj ponownie.'],
   solved: ['Super, ciesze sie, ze dziala! Jesli cos jeszcze sie pojawi, jestem tutaj.'],
   unknown: ['Hmm, nie jestem pewien, czy dobrze rozumiem.', 'Napisz to innymi slowami albo przekaz sprawe administracji, a ktos sie tym zajmie.'],
   askDetails: ['Opisz dokladnie swoja sprawe. Jesli to blad: kiedy wystepuje, co juz probowales i jaki widzisz komunikat (mozesz go wkleic).', 'Wysle to do administracji razem z Twoim nickiem i wersja launchera.'],
@@ -160,6 +166,7 @@ const pl = {
 
 const en = {
   ui: {
+    hideOne: 'Remove from history', hideAll: 'Remove closed', closeAll: 'Close all',
     people: 'People', peopleHint: 'People on this list have the Staff tab: they answer tickets and can give warnings.', noPeople: 'Nobody added yet.', pickTicket: 'Pick a ticket from the list.', noActive: 'No tickets. New ones show up here by themselves.', noClosed: 'No closed tickets.', byCreo: 'Handled by Creo', chatRow: 'Chat with Creo', myTickets: 'My tickets', noTickets: 'You have no tickets yet.',
     typing: 'Creo is typing', placeholder: 'Write to Creo...', placeholderDetails: 'Describe the problem and paste the error...', send: 'Send',
     active: 'Active', closed: 'Closed', staffList: 'Staff members', addStaff: 'Add', staffNick: 'Player nick', remove: 'Remove',
@@ -167,12 +174,17 @@ const en = {
     claim: 'Take over', release: 'Give back to Creo', roomCreo: 'Creo (staff only)', roomPlayer: 'Chat with the player', orderHint: 'Give Creo an order...', orderClaimed: 'You are handling this ticket. Give it back to Creo to give orders.',
     wrote: '{name} wrote', creoSent: 'Creo answered the player', creoReport: 'Creo · report', confirm: 'Confirm', cancel: 'Cancel', confirmed: 'Confirmed', cancelled: 'Cancelled', close: 'Close', reopen: 'Reopen', reply: 'Write a reply...', closedInfo: 'This ticket is closed.',
     claimFirst: 'Click Take over to write yourself.', notifications: 'Notifications', noNotifications: 'No notifications.',
-    signIn: 'Sign in to see your tickets.', ticketBtn: 'Send a ticket', warnLine: 'Warning {level}/6: {reason}.', blockedLine: 'Writing to Creo and tickets are blocked until {until}.', bannedTitle: 'Account banned', bannedText: 'Your account got its 6th warning and is permanently banned from Creator Client.', bannedReason: 'Last reason: {reason}', warnBtn: 'Warn', warnReason: 'Reason for the warning', warnsOf: 'Player warnings: {n}/6', revoke: 'Revoke', helped: 'That helped', stillBad: 'Still a problem', topicsBtn: 'Topics', error: 'Something went wrong ({error}).', newChat: 'New chat', back: 'Back',
+    signIn: 'Sign in to see your tickets.', ticketBtn: 'Send a ticket', warnLine: 'Warning {level}/6: {reason}.', blockedLine: 'Writing to Creo and tickets are blocked until {until}.', bannedTitle: 'Account banned', bannedText: 'Your account got its 6th warning and is permanently banned from Creator Client.', bannedReason: 'Last reason: {reason}', warnBtn: 'Warn', warnReason: 'Reason for the warning', warnsOf: 'Player warnings: {n}/6', revoke: 'Revoke', sure: 'Sure?', helped: 'That helped', stillBad: 'Still a problem', topicsBtn: 'Topics', error: 'Something went wrong ({error}).', newChat: 'New chat', back: 'Back',
     topicNames: { warn: 'Warning', bug: 'Bug', collab: 'Collaboration', player: 'Player report', idea: 'Idea', other: 'Other' }, contactStaff: 'Contact the staff',
   },
   sub: 'Your virtual assistant',
   hello: ['Hi{name}! I am Creo, your virtual AI assistant in Creator Client.', 'Tell me how I can help: a launcher problem, a question or something for the staff. As an AI I can sometimes be wrong, and orders and refunds are always decided by the staff.'],
   menuAgain: ['What else can I help with?'],
+  closeSure: ['Should I close your open ticket?'],
+  closeWhich: ['You have several open tickets. Which one should I close?'],
+  closeNone: ['You have no open tickets, so I am ending this chat. Have fun!'],
+  closeDone: ['Closed: {id}. You can remove it from the list with the X button.'],
+  closeFail: ['I could not close the ticket. Check your internet and try again.'],
   solved: ['Great, glad it works! If anything else comes up, I am here.'],
   unknown: ['Hmm, I am not sure I understand.', 'Say it in other words, or pass it to the staff and someone will look at it.'],
   askDetails: ['Describe your case exactly. If it is a bug: when it happens, what you tried and what message you see (you can paste it).', 'I will send it to the staff with your nick and launcher version.'],

@@ -29,7 +29,8 @@ CREATE INDEX IF NOT EXISTS messages_to ON messages (receiver, read);
 
 -- help tickets, staff, notifications (0.15.43+)
 CREATE TABLE IF NOT EXISTS tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL, name TEXT NOT NULL, topic TEXT NOT NULL, status TEXT NOT NULL,
-  claimed_by TEXT, claimed_name TEXT, version TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL, unread_user INTEGER NOT NULL DEFAULT 0, unread_staff INTEGER NOT NULL DEFAULT 0);
+  claimed_by TEXT, claimed_name TEXT, version TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL, unread_user INTEGER NOT NULL DEFAULT 0, unread_staff INTEGER NOT NULL DEFAULT 0,
+  hidden_user INTEGER NOT NULL DEFAULT 0); -- hidden_user: the player removed this closed ticket from their own list
 CREATE INDEX IF NOT EXISTS tickets_uuid ON tickets (uuid, updated);
 CREATE INDEX IF NOT EXISTS tickets_status ON tickets (status, updated);
 CREATE TABLE IF NOT EXISTS ticket_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket INTEGER NOT NULL, sender TEXT NOT NULL, name TEXT NOT NULL, staff INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, created INTEGER NOT NULL);

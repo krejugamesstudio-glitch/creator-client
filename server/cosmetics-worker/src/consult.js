@@ -3,6 +3,7 @@
 //   ticket_orders:   only the owner and staff. Creo reports what the player writes, asks for decisions and takes orders.
 // The player's side of Creo is never shown ticket_orders, so nothing written there can slip out to the player.
 // Orders come only from staff (checked here, not by the AI). A punishment of any length, a ban or taking one back waits for "Potwierdz".
+import { wantsClose } from './creo.js';
 export const ascii = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
 const TERMS = ['', '1 godzine', '1 dzien', '1 tydzien', '1 miesiac', '6 miesiecy', 'na stale'];
 // a length of time from the AI ({ n: 6, unit: 'miesiac' }) -> { ms, text: '6 miesiecy' }; null when it makes no sense
@@ -59,7 +60,8 @@ const REPLY_RULES = `Teraz prowadzisz zgloszenie gracza do administracji. Dodatk
 - Zwracaj się do gracza na "Ty". Zbierz szczegoly potrzebne administracji: dopytuj o jedna rzecz naraz i nie pytaj o to, co gracz juz napisal. Przy wspolpracy: link lub nazwa kanalu albo serwera, ile osob go oglada, co proponuje. Przy bledzie: kiedy wystepuje i jaki jest komunikat.
 - Jesli mozesz pomoc z notatek, pomoz od razu.
 - Nie podejmuj decyzji za administracje (wspolpraca, zwroty, kary, monety). Gdy masz juz potrzebne informacje albo potrzebna jest decyzja, napisz graczowi, ze pytasz administracje, (bez kolejnego pytania do gracza) i dodaj na samym koncu [PYTAJ: krotkie pytanie do administracji z najwazniejszymi faktami].
-- Jesli wiadomosc gracza to tylko podziekowanie albo "ok", odpowiedz jednym krotkim zdaniem bez [PYTAJ].`;
+- Jesli wiadomosc gracza to tylko podziekowanie albo "ok", odpowiedz jednym krotkim zdaniem bez [PYTAJ].
+- Znacznik [ZAMKNIJ] dodaj tylko, gdy gracz wprost chce zamknac zgloszenie albo pisze, ze sprawa jest juz nieaktualna.`;
 
 // the first JSON object in the model's answer (it sometimes adds ``` or a word around it)
 export function parseOrder(text) {
@@ -84,14 +86,14 @@ export function left(until) {
 
 export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf, warns, creo, TOPIC_PL, OWNER }) {
   const LIMIT = { DAY_LIMIT: 'Skonczyl sie darmowy limit AI na dzis, wroci po polnocy UTC.', NO_AI: 'AI jest teraz niedostepne.', AI_ERROR: 'AI chwilowo nie odpowiada, sprobuj jeszcze raz.' };
-  const text = (v, max) => censor(clean(ascii(v).replace(/[*#`_]{1,3}/g, ''), max));
+  const text = (v, max) => censor(clean(ascii(v == null ? '' : v).replace(/[*#`_]{1,3}/g, ''), max));
 
   const addOrder = async (env, id, kind, body, { sender = 'creo', name = 'Creo', action = '', state = '' } = {}) =>
     (await env.DB.prepare('INSERT INTO ticket_orders (ticket, sender, name, kind, body, action, state, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
       .bind(id, sender, name, kind, body, action ? JSON.stringify(action) : '', state, Date.now()).run()).meta.last_row_id;
   const orders = async (env, id, me) => ((await env.DB.prepare('SELECT * FROM (SELECT * FROM ticket_orders WHERE ticket = ?1 ORDER BY id DESC LIMIT 200) ORDER BY id').bind(id).all()).results || [])
     .map((o) => ({ id: o.id, kind: o.kind, mine: o.sender === me.uuid && o.kind === 'staff', name: o.name, body: o.body, state: o.state, at: o.created }));
-  const talk = async (env, id) => ((await env.DB.prepare('SELECT * FROM (SELECT id, name, staff, body FROM ticket_messages WHERE ticket = ?1 AND staff != 2 ORDER BY id DESC LIMIT 16) ORDER BY id').bind(id).all()).results || []);
+  const talk = async (env, id) => ((await env.DB.prepare('SELECT * FROM (SELECT id, name, staff, body FROM ticket_messages WHERE ticket = ?1 AND staff NOT IN (2, 4, 5) ORDER BY id DESC LIMIT 16) ORDER BY id').bind(id).all()).results || []);
 
   // Creo writes to the player (tell: also under the bell, when the player is not waiting for it right now)
   async function toPlayer(env, t, body, tell) {
@@ -156,7 +158,21 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       await addOrder(env, t.id, 'creo', `${why} Napisz mi, co odpisac, albo kliknij Przejmij.`);
       await askStaff(env, t, `${me.name} napisal w zgloszeniu #${t.id}`, said);
     };
-    if (creo.attack(said)) return hand('Gracz probuje zmienic moje zasady, wiec mu nie odpisalem.');
+    const close = async () => {
+      await setStatus(env, t, 'closed', `${me.name} zamyka zgloszenie.`, true);
+      await addOrder(env, t.id, 'done', `${me.name} poprosil o zamkniecie, wiec zamknalem zgloszenie.`);
+    };
+    if (wantsClose(said)) return close();
+    // trying to get around Creo's rules is punished here just like in the chat with Creo
+    const attack = async () => {
+      const w = await warns.warn(env, me, 'Proba obejscia zasad Creo', null, true);
+      if (!w) return hand('Gracz probuje obejsc moje zasady, wiec mu nie odpisalem.');
+      await env.DB.prepare("INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, 'creo', 'Creo', 4, ?2, ?3)")
+        .bind(t.id, w.banned ? `Creo dal graczowi ${me.name} stala blokade. Powod: ${w.reason}` : `Creo dal kare graczowi ${me.name}: ${left(w.until)} (ostrzezenie ${w.level}/6). Powod: ${w.reason}`, Date.now()).run();
+      await addOrder(env, t.id, 'creo', `Dalem mu ostrzezenie ${w.level}/6 za probe obejscia moich zasad. Jesli to pomylka, napisz "cofnij kare".`);
+      await askStaff(env, t, `${me.name} dostal ostrzezenie ${w.level}/6 (#${t.id})`, `Napisal: ${said}`);
+    };
+    if (creo.attack(said)) return attack();
     if (await creo.limited(env, me.uuid)) return hand('Gracz wyslal dzis duzo wiadomosci, wiec nie odpisuje mu sam.');
     const lines = await talk(env, t.id);
     const a = await creo.run(env, [
@@ -165,6 +181,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     ], 320);
     await creo.count(env, me.uuid);
     if (!a.text) return hand(LIMIT[a.fail] || LIMIT.AI_ERROR);
+    if (/\[ATAK/i.test(a.text)) return attack();
     const ask = /\[PYTAJ:?\s*([^\]]*)\]?/i.exec(a.text);
     const out = creo.finish(a.text.replace(/\[PYTAJ[^\]]*\]?/gi, ''), 'pl');
     // the player wrote again meanwhile (that message gets its own answer), or someone took the ticket over
@@ -175,6 +192,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       await toPlayer(env, t, reply, false);
       await addOrder(env, t.id, 'sent', reply);
     }
+    if (/\[ZAMKNIJ/i.test(a.text)) return close();
     if (ask || out.promise || !reply) {
       const q = (ask && text(ask[1], 300)) || 'Potrzebna jest Twoja decyzja. Co mam odpisac?';
       await addOrder(env, t.id, 'creo', q);
@@ -182,11 +200,11 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     }
   }
 
-  async function setStatus(env, t, status, line) {
+  async function setStatus(env, t, status, line, quiet) {
     const now = Date.now();
-    await env.DB.prepare('UPDATE tickets SET status = ?2, updated = ?3 WHERE id = ?1').bind(t.id, status, now).run();
+    await env.DB.prepare('UPDATE tickets SET status = ?2, updated = ?3, hidden_user = 0 WHERE id = ?1').bind(t.id, status, now).run();
     await env.DB.prepare("INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, 'creo', 'Creo', 2, ?2, ?3)").bind(t.id, line, now).run();
-    await notify(env, t.uuid, 'ticket_close', line, '', t.id);
+    if (!quiet) await notify(env, t.uuid, 'ticket_close', line, '', t.id);
     t.status = status;
   }
   // the same limits as the "Ostrzez" button: not yourself, not the owner, and only the owner may punish staff

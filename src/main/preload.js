@@ -98,6 +98,7 @@ contextBridge.exposeInMainWorld('launcher', {
   onSocialUpdate: listen('social:update'),
   tickets: invoke('tickets:list'),
   createTicket: invoke('tickets:create'),
+  hideTickets: invoke('tickets:hide'),
   ticket: invoke('tickets:get'),
   ticketAction: invoke('tickets:action'),
   staffTickets: invoke('tickets:staff'),
