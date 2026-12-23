@@ -53,6 +53,7 @@
               <button class="htab on" data-htab="home" data-i18n="tabs.play"></button>
               <button class="htab" data-htab="news" data-i18n="tabs.news"></button>
               <button class="htab" data-htab="help" data-i18n="tabs.help"></button>
+              <button class="htab staff" id="htab-staff" data-htab="staff" data-i18n="tabs.staff" hidden></button>
             </div>
           </div>
           <div class="channel-links">
@@ -141,14 +142,12 @@
           </div>
         </section>
 
-        <!-- Help: Creo (scripted helper) + tickets -->
+        <!-- Pomoc (Creo + own tickets) and Administracja (staff only: everyone's tickets, people): two top tabs, one layout -->
         <section class="view" id="view-help" hidden>
           <div class="fr-page hp-page">
             <div class="fr-side">
-              <div class="fr-tabs single" id="hp-tabs">
-                <button class="on" data-hp="me" id="hp-tab-me"></button>
-                <button data-hp="staff" id="hp-tab-staff" hidden></button>
-              </div>
+              <!-- only on the staff page: active / closed / people -->
+              <div class="hp-tabs" id="hp-tabs" hidden></div>
               <div class="fr-list" id="hp-list"></div>
             </div>
             <div class="fr-main" id="hp-main"></div>

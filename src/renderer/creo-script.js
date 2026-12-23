@@ -8,7 +8,7 @@
 
 const pl = {
   ui: {
-    tabHelp: 'Pomoc', tabStaff: 'Administracja', chatRow: 'Czat z Creo', myTickets: 'Moje zgloszenia', noTickets: 'Nie masz jeszcze zgloszen.',
+    people: 'Osoby', peopleHint: 'Osoby z tej listy maja zakladke Administracja: odpowiadaja na zgloszenia i moga dawac ostrzezenia.', noPeople: 'Nikogo jeszcze nie dodano.', pickTicket: 'Wybierz zgloszenie z listy.', noActive: 'Brak zgloszen. Nowe pojawia sie tutaj same.', noClosed: 'Brak zamknietych zgloszen.', byCreo: 'Prowadzi Creo', chatRow: 'Czat z Creo', myTickets: 'Moje zgloszenia', noTickets: 'Nie masz jeszcze zgloszen.',
     typing: 'Creo pisze', placeholder: 'Napisz do Creo...', placeholderDetails: 'Opisz problem i wklej blad...', send: 'Wyslij',
     active: 'Aktywne', closed: 'Zamkniete', staffList: 'Osoby w administracji', addStaff: 'Dodaj', staffNick: 'Nick gracza', remove: 'Usun',
     status: { open: 'Czeka', claimed: 'W trakcie', closed: 'Zamkniete' }, claimedBy: 'Zajmuje sie: {name}', staffBadge: 'Administracja',
@@ -160,7 +160,7 @@ const pl = {
 
 const en = {
   ui: {
-    tabHelp: 'Help', tabStaff: 'Staff', chatRow: 'Chat with Creo', myTickets: 'My tickets', noTickets: 'You have no tickets yet.',
+    people: 'People', peopleHint: 'People on this list have the Staff tab: they answer tickets and can give warnings.', noPeople: 'Nobody added yet.', pickTicket: 'Pick a ticket from the list.', noActive: 'No tickets. New ones show up here by themselves.', noClosed: 'No closed tickets.', byCreo: 'Handled by Creo', chatRow: 'Chat with Creo', myTickets: 'My tickets', noTickets: 'You have no tickets yet.',
     typing: 'Creo is typing', placeholder: 'Write to Creo...', placeholderDetails: 'Describe the problem and paste the error...', send: 'Send',
     active: 'Active', closed: 'Closed', staffList: 'Staff members', addStaff: 'Add', staffNick: 'Player nick', remove: 'Remove',
     status: { open: 'Waiting', claimed: 'In progress', closed: 'Closed' }, claimedBy: 'Handled by: {name}', staffBadge: 'Staff',

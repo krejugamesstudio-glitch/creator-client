@@ -181,7 +181,7 @@ new MutationObserver((list) => {
 
 function showView(name) {
   currentView = name;
-  for (const view of ['home', 'news', 'skin', 'mods', 'recorder', 'settings', 'profile', 'friends', 'help']) $(`view-${view}`).hidden = view !== name;
+  for (const view of ['home', 'news', 'skin', 'mods', 'recorder', 'settings', 'profile', 'friends', 'help']) $(`view-${view}`).hidden = view !== (name === 'staff' ? 'help' : name);
   if (name === 'friends') openFriends();
   for (const btn of document.querySelectorAll('.navbtn[data-view]')) btn.classList.toggle('active', btn.dataset.view === name);
   $('nav-profiles').classList.toggle('active', name === 'profile' || name === 'mods');
@@ -194,11 +194,11 @@ function showView(name) {
   if (name === 'settings') renderBadgeSettings();
   if (name === 'news') renderNews();
   // the top tabs (Graj / Co nowego / Ranking / Pomoc) belong to these three pages
-  $('home-head').hidden = !['home', 'news', 'help'].includes(name);
-  if (name === 'help') helpOpened();
+  $('home-head').hidden = !['home', 'news', 'help', 'staff'].includes(name);
+  if (name === 'help' || name === 'staff') helpOpened(name === 'staff' ? 'staff' : 'me');
   for (const tab of document.querySelectorAll('.htab')) tab.classList.toggle('on', tab.dataset.htab === name);
   // page change: the new page slides in softly
-  const page = $(`view-${name}`);
+  const page = $(`view-${name === 'staff' ? 'help' : name}`);
   page.classList.remove('enter');
   void page.offsetWidth;
   page.classList.add('enter');
@@ -1856,7 +1856,7 @@ $('info-privacy').addEventListener('click', (e) => {
 for (const tab of document.querySelectorAll('.htab')) {
   tab.addEventListener('click', () => {
     const go = tab.dataset.htab;
-    if (go === 'home' || go === 'news' || go === 'help') showView(go);
+    if (go === 'home' || go === 'news' || go === 'help' || go === 'staff') showView(go);
   });
 }
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -2212,6 +2212,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.59', date: '2026-12-23', cat: 'look',
+    text: { pl: 'Administracja ma teraz wlasna zakladke obok Pomocy, widoczna tylko dla administracji, z czytelniejsza lista zgloszen i osobna lista osob.',
+      en: 'The staff now have their own tab next to Help, visible only to them, with a clearer ticket list and a separate list of people.' } },
   { ver: '0.15.58', date: '2026-12-23', cat: 'social',
     text: { pl: 'Gdy Creo da komus ostrzezenie, administracja dostaje powiadomienie i zgloszenie z cala rozmowa, ktore moze przejac albo cofnac kare.',
       en: 'When Creo gives someone a warning, the staff get a notification and a ticket with the whole chat, and can take it over or take the warning back.' } },
@@ -4702,19 +4705,27 @@ $('btn-logout').addEventListener('click', async () => {
 // In a ticket the staff have two rooms: orders to Creo (the player never sees them) and the conversation with the player.
 const creoText = () => CREO[state.lang] || CREO.pl;
 const hp = { tab: 'me', open: 'creo', log: [], opts: [], trail: [], mentionNames: [], mode: 'menu', topic: '', typing: false, started: false, me: null,
-  tickets: [], staffTickets: [], staffClosed: false, staff: false, owner: false, staffMembers: [], thread: null, asStaff: false, room: 'creo', ordering: '', orderAfter: 0, creoUntil: 0, listTimer: 0, threadTimer: 0 };
+  tickets: [], staffTickets: [], staff: false, owner: false, staffMembers: [], thread: null, asStaff: false, last: { me: 'creo', staff: null }, staffTab: 'active', room: 'creo', ordering: '', orderAfter: 0, creoUntil: 0, listTimer: 0, threadTimer: 0 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hpErr = (r) => creoText().ui.error.replace('{error}', (r && r.error) || 'OFFLINE');
 const topicName = (id) => (creoText().topics.find((x) => x[0] === id) || [])[1] || creoText().ui.topicNames[id] || id;
 const hpTime = (ms) => new Date(ms).toLocaleString(state.lang === 'pl' ? 'pl-PL' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-async function helpOpened() {
-  const ui = creoText().ui;
-  $('hp-tab-me').textContent = ui.tabHelp;
-  $('hp-tab-staff').textContent = ui.tabStaff;
-  const first = !hp.started;
-  hp.started = true;
+// page: 'me' = Pomoc, 'staff' = Administracja
+async function helpOpened(page) {
+  if (hp.tab !== page) {
+    hp.last[hp.tab] = hp.open; // each page keeps its own open conversation
+    hp.tab = page;
+    openHelpItem(hp.last[page]);
+  }
+  renderHelpList();
+  renderHelpMain();
+  clearInterval(hp.listTimer);
+  hp.listTimer = setInterval(() => !$('view-help').hidden && loadHelpLists(), 15000);
+  const first = !hp.started && page === 'me';
+  if (first) hp.started = true;
   hp.me = await api.myCard().catch(() => null); // asked each time: the account may have changed
+  loadHelpLists();
   if (first) {
     await creoMenu(true);
     // already blocked by a warning: say it at once and hide the field
@@ -4724,23 +4735,27 @@ async function helpOpened() {
       paintCreo();
     }
   }
-  renderHelpMain();
-  await loadHelpLists();
-  clearInterval(hp.listTimer);
-  hp.listTimer = setInterval(() => !$('view-help').hidden && loadHelpLists(), 15000);
+  if (hp.open === 'creo') paintCreo();
+}
+// the "Administracja" tab shows only to the owner and the people added there
+function showStaffTab(on) {
+  hp.staff = Boolean(on);
+  $('htab-staff').hidden = !hp.staff;
+  if (!hp.staff && currentView === 'staff') showView('home');
 }
 async function loadHelpLists() {
   const r = await api.tickets();
   if (r && !r.error) {
     hp.tickets = r.tickets || [];
-    hp.staff = Boolean(r.staff);
     hp.owner = Boolean(r.owner);
+    showStaffTab(r.staff);
   }
   hp.signedOut = Boolean(r && r.error);
   hp.listErr = (r && r.error) || '';
   if (hp.staff) {
-    const s = await api.staffTickets({ closed: hp.staffClosed });
-    if (s && !s.error) hp.staffTickets = s.tickets || [];
+    const closed = hp.staffTab === 'closed';
+    const s = await api.staffTickets({ closed });
+    if (s && !s.error && closed === (hp.staffTab === 'closed')) hp.staffTickets = s.tickets || [];
     if ((hp.owner && hp.tab === 'staff') || !hp.mentionNames.length) {
       const m = await api.staffList();
       if (m && !m.error) {
@@ -4749,56 +4764,78 @@ async function loadHelpLists() {
       }
     }
   }
-  $('hp-tab-staff').hidden = !hp.staff;
-  $('hp-tabs').classList.toggle('single', !hp.staff);
-  if (!hp.staff && hp.tab === 'staff') hp.tab = 'me';
   renderHelpList();
 }
-function ticketRow(tk, staffView) {
+function ticketRow(tk) {
   const ui = creoText().ui;
-  const who = staffView ? `${esc(tk.name)} · ` : '';
   const state2 = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : ui.status[tk.status] || tk.status;
   return `<div class="fr-row hp-row${hp.open === tk.id ? ' on' : ''}" data-ticket="${tk.id}">
     <span class="hp-st ${esc(tk.status)}"></span>
-    <span class="fr-who"><b>#${tk.id} ${who}${esc(topicName(tk.topic))}</b><small>${esc(state2)} · ${esc(censor(tk.preview || ''))}</small></span>
+    <span class="fr-who"><b>#${tk.id} ${esc(topicName(tk.topic))}</b><small>${esc(state2)} · ${esc(censor(tk.preview || ''))}</small></span>
     ${tk.unread ? `<i class="fr-count">${tk.unread > 9 ? '9+' : tk.unread}</i>` : ''}
+  </div>`;
+}
+// Administracja: one card per ticket (whose, what about, who runs it, the last message)
+function staffCard(tk) {
+  const ui = creoText().ui;
+  const by = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : tk.status === 'open' ? ui.byCreo : ui.status.closed;
+  return `<div class="hp-card ${esc(tk.status)}${hp.open === tk.id ? ' on' : ''}${tk.topic === 'warn' ? ' warn' : ''}" data-ticket="${tk.id}">
+    <span class="fr-head"><canvas width="8" height="8" data-head="${esc(tk.name)}"></canvas></span>
+    <div class="hp-card-main">
+      <div class="hp-card-top"><b>${esc(tk.name)}</b>${tk.unread ? `<i class="fr-count">${tk.unread > 9 ? '9+' : tk.unread}</i>` : ''}<small>${esc(hpTime(tk.updated))}</small></div>
+      <div class="hp-card-tags"><em>${esc(topicName(tk.topic))}</em><small>${esc(by)}</small></div>
+      <p>${esc(censor(tk.preview || ''))}</p>
+    </div>
   </div>`;
 }
 function renderHelpList() {
   const ui = creoText().ui;
-  for (const b of document.querySelectorAll('#hp-tabs button')) b.classList.toggle('on', b.dataset.hp === hp.tab);
   const box = $('hp-list');
+  const tabs = $('hp-tabs');
+  tabs.hidden = hp.tab !== 'staff';
   if (hp.tab === 'me') {
     box.innerHTML = `<div class="fr-row hp-row${hp.open === 'creo' ? ' on' : ''}" data-ticket="creo">
         <span class="hp-ava"><img src="img/logo/logo-46.png" alt=""></span>
         <span class="fr-who"><b>Creo <i class="hp-ai">AI</i></b><small>${esc(creoText().sub)}</small></span>
       </div>
       <h4 class="fr-sec">${esc(ui.myTickets)}</h4>
-      ${hp.signedOut ? `<p class="fr-empty${hp.me ? ' bad' : ''}">${esc(hp.me ? ui.error.replace('{error}', hp.listErr) : ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk, false)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
-  } else {
-    box.innerHTML = `<div class="hp-filter"><button class="fr-act${hp.staffClosed ? '' : ' ok'}" data-filter="active">${esc(ui.active)}</button><button class="fr-act${hp.staffClosed ? ' ok' : ''}" data-filter="closed">${esc(ui.closed)}</button></div>
-      ${hp.staffTickets.length ? hp.staffTickets.map((tk) => ticketRow(tk, true)).join('') : `<p class="fr-empty">—</p>`}
-      ${hp.owner ? `<h4 class="fr-sec">${esc(ui.staffList)}</h4>
-        <div class="fr-add"><input id="hp-staff-nick" maxlength="16" placeholder="${esc(ui.staffNick)}"><button class="pv-btn" id="hp-staff-add">${esc(ui.addStaff)}</button></div>
-        <p class="fr-add-msg" id="hp-staff-msg"></p>
-        ${hp.staffMembers.map((m) => `<div class="fr-row pending"><span class="fr-who"><b>${esc(m.name)}</b></span><span class="fr-acts"><button class="fr-act" data-unstaff="${esc(m.uuid)}">${esc(ui.remove)}</button></span></div>`).join('')}` : ''}`;
+      ${hp.signedOut ? `<p class="fr-empty${hp.me ? ' bad' : ''}">${esc(hp.me ? ui.error.replace('{error}', hp.listErr) : ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
+    return;
+  }
+  if (!hp.owner && hp.staffTab === 'people') hp.staffTab = 'active';
+  tabs.innerHTML = [['active', ui.active], ['closed', ui.closed], ...(hp.owner ? [['people', ui.people]] : [])]
+    .map(([id, name]) => `<button class="${hp.staffTab === id ? 'on' : ''}" data-hp="${id}">${esc(name)}</button>`).join('');
+  if (hp.staffTab !== 'people') {
+    box.innerHTML = hp.staffTickets.length ? hp.staffTickets.map(staffCard).join('') : `<p class="fr-empty">${esc(hp.staffTab === 'closed' ? ui.noClosed : ui.noActive)}</p>`;
+    for (const c of box.querySelectorAll('[data-head]')) headOf(c.dataset.head, c);
+    return;
+  }
+  // people (owner only); the list refreshes by itself: keep the nick being typed
+  const old = $('hp-staff-nick');
+  const typed = old ? [old.value, document.activeElement === old, $('hp-staff-msg').textContent, $('hp-staff-msg').className] : null;
+  box.innerHTML = `<p class="hp-note">${esc(ui.peopleHint)}</p>
+    <div class="fr-add"><input id="hp-staff-nick" maxlength="16" placeholder="${esc(ui.staffNick)}"><button class="pv-btn" id="hp-staff-add">${esc(ui.addStaff)}</button></div>
+    <p class="fr-add-msg" id="hp-staff-msg"></p>
+    ${hp.staffMembers.length ? hp.staffMembers.map((m) => `<div class="fr-row pending"><span class="fr-head"><canvas width="8" height="8" data-head="${esc(m.name)}"></canvas></span><span class="fr-who"><b>${esc(m.name)}</b></span><span class="fr-acts"><button class="fr-act bad" data-unstaff="${esc(m.uuid)}">${esc(ui.remove)}</button></span></div>`).join('') : `<p class="fr-empty">${esc(ui.noPeople)}</p>`}`;
+  for (const c of box.querySelectorAll('[data-head]')) headOf(c.dataset.head, c);
+  if (typed) {
+    $('hp-staff-nick').value = typed[0];
+    if (typed[1]) $('hp-staff-nick').focus();
+    $('hp-staff-msg').textContent = typed[2];
+    $('hp-staff-msg').className = typed[3];
   }
 }
 $('hp-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-hp]');
-  if (!b) return;
-  hp.tab = b.dataset.hp;
+  if (!b || hp.staffTab === b.dataset.hp) return;
+  hp.staffTab = b.dataset.hp;
+  hp.staffTickets = [];
   renderHelpList();
   loadHelpLists();
 });
 $('hp-list').addEventListener('click', async (e) => {
   const row = e.target.closest('[data-ticket]');
   if (row) return openHelpItem(row.dataset.ticket === 'creo' ? 'creo' : Number(row.dataset.ticket));
-  const f = e.target.closest('[data-filter]');
-  if (f) {
-    hp.staffClosed = f.dataset.filter === 'closed';
-    return loadHelpLists();
-  }
   const un = e.target.closest('[data-unstaff]');
   if (un) {
     await api.staffChange({ remove: un.dataset.unstaff });
@@ -4807,18 +4844,22 @@ $('hp-list').addEventListener('click', async (e) => {
   if (e.target.id === 'hp-staff-add') {
     const r = await api.staffChange({ name: $('hp-staff-nick').value.trim() });
     say($('hp-staff-msg'), r && r.ok ? `+ ${r.name}` : hpErr(r), !(r && r.ok));
-    if (r && r.ok) loadHelpLists();
+    if (r && r.ok) {
+      $('hp-staff-nick').value = '';
+      loadHelpLists();
+    }
   }
 });
 function openHelpItem(id) {
   hp.open = id;
   hp.thread = null;
   hp.asStaff = hp.tab === 'staff';
+  hp.sig = ''; // draw it even when it looks the same as before
   hp.room = '';
   hp.ordering = '';
   hp.creoUntil = 0;
   clearInterval(hp.threadTimer);
-  if (id !== 'creo') {
+  if (id && id !== 'creo') {
     loadThread();
     hp.threadTimer = setInterval(() => !$('view-help').hidden && hp.open === id && loadThread(), 5000);
   }
@@ -4828,7 +4869,7 @@ function openHelpItem(id) {
 async function loadThread() {
   const id = hp.open;
   const asStaff = hp.asStaff;
-  if (id === 'creo') return;
+  if (!id || id === 'creo') return;
   const r = await api.ticket({ id, as: asStaff ? 'staff' : '' });
   if (hp.open !== id || hp.asStaff !== asStaff) return;
   if (r && !r.error) {
@@ -4845,6 +4886,10 @@ async function loadThread() {
 function renderHelpMain() {
   const main = $('hp-main');
   const ui = creoText().ui;
+  if (!hp.open) {
+    main.innerHTML = `<div class="fr-blank"><p>${esc(ui.pickTicket)}</p></div>`;
+    return;
+  }
   if (hp.open === 'creo') {
     main.innerHTML = `<div class="fr-chat-head">
         <span class="hp-ava big"><img src="img/logo/logo-46.png" alt=""></span>
@@ -4891,8 +4936,10 @@ function renderHelpMain() {
   const msgs = room === 'creo' ? ordersHtml(th, withAt) : talkHtml();
   const state2 = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : ui.status[tk.status];
   main.innerHTML = `<div class="fr-chat-head">
-      <span class="hp-st ${esc(tk.status)}"></span>
-      <span class="fr-who"><b>#${tk.id} · ${esc(topicName(tk.topic))}${staffMode ? ` · ${esc(tk.name)}` : ''}</b><small>${esc(state2)}${staffMode && tk.version ? ` · v${esc(tk.version)}` : ''}</small></span>
+      ${staffMode ? `<span class="fr-head big"><canvas width="8" height="8" id="hp-head"></canvas></span>
+      <span class="fr-who"><b>${esc(tk.name)}</b><small>#${tk.id} · ${esc(topicName(tk.topic))} · ${esc(tk.status === 'open' ? ui.byCreo : state2)}</small></span>`
+    : `<span class="hp-st ${esc(tk.status)}"></span>
+      <span class="fr-who"><b>#${tk.id} · ${esc(topicName(tk.topic))}</b><small>${esc(state2)}</small></span>`}
       <span class="grow"></span>${btns.join('')}
     </div>
     ${staffMode ? `<div class="hp-rooms"><button class="${room === 'creo' ? 'on' : ''}" data-room="creo">${esc(ui.roomCreo)}</button><button class="${room === 'player' ? 'on' : ''}" data-room="player">${esc(ui.roomPlayer)}</button></div>` : ''}
@@ -4902,6 +4949,7 @@ function renderHelpMain() {
     <form class="fr-send" id="hp-send" ${mine && !th.staff && tk.status !== 'claimed' && creoBlocked() ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (tk.status === 'claimed' ? ui.orderClaimed : ui.orderHint) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
+  if (staffMode) headOf(tk.name, $('hp-head'));
   if (draft) {
     const input = $('hp-input');
     input.value = draft.v;
@@ -5065,7 +5113,7 @@ $('hp-main').addEventListener('submit', async (e) => {
 // ----- Creo's conversation -----
 function paintCreo() {
   const box = $('hp-msgs');
-  if (!box) return;
+  if (!box || hp.open !== 'creo') return;
   const ui = creoText().ui;
   box.innerHTML = hp.log.map((m) => `<div class="fr-msg${m.me ? ' mine' : m.warn ? ' warn' : ' creo'}"><span>${esc(m.me ? censor(m.text) : m.text)}</span></div>`).join('') +
     (hp.typing ? `<div class="fr-msg creo typing"><span>${esc(ui.typing)}<i></i><i></i><i></i></span></div>` : '');
@@ -5290,6 +5338,8 @@ async function pollBell() {
   const r = await api.notifications().catch(() => null);
   if (!r || r.error) return;
   const before = bell.unread;
+  hp.owner = Boolean(r.owner);
+  if (Boolean(r.staff) !== hp.staff) showStaffTab(r.staff); // just added to the staff, or removed
   bell.items = r.items || [];
   bell.unread = r.unread || 0;
   const c = $('bell-count');
@@ -5332,16 +5382,10 @@ $('bell-panel').addEventListener('click', (e) => {
   if (!it) return;
   $('bell-panel').hidden = true;
   const id = Number(it.dataset.bellTicket);
-  showView('help');
-  if (id) {
-    const mineIds = new Set(hp.tickets.map((x) => x.id));
-    // these two go only to the staff (also about the owner's own ticket)
-    if (['mention', 'ticket_new'].includes(it.dataset.kind)) {
-      hp.staff = true;
-      hp.tab = 'staff';
-    } else hp.tab = hp.staff && !mineIds.has(id) ? 'staff' : 'me';
-    openHelpItem(id);
-  }
+  const forStaff = ['mention', 'ticket_new'].includes(it.dataset.kind) || (id && hp.staff && !hp.tickets.some((x) => x.id === id) && it.dataset.kind !== 'warn');
+  if (forStaff) showStaffTab(true);
+  showView(forStaff ? 'staff' : 'help');
+  if (id) openHelpItem(id);
 });
 document.addEventListener('click', () => {
   $('bell-panel').hidden = true;

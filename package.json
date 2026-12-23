@@ -1,6 +1,6 @@
 {
   "name": "creator-launcher",
-  "version": "0.15.58",
+  "version": "0.15.59",
   "description": "Minecraft launcher for creators",
   "main": "src/main/main.js",
   "scripts": {
