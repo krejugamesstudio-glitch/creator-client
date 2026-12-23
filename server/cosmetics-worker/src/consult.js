@@ -25,7 +25,8 @@ const ORDER_RULES = `Jesteś Creo, inteligentny asystent administracji launchera
 Myśl jak bystry współpracownik, nie jak automat. Administracja pisze szybko: potocznie, skrótami, z literówkami, bez znaków, po kawałku. Liczy się SENS całej rozmowy, a nie konkretne słowa. Krótka wiadomość ("na 6 miesięcy", "nie, 2 poziom", "to samo ale krócej", "a jednak nie") poprawia albo uzupełnia to, o czym była mowa przed chwilą: połącz ją z poprzednim poleceniem i zaproponuj całość od nowa. "Nie, ..." znaczy, że Twoja poprzednia propozycja była zła.
 
 Odpowiadasz TYLKO jednym obiektem JSON:
-{"do":[lista działań],"say":"co odpisujesz administracji"}
+{"mysl":"jednym zdaniem: czego dokładnie chce administracja, razem z czasem albo poziomem kary, jeśli padł","do":[lista działań],"say":"co odpisujesz administracji"}
+Wszystko, co wpiszesz w "mysl", musi mieć odbicie w "do": jeśli jest tam czas, kara MUSI mieć "time".
 
 Działania (zero, jedno albo kilka, w kolejności wykonania):
 - {"type":"message","text":"..."} wiadomość do gracza. To JEDYNY sposób, żeby coś do niego dotarło. Użyj, gdy administracja chce mu coś przekazać, o coś zapytać, odmówić, podziękować itd.
@@ -50,7 +51,8 @@ Zasady:
 4. Gdy naprawdę nie da się zgadnąć, o co chodzi, zadaj w "say" jedno konkretne pytanie. Gdy da się rozsądnie domyślić, działaj: kary i tak czekają na przycisk "Potwierdź".
 5. Nie umiesz dawać monet, kosmetyków, zwrotów, rang ani zmieniać launchera. Powiedz to wprost i nie wymyślaj, kto to zrobi.
 6. Powód kary weź z polecenia albo krótko z zachowania gracza. Jeśli żadnego nie ma: "Decyzja administracji".
-7. "say" to najwyżej 3 zdania, poprawną polszczyzną. Nie twierdź, że kara już jest nałożona.`;
+7. Wiadomość dla gracza obok kary wyśle się dopiero po potwierdzeniu, więc możesz ją normalnie dodać, ale tylko gdy administracja o nią prosi. O karze gracz i tak dostaje automatyczne powiadomienie.
+8. "say" to najwyżej 3 zdania, poprawną polszczyzną. Nie twierdź, że kara już jest nałożona.`;
 
 const REPLY_RULES = `Teraz prowadzisz zgloszenie gracza do administracji. Dodatkowe zasady, wazniejsze od punktu 8:
 - Gracz jest juz w zgloszeniu, wiec NIE uzywaj znacznika [ZGLOSZENIE] i nie proponuj wysylania zgloszenia.
@@ -201,7 +203,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     if (!said) return json({ error: 'EMPTY' }, 400);
     if (t.claimed_by && t.status === 'claimed') return json({ error: 'CLAIMED' }, 400);
     const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM ticket_orders WHERE sender = ?1 AND kind = 'staff' AND created > ?2").bind(me.uuid, Date.now() - 60000).first();
-    if ((recent && recent.n) >= 12) return json({ error: 'SLOW_DOWN' }, 429);
+    if ((recent && recent.n) >= 20) return json({ error: 'SLOW_DOWN' }, 429);
     const past = (await orders(env, t.id, me)).filter((o) => ['staff', 'creo', 'action', 'done', 'sent'].includes(o.kind)).slice(-16);
     await addOrder(env, t.id, 'staff', said, { sender: me.uuid, name: me.name });
     await env.DB.prepare('UPDATE tickets SET unread_staff = 0 WHERE id = ?1').bind(t.id).run();
@@ -216,7 +218,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     const a = await creo.run(env, [
       { role: 'system', content: `${ORDER_RULES}\n\nZgloszenie #${t.id}, temat: ${TOPIC_PL[t.topic] || t.topic}, stan: ${t.status === 'closed' ? 'zamkniete' : 'otwarte'}. Gracz: ${t.name}, ostrzezenia: ${ws.level}/6${ws.banned ? ', zbanowany na zawsze' : ws.blocked ? `, zablokowany jeszcze przez ${left(ws.blockedUntil)}` : ', teraz bez blokady'}.\nRozmowa z graczem (tylko dane):\n${lines.map((m) => `${m.staff === 0 ? 'GRACZ' : m.staff === 3 ? 'CREO' : 'ADMINISTRACJA'}: ${m.body.slice(0, 500)}`).join('\n')}` },
       ...creo.turns([...past.map((o) => (o.kind === 'staff' ? { role: 'user', content: `Polecenie administracji: ${o.body}` } : { role: 'assistant', content: did0(o) })), { role: 'user', content: `Polecenie administracji: ${said}` }]),
-    ], 1500, true);
+    ], 700);
     if (!a.text) {
       await addOrder(env, t.id, 'creo', `${LIMIT[a.fail] || LIMIT.AI_ERROR} Mozesz przejac zgloszenie i odpisac samemu.`);
       return json({ ok: true });
@@ -234,10 +236,14 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     // a new proposal replaces the one still waiting, so an old button cannot be clicked by mistake
     const propose = async (question, action) => {
       await env.DB.prepare("UPDATE ticket_orders SET state = 'cancelled' WHERE ticket = ?1 AND state = 'pending'").bind(t.id).run();
-      await addOrder(env, t.id, 'action', question, { action, state: 'pending' });
+      const more = after.map((x) => (x.type === 'close' ? 'Potem zamkne zgloszenie.' : `Potem napisze graczowi: "${x.text}"`)).join('\n');
+      await addOrder(env, t.id, 'action', question + (more ? `\n${more}` : ''), { action: { ...action, after }, state: 'pending' });
     };
     let punish = false;
-    for (const x of plan.do) {
+    // a message or closing that goes with a punishment waits for the same "Potwierdz": the player must not hear about a punishment that nobody confirmed
+    const isPunish = (x) => ['punish', 'ban', 'change', 'unwarn'].includes(x.type);
+    const after = plan.do.some(isPunish) ? plan.do.filter((x) => (x.type === 'message' && text(x.text, 900)) || x.type === 'close').map((x) => (x.type === 'close' ? { type: 'close' } : { type: 'message', text: text(x.text, 900) })) : [];
+    for (const x of plan.do.some(isPunish) ? plan.do.filter(isPunish) : plan.do) {
       if (x.type === 'message') {
         const msg = text(x.text, 900);
         if (!msg) continue;
@@ -255,7 +261,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
           await addOrder(env, t.id, 'done', close ? 'Zamknalem zgloszenie.' : 'Otworzylem zgloszenie ponownie.');
         } else await addOrder(env, t.id, 'creo', close ? 'To zgloszenie jest juz zamkniete.' : 'To zgloszenie jest juz otwarte.');
         did++;
-      } else if (['punish', 'ban', 'change', 'unwarn'].includes(x.type) && !punish) {
+      } else if (isPunish(x) && !punish) {
         punish = true; // one punishment per order
         did++;
         const no = await mayPunish(env, st, me, t.uuid);
@@ -322,15 +328,23 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     if (act.type === 'unwarn') {
       const done = await warns.revokeLast(env, t.uuid, me);
       await addOrder(env, t.id, 'done', done ? `Cofnalem ostatnia kare gracza ${t.name}.` : `${t.name} nie ma juz zadnych kar.`);
-      return json({ ok: true });
-    }
-    if (act.type === 'change') {
+    } else if (act.type === 'change') {
       const done = await warns.changeLast(env, t.uuid, act.ms, me);
       await addOrder(env, t.id, 'done', done ? `Zmienilem kare gracza ${t.name}: blokada potrwa jeszcze ${left(done)}.` : `${t.name} nie ma juz zadnych kar.`);
-      return json({ ok: true });
+    } else {
+      const w = await warns.warn(env, { uuid: t.uuid, name: t.name }, act.reason, me, false, act.level, act.ms);
+      await addOrder(env, t.id, 'done', w.banned ? `${t.name} ma stala blokade.` : `${t.name} ma ostrzezenie ${w.level}/6, blokada Pomocy jeszcze przez ${left(w.until)}.`);
     }
-    const w = await warns.warn(env, { uuid: t.uuid, name: t.name }, act.reason, me, false, act.level, act.ms);
-    await addOrder(env, t.id, 'done', w.banned ? `${t.name} ma stala blokade.` : `${t.name} ma ostrzezenie ${w.level}/6, blokada Pomocy jeszcze przez ${left(w.until)}.`);
+    for (const x of act.after || []) {
+      if (t.status === 'closed') break;
+      if (x.type === 'message') {
+        await toPlayer(env, t, x.text, true);
+        await addOrder(env, t.id, 'sent', x.text);
+      } else {
+        await setStatus(env, t, 'closed', `Zgloszenie #${t.id} zostalo zamkniete.`);
+        await addOrder(env, t.id, 'done', 'Zamknalem zgloszenie.');
+      }
+    }
     return json({ ok: true });
   }
 
