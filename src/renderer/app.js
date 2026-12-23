@@ -245,7 +245,7 @@ function renderAccount() {
   const platform = state.settings ? badgePlatform() : '';
   const showBadge = Boolean(p) && state.settings && state.settings.showOwnBadge && Boolean(platform);
   $('name-badge').hidden = !showBadge;
-  if (platform) $('name-badge').src = `img/social/${platform}.png`;
+  if (platform) $('name-badge').src = `img/social/nick-${platform}.png`;
   $('badge-label').hidden = !showBadge;
   $('btn-logout').hidden = !p;
   $('btn-settings-login').hidden = Boolean(p);
@@ -1741,7 +1741,7 @@ function renderBadgeSettings() {
   note.textContent = !linked.length ? t('badge.noneLinked') : linked.length === 1 ? t('badge.oneLinked') : '';
   const show = on && Boolean(chosen);
   $('badge-preview-icon').hidden = !show;
-  if (chosen) $('badge-preview-icon').src = `img/social/${chosen}.png`;
+  if (chosen) $('badge-preview-icon').src = `img/social/nick-${chosen}.png`;
   $('badge-preview-name').textContent = state.profile ? state.profile.name : 'Steve';
 }
 
@@ -2172,6 +2172,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.51', date: '2026-12-23', cat: 'game',
+    text: { pl: 'Nicki graczy w grze nie maja juz ciemnego tla: sam nick z lekkim cieniem, a obok nowe ikonki YouTube i TikToka.',
+      en: 'Player names in game no longer have the dark box: just the nick with a light shadow, next to new YouTube and TikTok icons.' } },
   { ver: '0.15.50', date: '2026-12-22', cat: 'social',
     text: { pl: 'Przeklenstwa po polsku i angielsku sa zamazywane gwiazdkami (np. *****) w czacie ze znajomymi w launcherze i w grze, w zgloszeniach i w rozmowie z Creo.',
       en: 'Polish and English swear words are covered with stars (like *****) in the friends chat in the launcher and in game, in tickets and in the chat with Creo.' } },

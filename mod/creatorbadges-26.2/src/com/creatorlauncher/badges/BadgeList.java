@@ -25,9 +25,12 @@ import net.minecraft.network.chat.FontDescription.Resource;
 import net.minecraft.resources.Identifier;
 
 public final class BadgeList {
-   private static final Map<String, String> GLYPHS = Map.of("youtube", "\ue001", "tiktok", "\ue002");
+   private static final Map<String, String> GLYPHS = Map.of("youtube", "\ue001", "tiktok", "\ue002", "kick", "\ue003");
+   /** A 2 px gap between the icon and the nick (a space from the badge font). */
+   private static final String GAP = "\ue010";
    private static final Map<String, Pattern> LINKS = Map.of(
-      "youtube", Pattern.compile("^https://(www\\.)?youtube\\.com/[^\\s]*$"), "tiktok", Pattern.compile("^https://(www\\.)?tiktok\\.com/@[A-Za-z0-9._]+/?$")
+      "youtube", Pattern.compile("^https://(www\\.)?youtube\\.com/[^\\s]*$"), "tiktok", Pattern.compile("^https://(www\\.)?tiktok\\.com/@[A-Za-z0-9._]+/?$"),
+      "kick", Pattern.compile("^https://(www\\.)?kick\\.com/[A-Za-z0-9_-]+/?$")
    );
    private static final FontDescription FONT = new Resource(Identifier.fromNamespaceAndPath("creatorbadges", "badge"));
    private static final Map<UUID, BadgeList.Entry> BY_UUID = new ConcurrentHashMap<>();
@@ -142,8 +145,10 @@ public final class BadgeList {
       if (entry == null) {
          return name;
       } else {
-         MutableComponent badge = Component.literal(GLYPHS.get(entry.platform())).setStyle(Style.EMPTY.withFont(FONT).withColor(ChatFormatting.WHITE));
-         return Component.empty().append(badge).append(Component.literal(" ")).append(name);
+         MutableComponent badge = Component.literal(GLYPHS.get(entry.platform()) + GAP)
+            // the icon has its own small shadow in the texture, so the game must not add another one
+            .setStyle(Style.EMPTY.withFont(FONT).withColor(ChatFormatting.WHITE).withShadowColor(0));
+         return Component.empty().append(badge).append(name);
       }
    }
 

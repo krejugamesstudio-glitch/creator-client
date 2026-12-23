@@ -1,9 +1,15 @@
 {
   "providers": [
     {
+      "type": "space",
+      "advances": {
+        "\ue010": 2
+      }
+    },
+    {
       "type": "bitmap",
       "file": "creatorbadges:font/youtube.png",
-      "ascent": 8,
+      "ascent": 7,
       "height": 9,
       "chars": [
         "\ue001"
@@ -12,10 +18,19 @@
     {
       "type": "bitmap",
       "file": "creatorbadges:font/tiktok.png",
-      "ascent": 8,
+      "ascent": 7,
       "height": 9,
       "chars": [
         "\ue002"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "creatorbadges:font/kick.png",
+      "ascent": 7,
+      "height": 9,
+      "chars": [
+        "\ue003"
       ]
     }
   ]

@@ -625,8 +625,8 @@ body { font-size: 15px; letter-spacing: .2px; }
 .badge-opt.chosen small { color: var(--green-hi); }
 .badge-preview { padding: 18px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .badge-preview h3 { margin: 0; font-weight: 400; }
-.mc-nametag { align-self: center; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: rgba(0, 0, 0, .45); font-size: 22px; margin: 18px 0; }
-.mc-nametag img { width: 24px; height: 24px; image-rendering: pixelated; }
+.mc-nametag { align-self: center; display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 22px; margin: 18px 0; text-shadow: 2px 2px 0 rgba(0,0,0,.45); }
+.mc-nametag img { width: 28px; height: 28px; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.45)); }
 .legal { margin-top: 14px; color: var(--muted); }
 .legal a { color: var(--muted); }
 .legal a:hover { color: var(--text); }

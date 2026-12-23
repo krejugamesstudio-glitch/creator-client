@@ -424,10 +424,11 @@ async function badgePlayers(settings, self = null) {
     .filter((p) => p.platform);
 }
 
-const BADGE_PLATFORMS = ['youtube', 'tiktok'];
+const BADGE_PLATFORMS = ['youtube', 'tiktok', 'kick'];
 const PLATFORM_LINK = {
   youtube: /^https:\/\/(www\.)?youtube\.com\/\S*$/,
   tiktok: /^https:\/\/(www\.)?tiktok\.com\/@[A-Za-z0-9._]+\/?$/,
+  kick: /^https:\/\/(www\.)?kick\.com\/[A-Za-z0-9_-]+\/?$/,
 };
 // Which platform icon goes next to the player's own nick: the chosen one if it is linked,
 // otherwise the first linked platform (so one linked account is picked automatically).

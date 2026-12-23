@@ -106,6 +106,7 @@ public final class CreatorSettingsScreen extends Screen {
       return Component.literal(switch (id) {
          case "youtube" -> "YouTube";
          case "tiktok" -> "TikTok";
+         case "kick" -> "Kick";
          default -> "-";
       });
    }
@@ -240,9 +241,7 @@ public final class CreatorSettingsScreen extends Screen {
          Component shown = BadgeList.has(me) ? BadgeList.withBadge(me, name) : name;
          g.text(this.font, Component.translatable("creatorbadges.set.preview"), cx, y + 4, 0xFF8A8A8A, false);
          int px = cx + this.font.width(Component.translatable("creatorbadges.set.preview")) + 6;
-         int pw2 = this.font.width(shown) + 8;
-         g.fill(px, y, px + pw2, y + 15, 0x66000000);
-         g.text(this.font, shown, px + 4, y + 4, Ui.TEXT, false);
+         g.text(this.font, NameTags.shadowed(shown), px + 4, y + 4, Ui.TEXT, false);
       }
    }
 

@@ -9,7 +9,9 @@
     "WindowMixin",
     "AbstractClientPlayerMixin",
     "RenderTypeAccessor",
-    "LivingEntityRendererMixin"
+    "LivingEntityRendererMixin",
+    "AvatarRendererMixin",
+    "SubmitNodeCollectionMixin"
   ],
   "injectors": {
     "defaultRequire": 1
