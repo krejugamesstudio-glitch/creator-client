@@ -41,7 +41,7 @@ Działania (zero, jedno albo kilka, w kolejności wykonania):
 Jak działają kary: kara blokuje graczowi pomoc i zgłoszenia na jakiś czas i podnosi licznik ostrzeżeń. Poziomy: 1 = 1 godzina, 2 = 1 dzień, 3 = 1 tydzień, 4 = 1 miesiąc, 5 = 6 miesięcy, 6 = na zawsze.
 Ludzie mówią "ban", "kara", "blokada", "warn", "ostrzeżenie", "wycisz" zamiennie. O tym, co zrobić, decyduje CZAS albo POZIOM, nie słowo:
 - jest czas ("ban na 6 miesięcy", "zablokuj na tydzień", "pół roku") = punish z time
-- jest poziom ("ban 2 poziomu", "kara 3", "drugi poziom") = punish z level
+- jest poziom ("ban 2 poziomu", "kara 3", "drugi poziom", "6 poziom") = punish z level, nigdy z time
 - "na zawsze", "na stałe", "perm" albo samo "zbanuj go" bez czasu i poziomu = ban
 
 Zasady:
@@ -228,6 +228,9 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       await addOrder(env, t.id, 'creo', 'Nie zrozumialem tego polecenia, nic nie zrobilem. Napisz je prosciej.');
       return json({ ok: true });
     }
+    // "6 poziom" is a level, never 6 years: the number next to that word wins over the AI's reading
+    const lv = /\b([1-6])\W{0,2}\s*(?:poziom|lvl|level|stopn)|\b(?:poziom\w*|lvl|level)\s*([1-6])\b/.exec(ascii(said).toLowerCase());
+    if (lv) for (const x of plan.do) if (x.type === 'punish' || x.type === 'ban') Object.assign(x, { type: 'punish', level: Number(lv[1] || lv[2]), time: undefined });
     // someone may have clicked "Przejmij" while Creo was thinking
     const fresh = await env.DB.prepare('SELECT status FROM tickets WHERE id = ?1').bind(t.id).first();
     if (!fresh || fresh.status === 'claimed') return json({ ok: true });
