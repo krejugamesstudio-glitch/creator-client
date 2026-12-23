@@ -100,7 +100,7 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession }) {
     staffWarn: (uuid, reason) => call('POST', '/api/staff/warn', { uuid: String(uuid || ''), reason: String(reason || '').slice(0, 120) }),
     staffUnwarn: (id) => call('POST', '/api/staff/unwarn', { id: Math.floor(Number(id)) || 0 }),
     staffWarnings: (uuid) => call('GET', `/api/staff/warnings?uuid=${String(uuid || '').replace(/[^0-9a-f]/g, '')}`),
-    creo: (history, lang) => call('POST', '/api/creo', { history: (Array.isArray(history) ? history : []).slice(-12).map((m) => ({ me: Boolean(m && m.me), text: String((m && m.text) || '').slice(0, 600) })), lang }),
+    creo: (history, lang) => call('POST', '/api/creo', { history: (Array.isArray(history) ? history : []).slice(-12).map((m) => ({ me: Boolean(m && m.me), text: String((m && m.text) || '').slice(0, 600) })), lang }, { timeout: 35000 }),
   };
 }
 

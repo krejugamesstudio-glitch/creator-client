@@ -2212,6 +2212,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.60', date: '2026-12-23', cat: 'fixes',
+    text: { pl: 'Creo mowi naturalniej, nie gubi znakow w nickach, ponawia odpowiedz, gdy AI sie zatnie, i przyjmuje polecenia administracji takze po kliknieciu Przejmij.',
+      en: 'Creo talks more naturally, keeps nicknames intact, tries again when the AI gets stuck, and takes staff orders after Take over too.' } },
   { ver: '0.15.60', date: '2026-12-23', cat: 'social',
     text: { pl: 'Creo zamyka zgloszenie, gdy o to poprosisz, zamkniete zgloszenia mozna usunac ze swojej listy, a w rozmowie widac, kto dal, zmienil albo cofnal kare, ktora od razu blokuje pisanie.',
       en: 'Creo closes a ticket when you ask, closed tickets can be removed from your list, and the ticket chat shows who gave, changed or took back a punishment, which blocks writing at once.' } },
@@ -4937,7 +4940,7 @@ function renderHelpMain() {
   const mine = !staffMode;
   const taken = tk.status === 'claimed' && tk.claimedUuid === myUuid;
   const room = staffMode ? hp.room || 'creo' : 'player';
-  const canWrite = room === 'creo' ? tk.status !== 'claimed' && !hp.ordering : staffMode ? taken : tk.status !== 'closed' && (th.staff || !creoSilenced(tk));
+  const canWrite = room === 'creo' ? !hp.ordering && (tk.status !== 'claimed' || taken || th.owner) : staffMode ? taken : tk.status !== 'closed' && (th.staff || !creoSilenced(tk));
   // the list refreshes by itself: keep what is being typed
   const old = $('hp-input');
   const draft = old && old.dataset.for === `${tk.id}:${room}` ? { v: old.value, focus: document.activeElement === old, at: old.selectionStart } : null;
@@ -4970,7 +4973,7 @@ function renderHelpMain() {
     ${room === 'player' && staffMode ? `<div class="hp-warnbar" id="hp-warnbar" data-uuid="${esc(tk.uuid)}"></div>` : ''}
     <div class="fr-msgs" id="hp-msgs">${msgs}${mine && !th.staff && creoSilenced(tk) ? `<div class="fr-msg warn"><span>${esc(hp.block.banned ? ui.bannedText : ui.blockedLine.replace('{until}', hpTime(hp.block.until)))}</span></div>` : ''}</div>
     <div class="hp-at-pick" id="hp-at-pick" hidden></div>
-    <form class="fr-send" id="hp-send" ${mine && !th.staff && creoSilenced(tk) ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (tk.status === 'claimed' ? ui.orderClaimed : ui.orderHint) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
+    <form class="fr-send" id="hp-send" ${mine && !th.staff && creoSilenced(tk) ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (canWrite || hp.ordering ? ui.orderHint : ui.orderClaimed) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
   if (staffMode) headOf(tk.name, $('hp-head'));
