@@ -94,7 +94,8 @@ mock = """'use strict';
     'social:messages': ({ uuid, after }) => ({ messages: (MSG[uuid] || []).filter((m) => m.id > (after || 0)) }),
     'social:send': ({ uuid, body }) => { (MSG[uuid] = MSG[uuid] || []).push({ id: Date.now(), mine: true, body, at: Date.now() }); return { ok: true }; },
     // help tickets: the preview user is the owner, so the staff panel shows too
-    'tickets:list': () => ({ tickets: TK.filter((t) => t.uuid === ME).map(tkRow), staff: true, owner: true }),
+    'tickets:list': () => ({ tickets: TK.filter((t) => t.uuid === ME && !t.hidden).map(tkRow), staff: true, owner: true }),
+    'tickets:hide': ({ id }) => { for (const t of TK) if (t.uuid === ME && t.status === 'closed' && (!id || t.id === id)) t.hidden = true; return { ok: true }; },
     'tickets:staff': ({ closed }) => ({ tickets: TK.filter((t) => (closed ? t.status === 'closed' : t.status !== 'closed')).map(tkRow), staff: true, owner: true }),
     'tickets:create': ({ topic, body }) => { const id = TK.length + 1; TK.push({ id, uuid: ME, name: 'Monaszi', topic, status: 'open', claimedBy: '', claimedUuid: '', version: 'APPVERSION', created: Date.now(), updated: Date.now(), msgs: [{ id: 1, sender: ME, name: 'Monaszi', staff: 0, body, at: Date.now() }] }); return { ok: true, id }; },
     'tickets:get': ({ id, as }) => { const t = TK.find((x) => x.id === id); return t ? { ticket: tkRow(t), staff: true, owner: true, ...(as === 'staff' || t.uuid !== ME ? { orders: (t.orders || []).map((o) => ({ ...o })) } : {}), messages: t.msgs.map((m) => ({ id: m.id, mine: m.sender === ME, staff: m.staff === 1, system: m.staff === 2, creo: m.staff === 3, name: m.name, body: m.body, at: m.at })) } : { error: 'NOT_FOUND' }; },

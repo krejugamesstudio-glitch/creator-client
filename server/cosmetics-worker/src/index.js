@@ -443,9 +443,15 @@ const ticketJson = (r) => ({ id: r.id, uuid: r.uuid, name: r.name, topic: r.topi
 async function myTickets(request, url, env, ctx, me) {
   const { results } = await env.DB.prepare(
     'SELECT t.*, t.unread_user AS unread, (SELECT body FROM ticket_messages m WHERE m.ticket = t.id ORDER BY m.id DESC LIMIT 1) AS preview ' +
-      'FROM tickets t WHERE t.uuid = ?1 ORDER BY t.updated DESC LIMIT 50',
+      'FROM tickets t WHERE t.uuid = ?1 AND t.hidden_user = 0 ORDER BY t.updated DESC LIMIT 50',
   ).bind(me.uuid).all();
   return json({ tickets: (results || []).map(ticketJson), ...(await staffOf(env, me.uuid)) });
+}
+// the player clears closed tickets from their own list; the staff still have them. {id} = one, without it = all closed ones
+async function hideTickets(request, url, env, ctx, me) {
+  const id = Math.floor(Number((await request.json().catch(() => ({}))).id)) || 0;
+  const r = await env.DB.prepare("UPDATE tickets SET hidden_user = 1, unread_user = 0 WHERE uuid = ?1 AND status = 'closed' AND hidden_user = 0 AND (?2 = 0 OR id = ?2)").bind(me.uuid, id).run();
+  return json({ ok: true, hidden: r.meta.changes });
 }
 async function newTicket(request, url, env, ctx, me) {
   const body = await request.json().catch(() => ({}));
@@ -526,7 +532,7 @@ async function ticketRoute(request, url, env, ctx, id, action) {
   if (action === 'close' || action === 'reopen') {
     if (action === 'reopen' && !st.staff) return json({ error: 'FORBIDDEN' }, 403);
     const status = action === 'close' ? 'closed' : t.claimed_by ? 'claimed' : 'open';
-    await env.DB.prepare('UPDATE tickets SET status = ?2, updated = ?3 WHERE id = ?1').bind(id, status, now).run();
+    await env.DB.prepare('UPDATE tickets SET status = ?2, updated = ?3, hidden_user = 0 WHERE id = ?1').bind(id, status, now).run();
     const who = st.staff && !mine ? me.name : 'Gracz';
     await env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, 2, ?4, ?5)')
       .bind(id, me.uuid, me.name, action === 'close' ? `${who} zamyka zgloszenie.` : `${me.name} otwiera zgloszenie ponownie.`, now).run();
@@ -609,6 +615,7 @@ const SOCIAL = {
   'GET /api/staff/warnings': need(warns.staffWarnings),
   'GET /api/tickets': need(myTickets),
   'POST /api/tickets': need(newTicket),
+  'POST /api/tickets/hide': need(hideTickets),
   'GET /api/staff/tickets': need(staffTickets),
   'GET /api/notifications': need(notifications),
   'POST /api/notifications/read': need(notificationsRead),

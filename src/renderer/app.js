@@ -2213,8 +2213,8 @@ const NEWS_CATS = {
 };
 const NEWS = [
   { ver: '0.15.60', date: '2026-12-23', cat: 'social',
-    text: { pl: 'W rozmowie w zgloszeniu widac teraz, kto dal, zmienil albo cofnal kare: kary na czerwono, cofniecia na zielono.',
-      en: 'The ticket chat now shows who gave, changed or took back a punishment: punishments in red, taking back in green.' } },
+    text: { pl: 'Creo zamyka zgloszenie, gdy o to poprosisz, zamkniete zgloszenia mozna usunac ze swojej listy, a w rozmowie widac, kto dal, zmienil albo cofnal kare.',
+      en: 'Creo closes a ticket when you ask, closed tickets can be removed from your list, and the ticket chat shows who gave, changed or took back a punishment.' } },
   { ver: '0.15.59', date: '2026-12-23', cat: 'look',
     text: { pl: 'Administracja ma teraz wlasna zakladke obok Pomocy, widoczna tylko dla administracji, z czytelniejsza lista zgloszen i osobna lista osob.',
       en: 'The staff now have their own tab next to Help, visible only to them, with a clearer ticket list and a separate list of people.' } },
@@ -4776,6 +4776,7 @@ function ticketRow(tk) {
     <span class="hp-st ${esc(tk.status)}"></span>
     <span class="fr-who"><b>#${tk.id} ${esc(topicName(tk.topic))}</b><small>${esc(state2)} · ${esc(censor(tk.preview || ''))}</small></span>
     ${tk.unread ? `<i class="fr-count">${tk.unread > 9 ? '9+' : tk.unread}</i>` : ''}
+    ${tk.status === 'closed' ? `<button class="hp-hide" data-hide="${tk.id}" title="${esc(ui.hideOne)}">X</button>` : ''}
   </div>`;
 }
 // Administracja: one card per ticket (whose, what about, who runs it, the last message)
@@ -4801,7 +4802,7 @@ function renderHelpList() {
         <span class="hp-ava"><img src="img/logo/logo-46.png" alt=""></span>
         <span class="fr-who"><b>Creo <i class="hp-ai">AI</i></b><small>${esc(creoText().sub)}</small></span>
       </div>
-      <h4 class="fr-sec">${esc(ui.myTickets)}</h4>
+      <h4 class="fr-sec hp-mine">${esc(ui.myTickets)}${hp.tickets.some((tk) => tk.status === 'closed') ? `<button class="fr-act" data-hide="0">${esc(ui.hideAll)}</button>` : ''}</h4>
       ${hp.signedOut ? `<p class="fr-empty${hp.me ? ' bad' : ''}">${esc(hp.me ? ui.error.replace('{error}', hp.listErr) : ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
     return;
   }
@@ -4836,7 +4837,22 @@ $('hp-tabs').addEventListener('click', (e) => {
   renderHelpList();
   loadHelpLists();
 });
+// removes closed tickets from the player's own list (0 = all of them)
+async function hideTickets(id) {
+  const r = await api.hideTickets({ id });
+  if (!r || r.error) return;
+  const gone = (tk) => tk.status === 'closed' && (!id || tk.id === id);
+  const openGone = hp.tickets.some((tk) => gone(tk) && tk.id === hp.open);
+  hp.tickets = hp.tickets.filter((tk) => !gone(tk));
+  if (openGone && hp.tab === 'me') openHelpItem('creo');
+  else renderHelpList();
+}
 $('hp-list').addEventListener('click', async (e) => {
+  const hide = e.target.closest('[data-hide]');
+  if (hide) {
+    hide.disabled = true;
+    return hideTickets(Number(hide.dataset.hide));
+  }
   const row = e.target.closest('[data-ticket]');
   if (row) return openHelpItem(row.dataset.ticket === 'creo' ? 'creo' : Number(row.dataset.ticket));
   const un = e.target.closest('[data-unstaff]');
@@ -4926,7 +4942,8 @@ function renderHelpMain() {
   if (staffMode && tk.status !== 'closed' && taken) btns.push(`<button class="pv-btn" data-tact="release">${esc(ui.release)}</button>`);
   if (staffMode && tk.status !== 'closed' && !taken) btns.push(`<button class="pv-btn" data-tact="claim">${esc(ui.claim)}</button>`);
   if (tk.status !== 'closed') btns.push(`<button class="pv-btn danger" data-tact="close">${esc(ui.close)}</button>`);
-  else if (staffMode) btns.push(`<button class="pv-btn" data-tact="reopen">${esc(ui.reopen)}</button>`);
+  else if (!staffMode) btns.push(`<button class="pv-btn" data-hidethis="${tk.id}">${esc(ui.hideOne)}</button>`);
+  else btns.push(`<button class="pv-btn" data-tact="reopen">${esc(ui.reopen)}</button>`);
   const myName = String((hp.me && hp.me.name) || '').toLowerCase();
   const withAt = (text) => esc(censor(text)).replace(/@([A-Za-z0-9_]{3,16})/g, (all, n) => `<em class="hp-at${n.toLowerCase() === myName ? ' me' : ''}">@${n}</em>`);
   const isMe = (m) => m.mine && Boolean(m.staff) === staffMode; // the owner's own ticket has both sides under one account
@@ -5056,6 +5073,8 @@ $('hp-main').addEventListener('click', async (e) => {
   }
   const opt = e.target.closest('[data-opt]');
   if (opt && !hp.typing) return creoPick(Number(opt.dataset.opt));
+  const hideThis = e.target.closest('[data-hidethis]');
+  if (hideThis) return hideTickets(Number(hideThis.dataset.hidethis));
   const roomBtn = e.target.closest('[data-room]');
   if (roomBtn) {
     hp.room = roomBtn.dataset.room;
@@ -5150,8 +5169,39 @@ function creoMenu(first) {
   const lines = first ? c.hello.map((l) => l.replace('{name}', name)) : c.menuAgain;
   return creoSay(lines, []);
 }
+// "zamknij ticket" in the chat with Creo: closes the open ticket (asks which when there are more), or ends the chat
+const creoWantsClose = (text) => /(^|(?<!nie) )(zamknij(cie)?|zakoncz|skoncz|close|end) (\S+ ){0,2}(tic?k\S*|zglosz\S*|rozmow\S*|spraw\S*|czat\S*|chat)( |$)/.test(creoNorm(text));
+async function creoCloseTicket(ids) {
+  const c = creoText();
+  hp.mode = 'menu';
+  if (!ids) {
+    hp.typing = true;
+    hp.opts = [];
+    paintCreo();
+    const r = await api.tickets().catch(() => null);
+    hp.typing = false;
+    if (r && !r.error) hp.tickets = r.tickets || [];
+    const open = hp.tickets.filter((tk) => tk.status !== 'closed');
+    if (open.length > 1) return creoSay(c.closeWhich, [...open.slice(0, 5).map((tk) => [`#${tk.id} ${topicName(tk.topic)}`, `close:${tk.id}`]), [c.ui.closeAll, `close:${open.map((tk) => tk.id).join(',')}`], [c.ui.back, 'menu']]);
+    if (!open.length) return creoSay(c.closeNone, [[c.ui.newChat, 'restart']]);
+    ids = [open[0].id];
+  }
+  const done = [];
+  for (const id of ids) {
+    const r = await api.ticketAction({ id, action: 'close' }).catch(() => null);
+    if (r && r.ok) done.push(`#${id}`);
+  }
+  loadHelpLists();
+  return creoSay(done.length ? c.closeDone.map((l) => l.replace('{id}', done.join(', '))) : c.closeFail, [[c.ui.newChat, 'restart']]);
+}
 function creoGo(next) {
   const c = creoText();
+  if (next === 'restart') {
+    hp.log = [];
+    hp.trail = [];
+    return creoMenu(true);
+  }
+  if (next.startsWith('close:')) return creoCloseTicket(next.slice(6).split(',').map(Number));
   if (next === 'menu') return creoMenu(false);
   if (next.startsWith('open:')) return openHelpItem(Number(next.slice(5)));
   if (next === 'solved') return creoSay(c.solved, []).then(() => creoMenu(false));
@@ -5252,6 +5302,11 @@ async function creoAI(topic) {
     paintCreo();
     return true;
   }
+  if (r.close) {
+    paintCreo();
+    creoCloseTicket();
+    return true;
+  }
   hp.trail = [hp.log.filter((m) => m.me).slice(-5).map((m) => m.text.slice(0, 110)).join(' / ')]; // Creo sums it up for the staff
   const tk = `ticket:${r.ticket && r.topic ? r.topic : topic}`;
   hp.opts = r.ticket ? [[c.ui.ticketBtn, tk]] : [[c.ui.helped, 'solved'], [c.ui.stillBad, tk]];
@@ -5285,6 +5340,7 @@ async function creoTyped(text) {
   const u = creoUnderstand(text);
   const letters = u.low.replace(/[^a-z]/g, '');
   const gibberish = !letters.length || (letters.length > 5 && !/[aeiouy]/.test(letters)) || (letters.length > 3 && new Set(letters).size <= 2);
+  if (creoWantsClose(text)) return creoCloseTicket();
   if (hp.mode === 'details') {
     if (gibberish || letters.length < 12) return creoSay(c.tooShort, [[c.ui.back, 'menu']]);
     return creoSendTicket(text);

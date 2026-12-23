@@ -3,6 +3,7 @@
 //   ticket_orders:   only the owner and staff. Creo reports what the player writes, asks for decisions and takes orders.
 // The player's side of Creo is never shown ticket_orders, so nothing written there can slip out to the player.
 // Orders come only from staff (checked here, not by the AI). A punishment of any length, a ban or taking one back waits for "Potwierdz".
+import { wantsClose } from './creo.js';
 export const ascii = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
 const TERMS = ['', '1 godzine', '1 dzien', '1 tydzien', '1 miesiac', '6 miesiecy', 'na stale'];
 // a length of time from the AI ({ n: 6, unit: 'miesiac' }) -> { ms, text: '6 miesiecy' }; null when it makes no sense
@@ -59,7 +60,8 @@ const REPLY_RULES = `Teraz prowadzisz zgloszenie gracza do administracji. Dodatk
 - Zwracaj się do gracza na "Ty". Zbierz szczegoly potrzebne administracji: dopytuj o jedna rzecz naraz i nie pytaj o to, co gracz juz napisal. Przy wspolpracy: link lub nazwa kanalu albo serwera, ile osob go oglada, co proponuje. Przy bledzie: kiedy wystepuje i jaki jest komunikat.
 - Jesli mozesz pomoc z notatek, pomoz od razu.
 - Nie podejmuj decyzji za administracje (wspolpraca, zwroty, kary, monety). Gdy masz juz potrzebne informacje albo potrzebna jest decyzja, napisz graczowi, ze pytasz administracje, (bez kolejnego pytania do gracza) i dodaj na samym koncu [PYTAJ: krotkie pytanie do administracji z najwazniejszymi faktami].
-- Jesli wiadomosc gracza to tylko podziekowanie albo "ok", odpowiedz jednym krotkim zdaniem bez [PYTAJ].`;
+- Jesli wiadomosc gracza to tylko podziekowanie albo "ok", odpowiedz jednym krotkim zdaniem bez [PYTAJ].
+- Znacznik [ZAMKNIJ] dodaj tylko, gdy gracz wprost chce zamknac zgloszenie albo pisze, ze sprawa jest juz nieaktualna.`;
 
 // the first JSON object in the model's answer (it sometimes adds ``` or a word around it)
 export function parseOrder(text) {
@@ -156,6 +158,11 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       await addOrder(env, t.id, 'creo', `${why} Napisz mi, co odpisac, albo kliknij Przejmij.`);
       await askStaff(env, t, `${me.name} napisal w zgloszeniu #${t.id}`, said);
     };
+    const close = async () => {
+      await setStatus(env, t, 'closed', `${me.name} zamyka zgloszenie.`, true);
+      await addOrder(env, t.id, 'done', `${me.name} poprosil o zamkniecie, wiec zamknalem zgloszenie.`);
+    };
+    if (wantsClose(said)) return close();
     if (creo.attack(said)) return hand('Gracz probuje zmienic moje zasady, wiec mu nie odpisalem.');
     if (await creo.limited(env, me.uuid)) return hand('Gracz wyslal dzis duzo wiadomosci, wiec nie odpisuje mu sam.');
     const lines = await talk(env, t.id);
@@ -175,6 +182,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       await toPlayer(env, t, reply, false);
       await addOrder(env, t.id, 'sent', reply);
     }
+    if (/\[ZAMKNIJ/i.test(a.text)) return close();
     if (ask || out.promise || !reply) {
       const q = (ask && text(ask[1], 300)) || 'Potrzebna jest Twoja decyzja. Co mam odpisac?';
       await addOrder(env, t.id, 'creo', q);
@@ -182,11 +190,11 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     }
   }
 
-  async function setStatus(env, t, status, line) {
+  async function setStatus(env, t, status, line, quiet) {
     const now = Date.now();
-    await env.DB.prepare('UPDATE tickets SET status = ?2, updated = ?3 WHERE id = ?1').bind(t.id, status, now).run();
+    await env.DB.prepare('UPDATE tickets SET status = ?2, updated = ?3, hidden_user = 0 WHERE id = ?1').bind(t.id, status, now).run();
     await env.DB.prepare("INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, 'creo', 'Creo', 2, ?2, ?3)").bind(t.id, line, now).run();
-    await notify(env, t.uuid, 'ticket_close', line, '', t.id);
+    if (!quiet) await notify(env, t.uuid, 'ticket_close', line, '', t.id);
     t.status = status;
   }
   // the same limits as the "Ostrzez" button: not yourself, not the owner, and only the owner may punish staff

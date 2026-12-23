@@ -8,6 +8,7 @@
 
 const pl = {
   ui: {
+    hideOne: 'Usun z historii', hideAll: 'Usun zamkniete', closeAll: 'Zamknij wszystkie',
     people: 'Osoby', peopleHint: 'Osoby z tej listy maja zakladke Administracja: odpowiadaja na zgloszenia i moga dawac ostrzezenia.', noPeople: 'Nikogo jeszcze nie dodano.', pickTicket: 'Wybierz zgloszenie z listy.', noActive: 'Brak zgloszen. Nowe pojawia sie tutaj same.', noClosed: 'Brak zamknietych zgloszen.', byCreo: 'Prowadzi Creo', chatRow: 'Czat z Creo', myTickets: 'Moje zgloszenia', noTickets: 'Nie masz jeszcze zgloszen.',
     typing: 'Creo pisze', placeholder: 'Napisz do Creo...', placeholderDetails: 'Opisz problem i wklej blad...', send: 'Wyslij',
     active: 'Aktywne', closed: 'Zamkniete', staffList: 'Osoby w administracji', addStaff: 'Dodaj', staffNick: 'Nick gracza', remove: 'Usun',
@@ -21,6 +22,10 @@ const pl = {
   sub: 'Twoj wirtualny asystent',
   hello: ['Czesc{name}! Jestem Creo, Twoj wirtualny asystent AI w Creator Client.', 'Napisz, w czym moge pomoc: problem z launcherem, pytanie albo sprawa do administracji. Jako AI moge sie czasem pomylic, a w sprawach zamowien i zwrotow zawsze decyduje administracja.'],
   menuAgain: ['W czym jeszcze moge pomoc?'],
+  closeWhich: ['Masz kilka otwartych zgloszen. Ktore zamknac?'],
+  closeNone: ['Nie masz zadnych otwartych zgloszen, wiec koncze te rozmowe. Milej gry!'],
+  closeDone: ['Zamkniete: {id}. Mozesz je usunac z listy przyciskiem X.'],
+  closeFail: ['Nie udalo mi sie zamknac zgloszenia. Sprawdz internet i sprobuj ponownie.'],
   solved: ['Super, ciesze sie, ze dziala! Jesli cos jeszcze sie pojawi, jestem tutaj.'],
   unknown: ['Hmm, nie jestem pewien, czy dobrze rozumiem.', 'Napisz to innymi slowami albo przekaz sprawe administracji, a ktos sie tym zajmie.'],
   askDetails: ['Opisz dokladnie swoja sprawe. Jesli to blad: kiedy wystepuje, co juz probowales i jaki widzisz komunikat (mozesz go wkleic).', 'Wysle to do administracji razem z Twoim nickiem i wersja launchera.'],
@@ -160,6 +165,7 @@ const pl = {
 
 const en = {
   ui: {
+    hideOne: 'Remove from history', hideAll: 'Remove closed', closeAll: 'Close all',
     people: 'People', peopleHint: 'People on this list have the Staff tab: they answer tickets and can give warnings.', noPeople: 'Nobody added yet.', pickTicket: 'Pick a ticket from the list.', noActive: 'No tickets. New ones show up here by themselves.', noClosed: 'No closed tickets.', byCreo: 'Handled by Creo', chatRow: 'Chat with Creo', myTickets: 'My tickets', noTickets: 'You have no tickets yet.',
     typing: 'Creo is typing', placeholder: 'Write to Creo...', placeholderDetails: 'Describe the problem and paste the error...', send: 'Send',
     active: 'Active', closed: 'Closed', staffList: 'Staff members', addStaff: 'Add', staffNick: 'Player nick', remove: 'Remove',
@@ -173,6 +179,10 @@ const en = {
   sub: 'Your virtual assistant',
   hello: ['Hi{name}! I am Creo, your virtual AI assistant in Creator Client.', 'Tell me how I can help: a launcher problem, a question or something for the staff. As an AI I can sometimes be wrong, and orders and refunds are always decided by the staff.'],
   menuAgain: ['What else can I help with?'],
+  closeWhich: ['You have several open tickets. Which one should I close?'],
+  closeNone: ['You have no open tickets, so I am ending this chat. Have fun!'],
+  closeDone: ['Closed: {id}. You can remove it from the list with the X button.'],
+  closeFail: ['I could not close the ticket. Check your internet and try again.'],
   solved: ['Great, glad it works! If anything else comes up, I am here.'],
   unknown: ['Hmm, I am not sure I understand.', 'Say it in other words, or pass it to the staff and someone will look at it.'],
   askDetails: ['Describe your case exactly. If it is a bug: when it happens, what you tried and what message you see (you can paste it).', 'I will send it to the staff with your nick and launcher version.'],
