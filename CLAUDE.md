@@ -29,6 +29,9 @@ Repo jest **publiczne**. Właściciel pisze po polsku; odpowiadaj po polsku.
 - „Co nowego”: tablica `NEWS` na górze listy w `src/renderer/app.js` (`{ ver, date, cat, text: { pl, en } }`), kategorie w `NEWS_CATS` (cosmetics, look, game, social, shop, fixes).
 - Inne AI też pracuje na tym repo: zawsze `git pull --rebase` przed zmianami.
 
+## Czeka na następną większą aktualizację
+- Gałąź `nastepna-aktualizacja`: linie „Monaszi dał/zmienił/cofnął karę” w rozmowie w zgłoszeniu (czerwone/zielone). Gotowe i przetestowane na bazie testowej. Właściciel chce to wydać dopiero razem z następną większą aktualizacją: wtedy scal gałąź z `main`, wdróż serwer, popraw numer wersji we wpisie „Co nowego” i usuń tę sekcję.
+
 ## Budowanie
 - Launcher: `npm ci` (raz), potem `npm run build:ui` (esbuild → `src/renderer/app.bundle.js`, nie commitujemy). `node --check src/main/main.js` do szybkiej kontroli.
 - Mod (`mod/creatorbadges-26.2`, Java 25, nazwy Mojanga, bez Gradle przy samym budowaniu):
