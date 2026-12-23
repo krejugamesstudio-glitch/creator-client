@@ -28,7 +28,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     const level = list.length;
     const banned = level >= BAN_LEVEL;
     const blockedUntil = banned ? 0 : last && last.until > Date.now() ? last.until : 0;
-    return { level, banned, blocked: banned || blockedUntil > 0, blockedUntil, reason: last ? last.reason : '' };
+    return { level, banned, blocked: banned || blockedUntil > 0, blockedUntil, reason: last ? last.reason : '', auto: Boolean(last && last.auto) };
   }
 
   // ms: block for exactly this long instead of the level's usual time.

@@ -506,7 +506,7 @@ async function ticketRoute(request, url, env, ctx, id, action) {
     const asStaff = st.staff && (!mine || url.searchParams.get('as') === 'staff');
     if (asStaff) await consult.ensureOpen(env, ctx, t);
     await env.DB.prepare(!asStaff ? 'UPDATE tickets SET unread_user = 0 WHERE id = ?1' : 'UPDATE tickets SET unread_staff = 0 WHERE id = ?1').bind(id).run();
-    return json({ ticket: ticketJson(t), staff: st.staff, owner: st.owner, ...(asStaff ? { orders: await consult.orders(env, id, me) } : {}),
+    return json({ ticket: ticketJson(t), staff: st.staff, owner: st.owner, ...(mine && !st.staff ? { block: ws } : {}), ...(asStaff ? { orders: await consult.orders(env, id, me) } : {}),
       messages: (results || []).map((m) => ({ id: m.id, mine: m.sender === me.uuid, staff: m.staff === 1, system: [2, 4, 5].includes(m.staff), tone: m.staff === 4 ? 'bad' : m.staff === 5 ? 'good' : '', creo: m.staff === 3, name: m.name, body: m.body, at: m.created })) });
   }
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
@@ -544,8 +544,8 @@ async function ticketRoute(request, url, env, ctx, id, action) {
     const text = censor(clean(body.body, 1500));
     if (!text) return json({ error: 'EMPTY' }, 400);
     if (t.status === 'closed') return json({ error: 'CLOSED' }, 400);
-    // a blocked player may still answer the staff member who took the ticket over
-    if (mine && !st.staff && ws.blocked && t.status !== 'claimed') return json({ error: 'BLOCKED', ...ws }, 403);
+    // blocked by Creo itself: the player may still explain to the staff member who took over. Blocked by a person: silence.
+    if (mine && !st.staff && ws.blocked && !(ws.auto && t.status === 'claimed')) return json({ error: 'BLOCKED', ...ws }, 403);
     // staff answer only a ticket they took (the owner can always answer)
     if (!mine && !st.owner && t.claimed_by !== me.uuid) return json({ error: 'NOT_CLAIMED' }, 403);
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM ticket_messages WHERE sender = ?1 AND created > ?2').bind(me.uuid, now - 60000).first();

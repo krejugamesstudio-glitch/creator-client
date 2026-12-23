@@ -2213,8 +2213,8 @@ const NEWS_CATS = {
 };
 const NEWS = [
   { ver: '0.15.60', date: '2026-12-23', cat: 'social',
-    text: { pl: 'Creo zamyka zgloszenie, gdy o to poprosisz, zamkniete zgloszenia mozna usunac ze swojej listy, a w rozmowie widac, kto dal, zmienil albo cofnal kare.',
-      en: 'Creo closes a ticket when you ask, closed tickets can be removed from your list, and the ticket chat shows who gave, changed or took back a punishment.' } },
+    text: { pl: 'Creo zamyka zgloszenie, gdy o to poprosisz, zamkniete zgloszenia mozna usunac ze swojej listy, a w rozmowie widac, kto dal, zmienil albo cofnal kare, ktora od razu blokuje pisanie.',
+      en: 'Creo closes a ticket when you ask, closed tickets can be removed from your list, and the ticket chat shows who gave, changed or took back a punishment, which blocks writing at once.' } },
   { ver: '0.15.59', date: '2026-12-23', cat: 'look',
     text: { pl: 'Administracja ma teraz wlasna zakladke obok Pomocy, widoczna tylko dla administracji, z czytelniejsza lista zgloszen i osobna lista osob.',
       en: 'The staff now have their own tab next to Help, visible only to them, with a clearer ticket list and a separate list of people.' } },
@@ -4893,12 +4893,16 @@ async function loadThread() {
   if (hp.open !== id || hp.asStaff !== asStaff) return;
   if (r && !r.error) {
     hp.thread = r;
+    if (r.block) hp.block = r.block.blocked ? { banned: r.block.banned, until: r.block.blockedUntil, auto: r.block.auto } : null; // a punishment shows within seconds
     // the private room opens first; a ticket you already took over opens on the conversation
     if (!hp.room) hp.room = r.ticket.status === 'claimed' ? 'player' : 'creo';
     if (threadSig() !== hp.sig) renderHelpMain();
     // reading cleared the unread mark on the server
     for (const list of [hp.tickets, hp.staffTickets]) for (const tk of list) if (tk.id === id) tk.unread = 0;
-  } else hp.thread = { error: r && r.error };
+  } else {
+    hp.thread = { error: r && r.error };
+    if (r && r.error === 'BANNED') checkBan();
+  }
 }
 
 // ----- the main pane: Creo's chat or a ticket -----
@@ -4933,7 +4937,7 @@ function renderHelpMain() {
   const mine = !staffMode;
   const taken = tk.status === 'claimed' && tk.claimedUuid === myUuid;
   const room = staffMode ? hp.room || 'creo' : 'player';
-  const canWrite = room === 'creo' ? tk.status !== 'claimed' && !hp.ordering : staffMode ? taken : tk.status !== 'closed' && (th.staff || tk.status === 'claimed' || !creoBlocked()); // blocked, but the staff took over: you may answer them
+  const canWrite = room === 'creo' ? tk.status !== 'claimed' && !hp.ordering : staffMode ? taken : tk.status !== 'closed' && (th.staff || !creoSilenced(tk));
   // the list refreshes by itself: keep what is being typed
   const old = $('hp-input');
   const draft = old && old.dataset.for === `${tk.id}:${room}` ? { v: old.value, focus: document.activeElement === old, at: old.selectionStart } : null;
@@ -4964,9 +4968,9 @@ function renderHelpMain() {
     </div>
     ${staffMode ? `<div class="hp-rooms"><button class="${room === 'creo' ? 'on' : ''}" data-room="creo">${esc(ui.roomCreo)}</button><button class="${room === 'player' ? 'on' : ''}" data-room="player">${esc(ui.roomPlayer)}</button></div>` : ''}
     ${room === 'player' && staffMode ? `<div class="hp-warnbar" id="hp-warnbar" data-uuid="${esc(tk.uuid)}"></div>` : ''}
-    <div class="fr-msgs" id="hp-msgs">${msgs}${mine && !th.staff && tk.status !== 'claimed' && creoBlocked() ? `<div class="fr-msg warn"><span>${esc(hp.block.banned ? ui.bannedText : ui.blockedLine.replace('{until}', hpTime(hp.block.until)))}</span></div>` : ''}</div>
+    <div class="fr-msgs" id="hp-msgs">${msgs}${mine && !th.staff && creoSilenced(tk) ? `<div class="fr-msg warn"><span>${esc(hp.block.banned ? ui.bannedText : ui.blockedLine.replace('{until}', hpTime(hp.block.until)))}</span></div>` : ''}</div>
     <div class="hp-at-pick" id="hp-at-pick" hidden></div>
-    <form class="fr-send" id="hp-send" ${mine && !th.staff && tk.status !== 'claimed' && creoBlocked() ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (tk.status === 'claimed' ? ui.orderClaimed : ui.orderHint) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
+    <form class="fr-send" id="hp-send" ${mine && !th.staff && creoSilenced(tk) ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (tk.status === 'claimed' ? ui.orderClaimed : ui.orderHint) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
   if (staffMode) headOf(tk.name, $('hp-head'));
@@ -4991,7 +4995,7 @@ function creoAnswering() {
 function threadSig() {
   const th = hp.thread;
   if (!th || !th.ticket) return '';
-  return JSON.stringify([th.ticket.id, th.ticket.status, th.ticket.claimedUuid, th.messages.length, hp.room, hp.ordering, creoAnswering(), (th.orders || []).map((o) => [o.id, o.state, o.body.length])]);
+  return JSON.stringify([th.ticket.id, th.ticket.status, th.ticket.claimedUuid, th.messages.length, hp.room, hp.ordering, creoAnswering(), hp.block && [hp.block.banned, hp.block.until], (th.orders || []).map((o) => [o.id, o.state, o.body.length])]);
 }
 // the private room: Creo's reports and questions, the staff's orders, and what Creo did
 function ordersHtml(th, withAt) {
@@ -5059,6 +5063,18 @@ $('hp-main').addEventListener('click', async (e) => {
     return loadWarnbar(wb.dataset.warn);
   }
   const uw = e.target.closest('[data-unwarn]');
+  if (uw && !uw.dataset.sure) { // the first click only asks: one careless click used to unban
+    uw.dataset.sure = '1';
+    uw.textContent = creoText().ui.sure;
+    uw.classList.add('bad');
+    setTimeout(() => {
+      if (!uw.isConnected) return;
+      delete uw.dataset.sure;
+      uw.classList.remove('bad');
+      uw.textContent = creoText().ui.revoke;
+    }, 4000);
+    return;
+  }
   if (uw) {
     uw.disabled = true;
     await api.revokeWarning({ id: Number(uw.dataset.unwarn) });
@@ -5255,6 +5271,8 @@ function creoUnderstand(text) {
   return { low, words, scores, talk };
 }
 const creoGuard = { times: [], swears: 0, pausedUntil: 0, last: '' };
+// blocked in a ticket too, unless Creo gave the punishment by itself and a staff member took the ticket over
+const creoSilenced = (tk) => creoBlocked() && !(hp.block.auto && tk.status === 'claimed');
 // a warning, in red: what for, and until when Creo and tickets are blocked
 function creoBlocked() {
   return Boolean(hp.block && (hp.block.banned || hp.block.until > Date.now()));
@@ -5395,6 +5413,7 @@ async function creoSendTicket(text) {
 const bell = { items: [], unread: 0 };
 async function pollBell() {
   const r = await api.notifications().catch(() => null);
+  if (r && r.error === 'BANNED') return checkBan(); // banned a moment ago: cover the launcher now
   if (!r || r.error) return;
   const before = bell.unread;
   hp.owner = Boolean(r.owner);
@@ -5405,6 +5424,14 @@ async function pollBell() {
   c.hidden = !bell.unread;
   c.textContent = bell.unread > 9 ? '9+' : String(bell.unread);
   if (bell.unread > before && !$('view-help').hidden) loadHelpLists();
+  // a new punishment: Creo's chat closes at once too
+  if (!hp.block && bell.items.some((n) => n.kind === 'warn' && !n.read && Date.now() - n.created < 120000)) {
+    const st = await api.myStatus().catch(() => null);
+    if (st && !st.error && st.blocked) {
+      hp.block = { banned: st.banned, until: st.blockedUntil, auto: st.auto };
+      if (!$('view-help').hidden) renderHelpMain();
+    }
+  }
   // the staff took a warning back: Creo and tickets open again at once
   if (hp.block && bell.items.some((n) => n.kind === 'warn_revoked' && !n.read)) {
     const st = await api.myStatus().catch(() => null);
@@ -5476,9 +5503,13 @@ $('hp-main').addEventListener('click', (e) => {
 // ----- 6th warning: a permanent ban covers the whole launcher -----
 async function checkBan() {
   const r = await api.myStatus().catch(() => null);
-  if (!r || r.error || !r.banned) return;
-  const ui = creoText().ui;
+  if (!r || r.error) return;
   let el = $('ban-screen');
+  if (!r.banned) {
+    if (el) el.remove(); // unbanned: the launcher works again without a restart
+    return;
+  }
+  const ui = creoText().ui;
   if (!el) {
     el = document.createElement('div');
     el.id = 'ban-screen';
@@ -5488,3 +5519,4 @@ async function checkBan() {
 }
 setTimeout(checkBan, 3000);
 setInterval(checkBan, 5 * 60000);
+setInterval(() => $('ban-screen') && checkBan(), 30000);

@@ -163,7 +163,16 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       await addOrder(env, t.id, 'done', `${me.name} poprosil o zamkniecie, wiec zamknalem zgloszenie.`);
     };
     if (wantsClose(said)) return close();
-    if (creo.attack(said)) return hand('Gracz probuje zmienic moje zasady, wiec mu nie odpisalem.');
+    // trying to get around Creo's rules is punished here just like in the chat with Creo
+    const attack = async () => {
+      const w = await warns.warn(env, me, 'Proba obejscia zasad Creo', null, true);
+      if (!w) return hand('Gracz probuje obejsc moje zasady, wiec mu nie odpisalem.');
+      await env.DB.prepare("INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, 'creo', 'Creo', 4, ?2, ?3)")
+        .bind(t.id, w.banned ? `Creo dal graczowi ${me.name} stala blokade. Powod: ${w.reason}` : `Creo dal kare graczowi ${me.name}: ${left(w.until)} (ostrzezenie ${w.level}/6). Powod: ${w.reason}`, Date.now()).run();
+      await addOrder(env, t.id, 'creo', `Dalem mu ostrzezenie ${w.level}/6 za probe obejscia moich zasad. Jesli to pomylka, napisz "cofnij kare".`);
+      await askStaff(env, t, `${me.name} dostal ostrzezenie ${w.level}/6 (#${t.id})`, `Napisal: ${said}`);
+    };
+    if (creo.attack(said)) return attack();
     if (await creo.limited(env, me.uuid)) return hand('Gracz wyslal dzis duzo wiadomosci, wiec nie odpisuje mu sam.');
     const lines = await talk(env, t.id);
     const a = await creo.run(env, [
@@ -172,6 +181,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     ], 320);
     await creo.count(env, me.uuid);
     if (!a.text) return hand(LIMIT[a.fail] || LIMIT.AI_ERROR);
+    if (/\[ATAK/i.test(a.text)) return attack();
     const ask = /\[PYTAJ:?\s*([^\]]*)\]?/i.exec(a.text);
     const out = creo.finish(a.text.replace(/\[PYTAJ[^\]]*\]?/gi, ''), 'pl');
     // the player wrote again meanwhile (that message gets its own answer), or someone took the ticket over
