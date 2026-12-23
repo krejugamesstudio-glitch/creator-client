@@ -38,7 +38,7 @@ Repo jest **publiczne**. Właściciel pisze po polsku; odpowiadaj po polsku.
 
 ## Gdzie co jest
 - `src/main/main.js`: proces główny (ustawienia, logowanie, gra, most HTTP dla moda na 127.0.0.1, sklep/monety, kupowanie kosmetyków `buyCosmetic`, wizytówka `myCard`, znajomi). `src/main/preload.js`: API dla UI.
-- `src/core/`: `cosmetics.js` (serwer kosmetyków), `social.js` (znajomi, czat, wizytówki), `badwords.js` (filtr przekleństw), `shop.js` (monety).
+- `src/core/`: `updates.js` (aktualizacje launchera i blokada gry na starej wersji), `cosmetics.js` (serwer kosmetyków), `social.js` (znajomi, czat, wizytówki), `badwords.js` (filtr przekleństw), `shop.js` (monety).
 - `src/renderer/`: `app.js` (cały UI), `index.html`, `styles.css`, `i18n/pl.json` + `en.json`, `glitch-skin.js` + `glitch-fx.js` (Glitch), `midas-skin.js`.
 - `mod/creatorbadges-26.2/src/com/creatorlauncher/badges/`: `Midas`, `Glitch` (+ shadery `res/.../shaders/core/glitch.*`), `WardrobeScreen`, `FriendsScreen`, `CardScreen`/`CardView`, `MenuButtons`, `LauncherLink` (most do launchera), `CreatorBadges` (komenda `/statrack poziom`). Teksty: `res/assets/creatorbadges/lang/pl_pl.json`, `en_us.json`.
 - `server/cosmetics-worker/`: Cloudflare Worker `creator-cosmetics` (https://creator-cosmetics.creatorclient.workers.dev) + D1 `creator-cosmetics` (id `407ad887-c4e8-4eaa-afb7-22b7ba8a8f9f`): statracki, wizytówki, znajomi, czat. Wdrożenie przez konektor Cloudflare (PUT skryptu jako multipart z wiązaniem D1 `DB`, `compatibility_date: 2026-12-01`).

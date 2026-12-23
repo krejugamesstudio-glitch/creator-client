@@ -16,6 +16,7 @@ const { syncBuiltInMods, writeBadgeConfig } = require('../core/mods');
 const modrinth = require('../core/modrinth');
 const socialauth = require('../core/socialauth');
 const { getJson } = require('../core/net');
+const { createUpdates } = require('../core/updates');
 const { createShop } = require('../core/shop');
 const msauth = require('../core/msauth');
 
@@ -164,6 +165,7 @@ function readSettings() {
     midasKills: 0, // kills while wearing Midas (the gold level comes from this)
     glitchKills: 0, // kills while wearing Glitch (every statrack counts kills)
     uiSounds: true, // click sounds on buttons, sounds of the start screen and background changes
+    autoUpdate: true, // new launcher versions install by themselves (off: the player clicks "Aktualizuj")
     showAllVersions: false,
     recorderEnabled: true,
     recorderPreset: '1080p',
@@ -497,45 +499,37 @@ function badgeModFor(gameVersion) {
 
 // ---------- automatic updates (GitHub Releases) ----------
 // Only the installed copy updates itself (the installer writes app-update.yml next to the app). It looks for a
-// newer release on github.com/krejugamesstudio-glitch/creator-client at start and every 3 hours, downloads it in
-// the background and installs it when you click "Uruchom ponownie" (or when you close the launcher).
+// newer release on github.com/krejugamesstudio-glitch/creator-client at start and every hour (rules: core/updates.js).
 // Settings, accounts and games are kept: they live in the user folders, not in the app folder.
-let updater = null;
-let updateStatus = { state: 'off' };
-function setUpdate(next) {
-  updateStatus = { ...updateStatus, ...next };
-  send('update:status', updateStatus);
-}
+let updates = null;
+let gameStarting = false;
 function setupUpdater() {
   if (!app.isPackaged || !fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
+  let updater;
   try {
     updater = require('electron-updater').autoUpdater;
   } catch {
     return;
   }
-  updater.autoDownload = true;
-  updater.autoInstallOnAppQuit = true;
-  updater.on('checking-for-update', () => setUpdate({ state: 'checking' }));
-  updater.on('update-available', (i) => setUpdate({ state: 'downloading', version: i.version, percent: 0 }));
-  updater.on('update-not-available', () => setUpdate({ state: 'latest' }));
-  updater.on('download-progress', (p) => setUpdate({ state: 'downloading', percent: Math.round(p.percent || 0) }));
-  updater.on('update-downloaded', (i) => setUpdate({ state: 'ready', version: i.version }));
-  updater.on('error', (e) => setUpdate({ state: 'error', error: String((e && e.message) || e).slice(0, 200) }));
-  const check = () => updater.checkForUpdates().catch(() => {});
-  setTimeout(check, 4000);
-  setInterval(check, 3 * 60 * 60 * 1000);
+  updates = createUpdates({
+    updater,
+    isAuto: () => readSettings().autoUpdate !== false,
+    isBusy: () => Boolean(gameProcess || gameStarting || recState.recording),
+    onStatus: (st) => send('update:status', st),
+    install: () => {
+      quitting = true;
+      setImmediate(() => updater.quitAndInstall(true, true));
+    },
+  });
+  setTimeout(updates.check, 4000);
+  setInterval(updates.check, 60 * 60 * 1000);
 }
 
 // ---------- IPC ----------
 function registerIpc() {
-  ipcMain.handle('update:status', () => updateStatus);
-  ipcMain.handle('update:check', () => (updater ? updater.checkForUpdates().then(() => true).catch(() => false) : false));
-  ipcMain.handle('update:install', () => {
-    if (!updater || updateStatus.state !== 'ready') return false;
-    quitting = true;
-    setImmediate(() => updater.quitAndInstall(true, true));
-    return true;
-  });
+  ipcMain.handle('update:status', () => (updates ? updates.status() : { state: 'off' }));
+  ipcMain.handle('update:check', () => (updates ? updates.check() : false));
+  ipcMain.handle('update:install', () => (updates ? updates.update() : false));
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
     hasClientId: Boolean(CONFIG.azureClientId),
@@ -587,9 +581,10 @@ function registerIpc() {
   });
   ipcMain.handle('settings:set', (e, patch) => {
     const allowedKeys = ['language', 'versionId', 'memoryMb', 'hideLauncher', 'showOwnBadge', 'showAllVersions', 'recorderEnabled', 'recorderPreset', 'recorderReplay', 'recorderMic',
-      'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet', 'music', 'musicVolume', 'statrack', 'chibiNick', 'uiSounds', 'tutorialDone'];
+      'recorderFps', 'recorderQuality', 'recorderMicDevice', 'recorderGameDb', 'recorderMicDb', 'recorderGameMute', 'recorderMicMute', 'badgePlatform', 'profileId', 'heroBg', 'pet', 'music', 'musicVolume', 'statrack', 'chibiNick', 'uiSounds', 'tutorialDone', 'autoUpdate'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowedKeys.includes(k)));
     if ('statrack' in clean) clean.statrack = STATRACKS.includes(clean.statrack) && ownsCosmetic(readSettings(), clean.statrack) ? clean.statrack : '';
+    if ('autoUpdate' in clean) clean.autoUpdate = clean.autoUpdate !== false;
     if ('pet' in clean) clean.pet = clean.pet === 'chibi' ? 'chibi' : '';
     if ('chibiNick' in clean) clean.chibiNick = /^[A-Za-z0-9_]{3,16}$/.test(String(clean.chibiNick)) ? String(clean.chibiNick) : '';
     if (patch && patch.card && typeof patch.card === 'object') clean.card = cleanCardSettings(patch.card, readSettings());
@@ -597,6 +592,7 @@ function registerIpc() {
     if (['card', 'pet', 'statrack'].some((k) => k in clean)) scheduleCardSync(1500);
     if ('statrack' in clean) scheduleMidasReport(2000);
     send('settings:changed', saved);
+    if ('autoUpdate' in clean && updates) updates.refresh();
     return saved;
   });
 
@@ -790,9 +786,12 @@ function registerIpc() {
   });
 
   ipcMain.handle('game:play', async (e, arg) => {
-    if (gameProcess) return { error: 'ALREADY_RUNNING' };
-    const { versionId, gameDir, profile } = resolveTarget(arg);
+    if (gameProcess || gameStarting) return { error: 'ALREADY_RUNNING' };
+    gameStarting = true;
     try {
+      // no playing on an outdated launcher
+      if (updates && !(await updates.ensureLatest())) return { error: 'UPDATE_REQUIRED' };
+      const { versionId, gameDir, profile } = resolveTarget(arg);
       const account = await ensureFreshAccount();
       if (!account) return { error: 'NOT_LOGGED_IN' };
       // 6th warning: a permanent ban, the game does not start (checked on the server; offline it cannot be checked)
@@ -878,6 +877,7 @@ function registerIpc() {
               mainWindow.show();
               mainWindow.focus();
             }
+            if (updates) updates.refresh();
           },
         },
       );
@@ -896,6 +896,9 @@ function registerIpc() {
     } catch (err) {
       gameProcess = null;
       return errorPayload(err);
+    } finally {
+      gameStarting = false;
+      if (!gameProcess && updates) updates.refresh();
     }
   });
 
@@ -1442,6 +1445,7 @@ function registerIpc() {
     const was = recState;
     recState = { ...recState, ...st };
     if (recState.recording && !was.recording) notify('recorder.started');
+    if (!recState.recording && was.recording && updates) updates.refresh();
     if (recState.armed && !was.armed) registerHotkeys();
     if (!recState.armed && was.armed) unregisterHotkeys();
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('recorder:state', recState);

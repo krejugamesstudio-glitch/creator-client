@@ -1538,18 +1538,19 @@ api.onNavOpen((view) => {
 function showUpdate(st) {
   const bar = $('update-bar');
   if (!bar || !st) return;
-  const text = $('update-text'), btn = $('update-btn');
-  if (st.state === 'downloading') {
-    bar.hidden = false;
-    btn.hidden = true;
-    text.textContent = `Pobieranie aktualizacji ${st.version || ''}... ${st.percent || 0}%`;
-  } else if (st.state === 'ready') {
-    bar.hidden = false;
-    btn.hidden = false;
-    text.textContent = `Nowa wersja ${st.version || ''} jest gotowa`;
-  } else {
-    bar.hidden = true;
-  }
+  const btn = $('update-btn');
+  const v = { version: st.version || '', pct: st.percent || 0, left: st.left || 0 };
+  const texts = {
+    available: 'update.available',
+    downloading: 'update.downloading',
+    failed: 'update.failed',
+    ready: st.waiting ? 'update.waiting' : st.left ? 'update.countdown' : 'update.ready',
+  };
+  bar.hidden = !texts[st.state];
+  if (bar.hidden) return;
+  $('update-text').textContent = t(texts[st.state], v);
+  btn.hidden = st.state === 'downloading' || Boolean(st.waiting);
+  btn.textContent = t(st.state === 'available' ? 'update.do' : st.state === 'failed' ? 'update.retry' : 'update.restart');
 }
 if (api.onUpdate) {
   api.onUpdate(showUpdate);
@@ -2172,6 +2173,12 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.52', date: '2026-12-23', cat: 'look',
+    text: { pl: 'Nowy samouczek: sam wchodzisz do Szafki, zakladasz chibi, a na koniec odpalasz gre.',
+      en: 'New tutorial: you open the Wardrobe yourself, put on the chibi and start the game at the end.' } },
+  { ver: '0.15.52', date: '2026-12-23', cat: 'game',
+    text: { pl: 'Gra rusza tylko na najnowszej wersji klienta, a aktualizacje instaluja sie same (mozna to wylaczyc w Ustawieniach i aktualizowac recznie).',
+      en: 'The game starts only on the newest client version, and updates install by themselves (you can turn that off in Settings and update by hand).' } },
   { ver: '0.15.51', date: '2026-12-23', cat: 'game',
     text: { pl: 'Nicki graczy w grze nie maja juz ciemnego tla: sam nick z lekkim cieniem, a obok nowe ikonki YouTube i TikToka.',
       en: 'Player names in game no longer have the dark box: just the nick with a light shadow, next to new YouTube and TikTok icons.' } },
@@ -4363,21 +4370,34 @@ api.onSocialPoke(() => {
   if (currentView === 'friends') pollChat();
 });
 
-// ---------- first start: a short tour of the launcher (can be skipped; Settings can show it again) ----------
+// ---------- first start: a tutorial done by hand (can be skipped; Settings can show it again) ----------
+// Steps with act: the player has to click the lit thing (other clicks are blocked) and the tutorial moves on by itself.
+// ready(): the step can be done now; when it cannot (e.g. the chibi is already on) it only explains, with "Dalej".
+const chibiOn = () => wornPet() === 'chibi';
 const TOUR = [
-  { key: 'hello' },
-  { key: 'play', view: 'home', target: '#btn-play' },
+  { key: 'hello', view: 'home' },
+  { key: 'wardrobe', view: 'home', target: '.navbtn[data-view="skin"]', act: true },
+  { key: 'cosmetics', view: 'skin', target: '.wr-cat[data-wcat="cosmetics"]', act: true, prepare: () => { wr.sub = null; } },
+  { key: 'pick', view: 'skin', target: '#wr-items [data-item="chibi"]', act: true, prepare: () => tourCosmetics(null) },
+  { key: 'wear', view: 'skin', target: '#wr-buy-btn', act: true, prepare: () => tourCosmetics('chibi'), ready: () => !chibiOn(), done: chibiOn },
+  { key: 'home', view: 'skin', target: '.navbtn[data-view="home"]', act: true },
   { key: 'profile', view: 'home', target: '#profile-select' },
-  { key: 'account', view: 'home', target: '#acc-btn' },
-  { key: 'coins', view: 'home', target: '#btn-shop' },
-  { key: 'wardrobe', target: '.navbtn[data-view="skin"]' },
-  { key: 'profiles', target: '#nav-profiles' },
-  { key: 'recorder', target: '.navbtn[data-view="recorder"]' },
-  { key: 'friends', target: '.navbtn[data-view="friends"]' },
-  { key: 'news', target: '.navbtn[data-view="news"]' },
-  { key: 'end' },
+  { key: 'play', view: 'home', target: '#btn-play', act: true, ready: () => playMode() === 'idle' },
 ];
-const tour = { step: -1 };
+const tour = { step: -1, act: false, clicked: false, timer: 0 };
+// the cosmetics page with this item chosen (also when coming back a step)
+function tourCosmetics(item) {
+  if (wr.cat === 'cosmetics' && !wr.sub && wr.item === item) return;
+  wr.cat = 'cosmetics';
+  wr.sub = null;
+  wr.item = item;
+  renderWardrobe();
+}
+const tourTarget = () => {
+  const s = TOUR[tour.step];
+  const el = s && s.target ? document.querySelector(s.target) : null;
+  return el && el.offsetParent ? el : null;
+};
 function tourBuild() {
   if ($('tour')) return;
   const el = document.createElement('div');
@@ -4387,6 +4407,7 @@ function tourBuild() {
     <div class="tour-tip" id="tour-tip">
       <div class="tour-top"><b id="tour-title"></b><span id="tour-count"></span></div>
       <p id="tour-text"></p>
+      <p class="tour-do" id="tour-do"></p>
       <div class="tour-buttons">
         <button class="pv-btn" id="tour-skip"></button><span class="grow"></span>
         <button class="pv-btn" id="tour-back"></button><button class="pv-btn accent" id="tour-next"></button>
@@ -4395,43 +4416,86 @@ function tourBuild() {
   document.body.appendChild(el);
   $('tour-skip').addEventListener('click', () => tourEnd());
   $('tour-back').addEventListener('click', () => tourGo(tour.step - 1));
-  $('tour-next').addEventListener('click', () => (tour.step >= TOUR.length - 1 ? tourEnd() : tourGo(tour.step + 1)));
+  $('tour-next').addEventListener('click', () => tourNext());
   window.addEventListener('resize', () => tour.step >= 0 && tourPlace());
+  // while something is to be clicked, only that thing (and the bubble, the window buttons, the update bar) can be clicked
+  for (const type of ['pointerdown', 'mousedown', 'click', 'dblclick']) {
+    window.addEventListener(type, (e) => {
+      if (tour.step < 0 || !tour.act) return;
+      const target = tourTarget();
+      if (target && target.contains(e.target)) {
+        if (type === 'click') tour.clicked = true;
+        return;
+      }
+      if (e.target.closest && e.target.closest('#tour-tip, #btn-min, #btn-close, #update-bar')) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+  }
   document.addEventListener('keydown', (e) => {
     if (tour.step < 0) return;
     if (e.key === 'Escape') tourEnd();
-    else if (e.key === 'ArrowRight' || e.key === 'Enter') $('tour-next').click();
     else if (e.key === 'ArrowLeft' && tour.step > 0) tourGo(tour.step - 1);
+    else if ((e.key === 'ArrowRight' || e.key === 'Enter') && !tour.act) {
+      e.preventDefault(); // (Enter on a focused button would count twice)
+      tourNext();
+    }
   });
 }
 function tourStart() {
   tourBuild();
   $('tour').hidden = false;
+  clearInterval(tour.timer);
+  tour.timer = setInterval(tourTick, 120);
   tourGo(0);
+}
+function tourNext() {
+  if (tour.step >= TOUR.length - 1) tourEnd();
+  else tourGo(tour.step + 1);
+}
+// keeps the light on its target (pages slide in, lists scroll) and moves on once the step is done
+function tourTick() {
+  if (tour.step < 0) return;
+  const s = TOUR[tour.step];
+  if (tour.act && (s.done ? s.done() : tour.clicked)) tourNext();
+  else tourPlace();
 }
 function tourGo(i) {
   tour.step = Math.max(0, Math.min(TOUR.length - 1, i));
   const s = TOUR[tour.step];
   if (s.view && currentView !== s.view) showView(s.view);
+  if (s.prepare) s.prepare();
+  const last = tour.step === TOUR.length - 1;
+  tour.clicked = false;
+  tour.act = Boolean(s.act && (!s.ready || s.ready()));
+  $('tour').classList.toggle('act', tour.act);
   $('tour-title').textContent = t(`tour.${s.key}.title`);
-  $('tour-text').textContent = t(`tour.${s.key}.text`);
+  $('tour-text').textContent = t(`tour.${s.key}.${s.act && !tour.act ? 'already' : 'text'}`);
+  $('tour-do').hidden = !tour.act;
+  $('tour-do').textContent = tour.act ? t(`tour.${s.key}.do`) : '';
   $('tour-count').textContent = `${tour.step + 1}/${TOUR.length}`;
   $('tour-back').textContent = t('tour.back');
   $('tour-back').hidden = tour.step === 0;
   $('tour-skip').textContent = t('tour.skip');
-  $('tour-skip').hidden = tour.step === TOUR.length - 1;
-  $('tour-next').textContent = t(tour.step === 0 ? 'tour.start' : tour.step === TOUR.length - 1 ? 'tour.done' : 'tour.next');
+  $('tour-skip').hidden = last && !tour.act;
+  $('tour-next').textContent = t(tour.step === 0 ? 'tour.start' : last ? 'tour.done' : 'tour.next');
+  $('tour-next').hidden = tour.act;
+  const target = tourTarget();
+  if (target) target.scrollIntoView({ block: 'nearest' });
   // after the page has switched
   requestAnimationFrame(() => requestAnimationFrame(tourPlace));
 }
 function tourPlace() {
-  const s = TOUR[tour.step];
+  if (tour.step < 0) return;
   const hole = $('tour-hole');
   const tip = $('tour-tip');
-  const target = s.target ? document.querySelector(s.target) : null;
-  const r = target && target.offsetParent ? target.getBoundingClientRect() : null;
-  const W = window.innerWidth;
-  const H = window.innerHeight;
+  const target = tourTarget();
+  // measured inside the tutorial's own layer (the app frame can start lower than the window)
+  const base = $('tour').getBoundingClientRect();
+  const b = target ? target.getBoundingClientRect() : null;
+  const r = b ? { left: b.left - base.left, right: b.right - base.left, top: b.top - base.top, bottom: b.bottom - base.top, width: b.width, height: b.height } : null;
+  const W = base.width;
+  const H = base.height;
   tip.classList.toggle('center', !r);
   if (!r) {
     hole.classList.add('none');
@@ -4460,8 +4524,10 @@ function tourPlace() {
 }
 function tourEnd() {
   tour.step = -1;
+  tour.act = false;
+  clearInterval(tour.timer);
   if ($('tour')) $('tour').hidden = true;
-  showView('home');
+  if (currentView !== 'home') showView('home');
   if (!(state.settings && state.settings.tutorialDone)) api.setSettings({ tutorialDone: true }).then((s) => (state.settings = s));
 }
 // shown once, after the start screen, on the first start of the launcher
@@ -4491,6 +4557,7 @@ function fillSettings() {
   $('ram-range').value = String(state.settings.memoryMb);
   $('opt-hide').checked = !!state.settings.hideLauncher;
   $('opt-music').checked = state.settings.music !== false;
+  $('opt-autoupdate').checked = state.settings.autoUpdate !== false;
   $('opt-sounds').checked = state.settings.uiSounds !== false;
   if (window.SFX) window.SFX.setEnabled(state.settings.uiSounds !== false);
   $('music-range').value = state.settings.musicVolume ?? 30;
@@ -4515,6 +4582,9 @@ $('ram-range').addEventListener('change', async (e) => {
 });
 $('opt-hide').addEventListener('change', async (e) => {
   state.settings = await api.setSettings({ hideLauncher: e.target.checked });
+});
+$('opt-autoupdate').addEventListener('change', async (e) => {
+  state.settings = await api.setSettings({ autoUpdate: e.target.checked });
 });
 $('opt-sounds').addEventListener('change', async (e) => {
   state.settings = await api.setSettings({ uiSounds: e.target.checked });
