@@ -159,7 +159,7 @@ export function makeCreo({ json, clean, hasBadWords, warns, onWarn }) {
     const safe = history.filter((m) => !JAILBREAK.test(fold(m.content))).map((m) => ({ role: m.role, content: m.role === 'user' ? `Wiadomosc gracza: ${m.content}` : m.content.slice(0, 400) }));
 
     if (await limited(env, me.uuid)) return json({ fallback: true, reason: 'PLAYER_LIMIT' });
-    const a = await run(env, [{ role: 'system', content: `${rules(lang)}\nGracz ma nick: ${me.name}.` }, ...turns(safe)], 320);
+    const a = await run(env, [{ role: 'system', content: `${rules(lang)}\nGracz ma nick: ${me.name}. JEZYK: odpowiadaj zawsze w jezyku ostatniej wiadomosci gracza (po angielsku -> po angielsku), a gdy nie da sie go rozpoznac, ${lang === 'en' ? 'po angielsku' : 'po polsku'}.` }, ...turns(safe)], 320);
     if (!a.text) return json({ fallback: true, reason: a.fail });
     await count(env, me.uuid);
     if (/\[ATAK/i.test(a.text)) return punish(); // the AI caught an attempt that the word list missed
