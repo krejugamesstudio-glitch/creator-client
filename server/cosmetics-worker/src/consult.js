@@ -89,6 +89,26 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       if (a.text) await env.DB.prepare('UPDATE ticket_orders SET body = ?2 WHERE id = ?1').bind(r.meta.last_row_id, brief(t, text(a.text, 300), said)).run();
     })().catch(() => {}));
   }
+  // Creo gave a warning by itself in its own chat: the staff get a ticket with that chat, so they can check it,
+  // take the warning back ("cofnij kare") or take over and talk to the player.
+  async function warned(env, me, history, w) {
+    const now = Date.now();
+    const said = censor(history[history.length - 1].content);
+    const note = w.banned ? `Dostales ostrzezenie ${w.level}/6 i stala blokade. Powod: ${w.reason}.` : `Dostales ostrzezenie ${w.level}/6. Powod: ${w.reason}. Administracja to widzi i moze je cofnac, jesli to pomylka.`;
+    const open1 = await env.DB.prepare("SELECT id FROM tickets WHERE uuid = ?1 AND topic = 'warn' AND status != 'closed' ORDER BY id DESC LIMIT 1").bind(me.uuid).first();
+    const id = open1 ? open1.id : (await env.DB.prepare("INSERT INTO tickets (uuid, name, topic, status, version, created, updated, unread_user, unread_staff) VALUES (?1, ?2, 'warn', 'open', '', ?3, ?3, 0, 0)").bind(me.uuid, me.name, now).run()).meta.last_row_id;
+    const add = env.DB.prepare('INSERT INTO ticket_messages (ticket, sender, name, staff, body, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)');
+    await env.DB.batch([
+      add.bind(id, me.uuid, me.name, 0, said, now),
+      add.bind(id, 'creo', 'Creo', 3, note, now + 1),
+      env.DB.prepare('UPDATE tickets SET updated = ?2, unread_user = unread_user + 1, unread_staff = unread_staff + 1 WHERE id = ?1').bind(id, now),
+    ]);
+    const chat = history.slice(-6).map((m) => `${m.role === 'user' ? me.name : 'Creo'}: ${censor(m.content).slice(0, 200)}`).join('\n');
+    await addOrder(env, id, 'brief', `Dalem graczowi ${me.name} ostrzezenie ${w.level}/6${w.banned ? ' (stala blokada)' : ` (blokada Pomocy: ${TERMS[w.level]})`}.\nPowod: ${w.reason}\n\nRozmowa:\n${chat}\n\nJesli to pomylka, napisz "cofnij kare". Mozesz tez kliknac Przejmij i z nim porozmawiac.`);
+    const title = `${me.name} dostal ostrzezenie ${w.level}/6 (#${id})`;
+    await notify(env, OWNER, 'mention', title, `Napisal: ${said.slice(0, 120)}`, id);
+    await notifyStaff(env, 'ticket_new', title, `Napisal: ${said.slice(0, 120)}`, id, [OWNER, me.uuid]);
+  }
   // tickets from before this version get their report when staff first open them
   async function ensureOpen(env, ctx, t) {
     if (t.status === 'closed') return;
@@ -247,5 +267,5 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
     return json({ ok: true });
   }
 
-  return { open, ensureOpen, orders, playerWrote, order, confirm };
+  return { open, warned, ensureOpen, orders, playerWrote, order, confirm };
 }

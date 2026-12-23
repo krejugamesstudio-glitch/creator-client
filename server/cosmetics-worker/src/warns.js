@@ -11,6 +11,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
   const rowJson = (r) => ({ id: r.id, level: r.level, reason: r.reason, by: r.auto ? 'Creo' : r.by_name, auto: Boolean(r.auto), created: r.created, until: r.until, revoked: Boolean(r.revoked) });
 
   async function state(env, uuid) {
+    if (uuid === OWNER) return { level: 0, banned: false, blocked: false, blockedUntil: 0, reason: '' }; // the owner cannot lock himself out
     const { results } = await env.DB.prepare('SELECT * FROM warnings WHERE uuid = ?1 AND revoked = 0 ORDER BY id').bind(uuid).all();
     const list = results || [];
     const last = list[list.length - 1];
@@ -25,6 +26,7 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
   async function warn(env, target, reason, by, auto, to) {
     const now = Date.now();
     if (auto) {
+      if ((await staffOf(env, target.uuid)).staff) return null; // the staff test Creo: no warnings for them
       const recent = await env.DB.prepare('SELECT 1 AS x FROM warnings WHERE uuid = ?1 AND auto = 1 AND revoked = 0 AND created > ?2').bind(target.uuid, now - 10 * 60000).first();
       if (recent) return null;
     }
@@ -38,7 +40,8 @@ export function makeWarns({ json, clean, notify, staffOf, OWNER }) {
     await env.DB.batch(rows);
     const text = level >= BAN_LEVEL ? `Stala blokada Creator Client. Powod: ${reason}` : `Powod: ${reason}. Creo i zgloszenia sa zablokowane do ${when(until)}.`;
     await notify(env, target.uuid, 'warn', `Ostrzezenie ${level}/${BAN_LEVEL}`, text, 0);
-    if (level >= BAN_LEVEL && target.uuid !== OWNER) await notify(env, OWNER, 'warn', `${target.name} dostal stala blokade`, `Powod: ${reason}`, 0);
+    // the owner hears about every punishment given by someone else from the staff (Creo's own ones come with a ticket)
+    if (by && by.uuid !== OWNER && target.uuid !== OWNER) await notify(env, OWNER, 'warn', `${target.name}: ${level >= BAN_LEVEL ? 'stala blokada' : `ostrzezenie ${level}/${BAN_LEVEL}`}`, `Od: ${by.name}. Powod: ${reason}`, 0);
     return { level, until, reason: clean(reason, 120), banned: level >= BAN_LEVEL, blocked: true, blockedUntil: until };
   }
 

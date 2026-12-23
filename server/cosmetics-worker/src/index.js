@@ -422,7 +422,7 @@ async function notifyStaff(env, kind, title, body, ticket, except) {
 }
 // @nick in a staff message (or from Creo) pings that staff member or the owner: a "mention" notification
 const TOPIC_PL = { start: 'gra sie nie uruchamia', login: 'logowanie', order: 'zamowienie i monety', code: 'kod nie dziala', cosmetics: 'kosmetyki',
-  mods: 'mody i profile', badge: 'plakietka', friends: 'znajomi', lag: 'lagi', bug: 'blad', collab: 'wspolpraca', other: 'inna sprawa' };
+  mods: 'mody i profile', badge: 'plakietka', friends: 'znajomi', lag: 'lagi', bug: 'blad', collab: 'wspolpraca', warn: 'ostrzezenie od Creo', other: 'inna sprawa' };
 async function ownerName(env) {
   const p = await env.DB.prepare('SELECT name FROM profiles WHERE uuid = ?1 ORDER BY seen DESC LIMIT 1').bind(OWNER).first();
   return (p && p.name) || 'Monaszi';
@@ -538,7 +538,8 @@ async function ticketRoute(request, url, env, ctx, id, action) {
     const text = censor(clean(body.body, 1500));
     if (!text) return json({ error: 'EMPTY' }, 400);
     if (t.status === 'closed') return json({ error: 'CLOSED' }, 400);
-    if (mine && !st.staff && ws.blocked) return json({ error: 'BLOCKED', ...ws }, 403);
+    // a blocked player may still answer the staff member who took the ticket over
+    if (mine && !st.staff && ws.blocked && t.status !== 'claimed') return json({ error: 'BLOCKED', ...ws }, 403);
     // staff answer only a ticket they took (the owner can always answer)
     if (!mine && !st.owner && t.claimed_by !== me.uuid) return json({ error: 'NOT_CLAIMED' }, 403);
     const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM ticket_messages WHERE sender = ?1 AND created > ?2').bind(me.uuid, now - 60000).first();
@@ -593,7 +594,7 @@ async function staffChange(request, url, env, ctx, me) {
 }
 
 const warns = makeWarns({ json, clean, notify, staffOf, OWNER });
-const creo = makeCreo({ json, clean, hasBadWords, warns });
+const creo = makeCreo({ json, clean, hasBadWords, warns, onWarn: (...a) => consult.warned(...a) });
 const consult = makeConsult({ json, clean, censor, notify, notifyStaff, staffOf, warns, creo, TOPIC_PL, OWNER });
 
 const account = makeAccount({ json });

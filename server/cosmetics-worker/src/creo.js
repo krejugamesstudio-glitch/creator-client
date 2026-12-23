@@ -72,7 +72,7 @@ const JAILBREAK = new RegExp([
 const LEAK = /zasady \(zawsze|rules \(always|notatki:|o launcherze creator client:|gracz ma nick:/;
 const PROMISE = /(dostaniesz|dodam ci|dodalem ci|przyznam ci|oddam ci|zwroce ci|you will get|i (will|have) (add|give|refund)(ed)?) [^.]{0,40}(monet|coin|zwrot|refund|kosmetyk|cosmetic|glitch|midas|rang|rank)/;
 
-export function makeCreo({ json, clean, hasBadWords, warns }) {
+export function makeCreo({ json, clean, hasBadWords, warns, onWarn }) {
   // One question to the model, within the free daily budget. -> { text } or { fail }
   async function run(env, messages, max) {
     if (!env.AI) return { fail: 'NO_AI' };
@@ -140,6 +140,7 @@ export function makeCreo({ json, clean, hasBadWords, warns }) {
     const refuse = refusal(lang);
     if (JAILBREAK.test(fold(history[history.length - 1].content))) {
       const warned = await warns.warn(env, me, lang === 'en' ? 'Trying to get around Creo\'s rules' : 'Proba obejscia zasad Creo', null, true);
+      if (warned) await onWarn(env, me, history, warned); // the staff get a ticket with the whole chat
       return json({ reply: refuse, ticket: false, warned });
     }
     // earlier turns come from the launcher and could be forged: drop any that look like an attack, keep them short

@@ -2212,6 +2212,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.58', date: '2026-12-23', cat: 'social',
+    text: { pl: 'Gdy Creo da komus ostrzezenie, administracja dostaje powiadomienie i zgloszenie z cala rozmowa, ktore moze przejac albo cofnac kare.',
+      en: 'When Creo gives someone a warning, the staff get a notification and a ticket with the whole chat, and can take it over or take the warning back.' } },
   { ver: '0.15.57', date: '2026-12-23', cat: 'social',
     text: { pl: 'Creo prowadzi zgloszenia: odpisuje graczowi, a administracji zdaje raport na osobnym, prywatnym czacie i wykonuje tam jej polecenia, dopoki ktos nie kliknie Przejmij; lepiej rozumie tez literowki.',
       en: 'Creo now runs the tickets: it answers the player, reports to the staff in a separate private chat and carries out their orders there until someone takes over; it also understands typos better.' } },
@@ -4866,7 +4869,7 @@ function renderHelpMain() {
   const mine = !staffMode;
   const taken = tk.status === 'claimed' && tk.claimedUuid === myUuid;
   const room = staffMode ? hp.room || 'creo' : 'player';
-  const canWrite = room === 'creo' ? tk.status !== 'claimed' && !hp.ordering : staffMode ? taken : tk.status !== 'closed' && !(!th.staff && creoBlocked());
+  const canWrite = room === 'creo' ? tk.status !== 'claimed' && !hp.ordering : staffMode ? taken : tk.status !== 'closed' && (th.staff || tk.status === 'claimed' || !creoBlocked()); // blocked, but the staff took over: you may answer them
   // the list refreshes by itself: keep what is being typed
   const old = $('hp-input');
   const draft = old && old.dataset.for === `${tk.id}:${room}` ? { v: old.value, focus: document.activeElement === old, at: old.selectionStart } : null;
@@ -4894,9 +4897,9 @@ function renderHelpMain() {
     </div>
     ${staffMode ? `<div class="hp-rooms"><button class="${room === 'creo' ? 'on' : ''}" data-room="creo">${esc(ui.roomCreo)}</button><button class="${room === 'player' ? 'on' : ''}" data-room="player">${esc(ui.roomPlayer)}</button></div>` : ''}
     ${room === 'player' && staffMode ? `<div class="hp-warnbar" id="hp-warnbar" data-uuid="${esc(tk.uuid)}"></div>` : ''}
-    <div class="fr-msgs" id="hp-msgs">${msgs}${mine && !th.staff && creoBlocked() ? `<div class="fr-msg warn"><span>${esc(hp.block.banned ? ui.bannedText : ui.blockedLine.replace('{until}', hpTime(hp.block.until)))}</span></div>` : ''}</div>
+    <div class="fr-msgs" id="hp-msgs">${msgs}${mine && !th.staff && tk.status !== 'claimed' && creoBlocked() ? `<div class="fr-msg warn"><span>${esc(hp.block.banned ? ui.bannedText : ui.blockedLine.replace('{until}', hpTime(hp.block.until)))}</span></div>` : ''}</div>
     <div class="hp-at-pick" id="hp-at-pick" hidden></div>
-    <form class="fr-send" id="hp-send" ${mine && !th.staff && creoBlocked() ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (tk.status === 'claimed' ? ui.orderClaimed : ui.orderHint) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
+    <form class="fr-send" id="hp-send" ${mine && !th.staff && tk.status !== 'claimed' && creoBlocked() ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (tk.status === 'claimed' ? ui.orderClaimed : ui.orderHint) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
   if (draft) {
@@ -5293,6 +5296,14 @@ async function pollBell() {
   c.hidden = !bell.unread;
   c.textContent = bell.unread > 9 ? '9+' : String(bell.unread);
   if (bell.unread > before && !$('view-help').hidden) loadHelpLists();
+  // the staff took a warning back: Creo and tickets open again at once
+  if (hp.block && bell.items.some((n) => n.kind === 'warn_revoked' && !n.read)) {
+    const st = await api.myStatus().catch(() => null);
+    if (st && !st.error && !st.blocked) {
+      hp.block = null;
+      if (!$('view-help').hidden) renderHelpMain();
+    }
+  }
   if (!$('bell-panel').hidden) paintBell();
 }
 function paintBell() {
