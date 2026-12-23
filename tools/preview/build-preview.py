@@ -97,12 +97,21 @@ mock = """'use strict';
     'tickets:list': () => ({ tickets: TK.filter((t) => t.uuid === ME).map(tkRow), staff: true, owner: true }),
     'tickets:staff': ({ closed }) => ({ tickets: TK.filter((t) => (closed ? t.status === 'closed' : t.status !== 'closed')).map(tkRow), staff: true, owner: true }),
     'tickets:create': ({ topic, body }) => { const id = TK.length + 1; TK.push({ id, uuid: ME, name: 'Monaszi', topic, status: 'open', claimedBy: '', claimedUuid: '', version: 'APPVERSION', created: Date.now(), updated: Date.now(), msgs: [{ id: 1, sender: ME, name: 'Monaszi', staff: 0, body, at: Date.now() }] }); return { ok: true, id }; },
-    'tickets:get': ({ id }) => { const t = TK.find((x) => x.id === id); return t ? { ticket: tkRow(t), staff: true, owner: true, messages: t.msgs.map((m) => ({ id: m.id, mine: m.sender === ME, staff: m.staff === 1, system: m.staff === 2, name: m.name, body: m.body, at: m.at })) } : { error: 'NOT_FOUND' }; },
-    'tickets:action': ({ id, action, body }) => { const t = TK.find((x) => x.id === id); if (!t) return { error: 'NOT_FOUND' };
+    'tickets:get': ({ id, as }) => { const t = TK.find((x) => x.id === id); return t ? { ticket: tkRow(t), staff: true, owner: true, ...(as === 'staff' || t.uuid !== ME ? { orders: (t.orders || []).map((o) => ({ ...o })) } : {}), messages: t.msgs.map((m) => ({ id: m.id, mine: m.sender === ME, staff: m.staff === 1, system: m.staff === 2, creo: m.staff === 3, name: m.name, body: m.body, at: m.at })) } : { error: 'NOT_FOUND' }; },
+    'tickets:action': ({ id, action, body, as, order, ok }) => { const t = TK.find((x) => x.id === id); if (!t) return { error: 'NOT_FOUND' };
       if (action === 'claim') { t.status = 'claimed'; t.claimedBy = 'Monaszi'; t.claimedUuid = ME; t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: 2, body: 'Monaszi zajmuje sie Twoim zgloszeniem.', at: Date.now() }); }
       if (action === 'close') { t.status = 'closed'; t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: 2, body: 'Monaszi zamyka zgloszenie.', at: Date.now() }); }
+      if (action === 'release') { t.status = 'open'; t.claimedBy = ''; t.claimedUuid = ''; }
+      // orders to Creo in the preview: a fixed answer (the real one is an AI on the server)
+      if (action === 'order') {
+        const o = (kind, b, x) => (t.orders = t.orders || []).push({ id: Date.now() + t.orders.length, kind, mine: kind === 'staff', name: kind === 'staff' ? 'Monaszi' : 'Creo', body: b, state: '', at: Date.now(), ...x });
+        o('staff', body);
+        if (/ban|kar|ostrz/i.test(body)) o('action', `Dac graczowi ${t.name} ostrzezenie 2/6 (blokada Pomocy: 1 dzien)?\\nPowod: Decyzja administracji`, { state: 'pending' });
+        else { t.msgs.push({ id: Date.now(), sender: 'creo', name: 'Creo', staff: 3, body: 'Podeslesz mi cala tresc bledu?', at: Date.now() }); o('sent', 'Podeslesz mi cala tresc bledu?'); o('creo', 'Zapytalem go.'); }
+      }
+      if (action === 'confirm') { const o = t.orders.find((x) => x.id === order); o.state = ok ? 'done' : 'cancelled'; if (ok) t.orders.push({ id: Date.now(), kind: 'done', body: `${t.name} ma ostrzezenie 2/6.`, state: '', at: Date.now() }); }
       if (action === 'reopen') { t.status = t.claimedUuid ? 'claimed' : 'open'; }
-      if (action === 'messages') t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: t.uuid === ME ? 0 : 1, body, at: Date.now() });
+      if (action === 'messages') t.msgs.push({ id: Date.now(), sender: ME, name: 'Monaszi', staff: t.uuid === ME && as !== 'staff' ? 0 : 1, body, at: Date.now() });
       return { ok: true }; },
     'staff:list': () => ({ staff: [{ uuid: '1'.repeat(32), name: 'Janosik_PL', added: Date.now() }], owner: true, ownerName: 'Monaszi' }),
     'staff:change': ({ name }) => (name ? { ok: true, name } : { ok: true }),
@@ -159,7 +168,8 @@ mock = """'use strict';
       { id: 1, sender: ME, name: 'Monaszi', staff: 0, body: 'Kod ZIMA2026 pisze ze jest uzyty, a wpisuje go pierwszy raz.', at: Date.now() - 72e5 },
       { id: 2, sender: 'j', name: 'Janosik_PL', staff: 2, body: 'Janosik_PL zajmuje sie Twoim zgloszeniem.', at: Date.now() - 7e6 },
       { id: 3, sender: 'j', name: 'Janosik_PL', staff: 1, body: 'Sprawdzilem, kod byl wpisany na innym koncie. Dodalem Ci monety recznie.', at: Date.now() - 6e5 } ] },
-    { id: 2, uuid: '3'.repeat(32), name: 'Tomek2012', topic: 'start', status: 'open', claimedBy: '', claimedUuid: '', version: 'APPVERSION', created: Date.now() - 18e5, updated: Date.now() - 18e5, unread: 1, msgs: [
+    { id: 2, uuid: '3'.repeat(32), name: 'Tomek2012', topic: 'start', status: 'open', claimedBy: '', claimedUuid: '', version: 'APPVERSION', created: Date.now() - 18e5, updated: Date.now() - 18e5, unread: 1, orders: [
+      { id: 1, kind: 'brief', name: 'Creo', body: 'Gracz: Tomek2012 (launcher APPVERSION)\\nTemat: gra sie nie uruchamia\\nCzego chce: Gra wylacza mu sie zaraz po starcie, w logach brakuje pamieci.\\nNapisal: "Gra sie zamyka od razu po kliknieciu Graj."\\nCo mam zrobic?', state: '', at: Date.now() - 18e5 } ], msgs: [
       { id: 1, sender: 't', name: 'Tomek2012', staff: 0, body: 'Gra sie zamyka od razu po kliknieciu Graj. W latest.log jest: java.lang.OutOfMemoryError', at: Date.now() - 18e5 } ] },
   ];
   const NOTE = [

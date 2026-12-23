@@ -42,12 +42,12 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession }) {
     return loggingIn;
   }
 
-  async function call(method, path, body, { auth = true } = {}) {
+  async function call(method, path, body, { auth = true, timeout = 15000 } = {}) {
     if (!base) throw new SocialError('OFFLINE', 0);
     for (let attempt = 0; attempt < 2; attempt++) {
       const headers = { 'Content-Type': 'application/json' };
       if (auth) headers.Authorization = `Bearer ${(await session(attempt > 0)).token}`;
-      const res = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(15000) });
+      const res = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout) });
       if (res.status === 401 && auth && attempt === 0) continue; // the token ran out: sign in again once
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new SocialError(data.error || `HTTP_${res.status}`, res.status);
@@ -79,11 +79,16 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession }) {
     send: (to, body) => call('POST', '/api/messages', { to, body: String(body || '').slice(0, 500) }),
     // help tickets (Pomoc), staff panel and the bell
     tickets: () => call('GET', '/api/tickets'),
-    newTicket: (topic, body, version, trail) => call('POST', '/api/tickets', { topic: String(topic || 'other'), body: String(body || '').slice(0, 1500), version, trail: String(trail || '').slice(0, 300) }),
-    ticket: (id) => call('GET', `/api/tickets/${Math.floor(Number(id)) || 0}`),
-    ticketAction: (id, action, body) => {
-      if (!['messages', 'claim', 'close', 'reopen'].includes(action)) return Promise.reject(new SocialError('BAD_REQUEST', 400));
-      return call('POST', `/api/tickets/${Math.floor(Number(id)) || 0}/${action}`, body ? { body: String(body).slice(0, 1500) } : {});
+    newTicket: (topic, body, version, trail) => call('POST', '/api/tickets', { topic: String(topic || 'other'), body: String(body || '').slice(0, 1500), version, trail: String(trail || '').slice(0, 600) }),
+    // as 'staff': the staff panel's view (also for your own ticket), with the private room (orders) that the player never gets
+    ticket: (id, as) => call('GET', `/api/tickets/${Math.floor(Number(id)) || 0}${as === 'staff' ? '?as=staff' : ''}`),
+    ticketAction: (id, action, p = {}) => {
+      if (!['messages', 'claim', 'release', 'close', 'reopen', 'order', 'confirm'].includes(action)) return Promise.reject(new SocialError('BAD_REQUEST', 400));
+      return call('POST', `/api/tickets/${Math.floor(Number(id)) || 0}/${action}`, {
+        ...(p.body ? { body: String(p.body).slice(0, 1500) } : {}),
+        ...(p.as === 'staff' ? { as: 'staff' } : {}),
+        ...(action === 'confirm' ? { order: Math.floor(Number(p.order)) || 0, ok: Boolean(p.ok) } : {}),
+      }, { timeout: action === 'order' ? 40000 : 15000 }); // an order waits for Creo to carry it out
     },
     staffTickets: (closed) => call('GET', `/api/staff/tickets?status=${closed ? 'closed' : 'active'}`),
     staffList: () => call('GET', '/api/staff'),
@@ -94,7 +99,7 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession }) {
     staffWarn: (uuid, reason) => call('POST', '/api/staff/warn', { uuid: String(uuid || ''), reason: String(reason || '').slice(0, 120) }),
     staffUnwarn: (id) => call('POST', '/api/staff/unwarn', { id: Math.floor(Number(id)) || 0 }),
     staffWarnings: (uuid) => call('GET', `/api/staff/warnings?uuid=${String(uuid || '').replace(/[^0-9a-f]/g, '')}`),
-    creo: (history, lang) => call('POST', '/api/creo', { history: (Array.isArray(history) ? history : []).slice(-8).map((m) => ({ me: Boolean(m && m.me), text: String((m && m.text) || '').slice(0, 600) })), lang }),
+    creo: (history, lang) => call('POST', '/api/creo', { history: (Array.isArray(history) ? history : []).slice(-12).map((m) => ({ me: Boolean(m && m.me), text: String((m && m.text) || '').slice(0, 600) })), lang }),
   };
 }
 

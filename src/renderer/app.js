@@ -2212,6 +2212,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.57', date: '2026-12-23', cat: 'social',
+    text: { pl: 'Creo prowadzi zgloszenia: odpisuje graczowi, a administracji zdaje raport na osobnym, prywatnym czacie i wykonuje tam jej polecenia, dopoki ktos nie kliknie Przejmij; lepiej rozumie tez literowki.',
+      en: 'Creo now runs the tickets: it answers the player, reports to the staff in a separate private chat and carries out their orders there until someone takes over; it also understands typos better.' } },
   { ver: '0.15.56', date: '2026-12-23', cat: 'fixes',
     text: { pl: 'Launcher szybciej znajduje nowe wersje, w ustawieniach jest przycisk "Sprawdz aktualizacje", a komunikaty o bledach sa czerwone.',
       en: 'The launcher finds new versions sooner, settings have a "Check for updates" button, and error messages are red.' } },
@@ -4691,11 +4694,12 @@ $('btn-logout').addEventListener('click', async () => {
 })();
 
 
-// ================= Pomoc: Creo (scripted helper), tickets, staff panel, the bell =================
-// Creo is not an AI: every answer is written in creo-script.js. It only waits a moment ("pisze") before each bubble.
+// ================= Pomoc: Creo, tickets, staff panel, the bell =================
+// Creo is an AI on the server (server/cosmetics-worker/src/creo.js); creo-script.js has the ready answers for when it is not available.
+// In a ticket the staff have two rooms: orders to Creo (the player never sees them) and the conversation with the player.
 const creoText = () => CREO[state.lang] || CREO.pl;
 const hp = { tab: 'me', open: 'creo', log: [], opts: [], trail: [], mentionNames: [], mode: 'menu', topic: '', typing: false, started: false, me: null,
-  tickets: [], staffTickets: [], staffClosed: false, staff: false, owner: false, staffMembers: [], thread: null, listTimer: 0, threadTimer: 0 };
+  tickets: [], staffTickets: [], staffClosed: false, staff: false, owner: false, staffMembers: [], thread: null, asStaff: false, room: 'creo', ordering: '', orderAfter: 0, creoUntil: 0, listTimer: 0, threadTimer: 0 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hpErr = (r) => creoText().ui.error.replace('{error}', (r && r.error) || 'OFFLINE');
 const topicName = (id) => (creoText().topics.find((x) => x[0] === id) || [])[1] || creoText().ui.topicNames[id] || id;
@@ -4806,6 +4810,10 @@ $('hp-list').addEventListener('click', async (e) => {
 function openHelpItem(id) {
   hp.open = id;
   hp.thread = null;
+  hp.asStaff = hp.tab === 'staff';
+  hp.room = '';
+  hp.ordering = '';
+  hp.creoUntil = 0;
   clearInterval(hp.threadTimer);
   if (id !== 'creo') {
     loadThread();
@@ -4816,12 +4824,15 @@ function openHelpItem(id) {
 }
 async function loadThread() {
   const id = hp.open;
-  const r = await api.ticket({ id });
-  if (hp.open !== id) return;
+  const asStaff = hp.asStaff;
+  if (id === 'creo') return;
+  const r = await api.ticket({ id, as: asStaff ? 'staff' : '' });
+  if (hp.open !== id || hp.asStaff !== asStaff) return;
   if (r && !r.error) {
-    const changed = !hp.thread || hp.thread.messages.length !== r.messages.length || hp.thread.ticket.status !== r.ticket.status;
     hp.thread = r;
-    if (changed) renderHelpMain();
+    // the private room opens first; a ticket you already took over opens on the conversation
+    if (!hp.room) hp.room = r.ticket.status === 'claimed' ? 'player' : 'creo';
+    if (threadSig() !== hp.sig) renderHelpMain();
     // reading cleared the unread mark on the server
     for (const list of [hp.tickets, hp.staffTickets]) for (const tk of list) if (tk.id === id) tk.unread = 0;
   } else hp.thread = { error: r && r.error };
@@ -4851,33 +4862,108 @@ function renderHelpMain() {
   }
   const tk = th.ticket;
   const myUuid = hp.me && hp.me.uuid;
-  const mine = tk.uuid === myUuid;
-  const staffMode = !mine && th.staff;
-  const canWrite = tk.status !== 'closed' && (mine || th.owner || tk.claimedUuid === myUuid) && !(mine && !th.staff && creoBlocked());
+  const staffMode = th.staff && (hp.asStaff || tk.uuid !== myUuid);
+  const mine = !staffMode;
+  const taken = tk.status === 'claimed' && tk.claimedUuid === myUuid;
+  const room = staffMode ? hp.room || 'creo' : 'player';
+  const canWrite = room === 'creo' ? tk.status !== 'claimed' && !hp.ordering : staffMode ? taken : tk.status !== 'closed' && !(!th.staff && creoBlocked());
+  // the list refreshes by itself: keep what is being typed
+  const old = $('hp-input');
+  const draft = old && old.dataset.for === `${tk.id}:${room}` ? { v: old.value, focus: document.activeElement === old, at: old.selectionStart } : null;
+  hp.sig = threadSig();
   const btns = [];
-  if (staffMode && tk.status !== 'closed' && tk.claimedUuid !== myUuid) btns.push(`<button class="pv-btn" data-tact="claim">${esc(ui.claim)}</button>`);
+  if (staffMode && tk.status !== 'closed' && taken) btns.push(`<button class="pv-btn" data-tact="release">${esc(ui.release)}</button>`);
+  if (staffMode && tk.status !== 'closed' && !taken) btns.push(`<button class="pv-btn" data-tact="claim">${esc(ui.claim)}</button>`);
   if (tk.status !== 'closed') btns.push(`<button class="pv-btn danger" data-tact="close">${esc(ui.close)}</button>`);
-  else if (th.staff) btns.push(`<button class="pv-btn" data-tact="reopen">${esc(ui.reopen)}</button>`);
+  else if (staffMode) btns.push(`<button class="pv-btn" data-tact="reopen">${esc(ui.reopen)}</button>`);
   const myName = String((hp.me && hp.me.name) || '').toLowerCase();
   const withAt = (text) => esc(censor(text)).replace(/@([A-Za-z0-9_]{3,16})/g, (all, n) => `<em class="hp-at${n.toLowerCase() === myName ? ' me' : ''}">@${n}</em>`);
-  const msgs = th.messages.map((m) => m.system
+  const isMe = (m) => m.mine && Boolean(m.staff) === staffMode; // the owner's own ticket has both sides under one account
+  const talkHtml = () => th.messages.map((m) => m.system
     ? `<div class="fr-day">${esc(m.body)}</div>`
     : m.creo
       ? `<div class="fr-msg creo"><span><b class="hp-creo">Creo · ${esc(creoText().sub)}</b>${withAt(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`
-      : `<div class="fr-msg${m.mine ? ' mine' : ''}${m.staff ? ' staff' : ''}"><span>${m.staff && !m.mine ? `<b class="hp-staff">${esc(m.name)} · ${esc(ui.staffBadge)}</b>` : ''}${!m.staff && !m.mine ? `<b class="hp-player">${esc(m.name)}</b>` : ''}${withAt(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`).join('');
+      : `<div class="fr-msg${isMe(m) ? ' mine' : ''}${m.staff ? ' staff' : ''}"><span>${m.staff && !isMe(m) ? `<b class="hp-staff">${esc(m.name)} · ${esc(ui.staffBadge)}</b>` : ''}${!m.staff && !isMe(m) ? `<b class="hp-player">${esc(m.name)}</b>` : ''}${withAt(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`).join('')
+    + (creoAnswering() ? creoTypingHtml() : '');
+  const msgs = room === 'creo' ? ordersHtml(th, withAt) : talkHtml();
   const state2 = tk.status === 'claimed' && tk.claimedBy ? ui.claimedBy.replace('{name}', tk.claimedBy) : ui.status[tk.status];
   main.innerHTML = `<div class="fr-chat-head">
       <span class="hp-st ${esc(tk.status)}"></span>
       <span class="fr-who"><b>#${tk.id} · ${esc(topicName(tk.topic))}${staffMode ? ` · ${esc(tk.name)}` : ''}</b><small>${esc(state2)}${staffMode && tk.version ? ` · v${esc(tk.version)}` : ''}</small></span>
       <span class="grow"></span>${btns.join('')}
     </div>
-    ${staffMode ? `<div class="hp-warnbar" id="hp-warnbar" data-uuid="${esc(tk.uuid)}"></div>` : ''}
+    ${staffMode ? `<div class="hp-rooms"><button class="${room === 'creo' ? 'on' : ''}" data-room="creo">${esc(ui.roomCreo)}</button><button class="${room === 'player' ? 'on' : ''}" data-room="player">${esc(ui.roomPlayer)}</button></div>` : ''}
+    ${room === 'player' && staffMode ? `<div class="hp-warnbar" id="hp-warnbar" data-uuid="${esc(tk.uuid)}"></div>` : ''}
     <div class="fr-msgs" id="hp-msgs">${msgs}${mine && !th.staff && creoBlocked() ? `<div class="fr-msg warn"><span>${esc(hp.block.banned ? ui.bannedText : ui.blockedLine.replace('{until}', hpTime(hp.block.until)))}</span></div>` : ''}</div>
     <div class="hp-at-pick" id="hp-at-pick" hidden></div>
-    <form class="fr-send" id="hp-send" ${mine && !th.staff && creoBlocked() ? 'hidden' : ''}><input id="hp-input" maxlength="1500" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
+    <form class="fr-send" id="hp-send" ${mine && !th.staff && creoBlocked() ? 'hidden' : ''}><input id="hp-input" data-for="${tk.id}:${room}" maxlength="${room === 'creo' ? 1000 : 1500}" autocomplete="off" ${canWrite ? '' : 'disabled'} placeholder="${esc(room === 'creo' ? (tk.status === 'claimed' ? ui.orderClaimed : ui.orderHint) : canWrite ? ui.reply : tk.status === 'closed' ? ui.closedInfo : ui.claimFirst)}"><button class="pv-btn" type="submit" ${canWrite ? '' : 'disabled'}>${esc(ui.send)}</button></form>`;
   const box = $('hp-msgs');
   box.scrollTop = box.scrollHeight;
-  if (staffMode) loadWarnbar(tk.uuid);
+  if (draft) {
+    const input = $('hp-input');
+    input.value = draft.v;
+    if (draft.focus && !input.disabled) {
+      input.focus();
+      input.setSelectionRange(draft.at, draft.at);
+    }
+  }
+  if (staffMode && room === 'player') loadWarnbar(tk.uuid);
+}
+const creoTypingHtml = () => `<div class="fr-msg creo typing"><span>${esc(creoText().ui.typing)}<i></i><i></i><i></i></span></div>`;
+// the player just wrote and Creo is thinking about the answer
+function creoAnswering() {
+  const talk = ((hp.thread && hp.thread.messages) || []).filter((m) => !m.system);
+  const last = talk[talk.length - 1];
+  return !hp.asStaff && Date.now() < hp.creoUntil && Boolean(last && last.mine && !last.staff);
+}
+// what the open ticket looks like: drawn again only when this changes
+function threadSig() {
+  const th = hp.thread;
+  if (!th || !th.ticket) return '';
+  return JSON.stringify([th.ticket.id, th.ticket.status, th.ticket.claimedUuid, th.messages.length, hp.room, hp.ordering, creoAnswering(), (th.orders || []).map((o) => [o.id, o.state, o.body.length])]);
+}
+// the private room: Creo's reports and questions, the staff's orders, and what Creo did
+function ordersHtml(th, withAt) {
+  const ui = creoText().ui;
+  const list = th.orders || [];
+  const bubble = (cls, label, o, extra = '') => `<div class="fr-msg ${cls}"><span>${label}${withAt(o.body)}${extra}</span>${o.at ? `<small>${esc(hpTime(o.at))}</small>` : ''}</div>`;
+  const creoLabel = (text) => `<b class="hp-creo">${esc(text)}</b>`;
+  const html = list.map((o) => {
+    if (o.kind === 'done') return `<div class="fr-day">${esc(o.body)}</div>`;
+    if (o.kind === 'player') return bubble('', `<b class="hp-player">${esc(ui.wrote.replace('{name}', o.name))}</b>`, o);
+    if (o.kind === 'sent') return bubble('creo sent', creoLabel(ui.creoSent), o);
+    if (o.kind === 'staff') return bubble(o.mine ? 'mine' : 'staff', o.mine ? '' : `<b class="hp-staff">${esc(o.name)}</b>`, o);
+    if (o.kind === 'action') {
+      return bubble('creo ask', creoLabel('Creo'), o, o.state === 'pending'
+        ? `<em class="hp-confirm"><button class="fr-act bad" data-confirm="${o.id}" data-ok="1">${esc(ui.confirm)}</button><button class="fr-act" data-confirm="${o.id}">${esc(ui.cancel)}</button></em>`
+        : `<em class="hp-confirm">${esc(o.state === 'done' ? ui.confirmed : ui.cancelled)}</em>`);
+    }
+    return bubble('creo', creoLabel(o.kind === 'brief' ? ui.creoReport : 'Creo'), o);
+  }).join('');
+  // your order shows at once, before the server has it
+  const waiting = hp.ordering && !list.some((o) => o.id > hp.orderAfter && o.kind === 'staff' && o.mine);
+  return html + (waiting ? bubble('mine', '', { body: hp.ordering }) : '') + (hp.ordering ? creoTypingHtml() : '');
+}
+async function sendOrder(text) {
+  const id = hp.open;
+  const list = (hp.thread && hp.thread.orders) || [];
+  hp.orderAfter = list.length ? list[list.length - 1].id : 0;
+  hp.ordering = text;
+  $('hp-input').value = '';
+  renderHelpMain();
+  const r = await api.ticketAction({ id, action: 'order', body: text });
+  if (hp.open !== id) return;
+  hp.ordering = '';
+  await loadThread();
+  renderHelpMain();
+  const input = $('hp-input');
+  if (r && r.error) {
+    input.value = text;
+    input.classList.add('bad');
+    input.placeholder = hpErr(r);
+  }
+  if (!input.disabled) input.focus();
+  loadHelpLists();
 }
 // staff: the player's warnings, a reason field with "Ostrzez", and "Cofnij" on each warning
 async function loadWarnbar(uuid) {
@@ -4916,11 +5002,25 @@ $('hp-main').addEventListener('click', async (e) => {
   }
   const opt = e.target.closest('[data-opt]');
   if (opt && !hp.typing) return creoPick(Number(opt.dataset.opt));
+  const roomBtn = e.target.closest('[data-room]');
+  if (roomBtn) {
+    hp.room = roomBtn.dataset.room;
+    return renderHelpMain();
+  }
+  const conf = e.target.closest('[data-confirm]');
+  if (conf && hp.thread) {
+    for (const b of conf.parentElement.querySelectorAll('button')) b.disabled = true;
+    const r = await api.ticketAction({ id: hp.thread.ticket.id, action: 'confirm', order: Number(conf.dataset.confirm), ok: Boolean(conf.dataset.ok) });
+    if (r && r.error) conf.textContent = hpErr(r);
+    return loadThread();
+  }
   const act = e.target.closest('[data-tact]');
   if (act && hp.thread) {
     act.disabled = true;
     const r = await api.ticketAction({ id: hp.thread.ticket.id, action: act.dataset.tact });
     if (r && r.error) act.textContent = hpErr(r);
+    else if (act.dataset.tact === 'claim') hp.room = 'player';
+    else if (act.dataset.tact === 'release') hp.room = 'creo';
     await loadThread();
     renderHelpMain();
     loadHelpLists();
@@ -4936,8 +5036,9 @@ $('hp-main').addEventListener('submit', async (e) => {
     input.value = '';
     return creoTyped(text);
   }
+  if (hp.asStaff && hp.room === 'creo') return sendOrder(text);
   input.disabled = true;
-  const r = await api.ticketAction({ id: hp.thread.ticket.id, action: 'messages', body: text });
+  const r = await api.ticketAction({ id: hp.thread.ticket.id, action: 'messages', body: text, as: hp.asStaff ? 'staff' : '' });
   input.disabled = false;
   if (r && r.error) {
     if (r.error === 'BLOCKED' || r.error === 'BANNED') {
@@ -4949,8 +5050,13 @@ $('hp-main').addEventListener('submit', async (e) => {
     return;
   }
   input.value = '';
+  if (r && r.creo) { // Creo answers in a few seconds: look for it sooner than the usual refresh
+    hp.creoUntil = Date.now() + 25000;
+    for (const s of [3, 7, 9, 12, 26]) setTimeout(() => hp.open !== 'creo' && loadThread(), s * 1000);
+  }
   await loadThread();
   renderHelpMain();
+  $('hp-input').focus();
 });
 
 // ----- Creo's conversation -----
@@ -5073,7 +5179,7 @@ async function creoAI(topic) {
   hp.opts = [];
   hp.typing = true;
   paintCreo();
-  const history = hp.log.slice(-8).map((m) => ({ me: m.me, text: m.text }));
+  const history = hp.log.slice(-12).map((m) => ({ me: m.me, text: m.text }));
   const [r] = await Promise.all([api.creoAsk({ history, lang: state.lang === 'en' ? 'en' : 'pl' }).catch(() => null), sleep(2200 + Math.random() * 1200)]);
   hp.typing = false;
   if (r && (r.blocked || r.error === 'BANNED')) {
@@ -5092,7 +5198,7 @@ async function creoAI(topic) {
     paintCreo();
     return true;
   }
-  hp.trail = ['rozmowa z Creo AI: ' + hp.log.filter((m) => m.me).slice(-3).map((m) => m.text.slice(0, 80)).join(' / ')];
+  hp.trail = [hp.log.filter((m) => m.me).slice(-5).map((m) => m.text.slice(0, 110)).join(' / ')]; // Creo sums it up for the staff
   const tk = `ticket:${r.ticket && r.topic ? r.topic : topic}`;
   hp.opts = r.ticket ? [[c.ui.ticketBtn, tk]] : [[c.ui.helped, 'solved'], [c.ui.stillBad, tk]];
   paintCreo();
@@ -5108,7 +5214,7 @@ async function creoTyped(text) {
   creoGuard.times = creoGuard.times.filter((x) => now - x < 20000).concat(now);
   const same = creoNorm(text) === creoGuard.last;
   creoGuard.last = creoNorm(text);
-  if (creoGuard.times.length > 5 || (same && creoGuard.times.length > 2)) return creoSay(c.spam, hp.opts);
+  if (creoGuard.times.length > 8 || (same && creoGuard.times.length > 2)) return creoSay(c.spam, hp.opts);
   if (/(haslo|password|passwd)\s*[:=-]|\bmoje haslo|\bmy password/i.test(creoNorm(text).replace(/ ([:=-])/g, '$1')) || /(haslo|password)\s*[:=]/i.test(text)) {
     hp.log[hp.log.length - 1].text = '***';
     return creoSay(c.secret, hp.mode === 'details' ? [[c.ui.back, 'menu']] : []);
@@ -5130,7 +5236,7 @@ async function creoTyped(text) {
     return creoSendTicket(text);
   }
   const all = [[c.ui.contactStaff, 'ticket:other']];
-  if (gibberish) return creoSay(c.gibberish, []);
+  if (!u.low) return creoSay(c.gibberish, []); // only signs, no letters: everything else goes to the AI
   // Creo AI works out the topic and answers; without sign-in, over the free daily limit or on an error the ready answers below take over
   if (await creoAI(u.scores[0] ? u.scores[0][0] : 'other')) return;
   const best = u.scores[0];
@@ -5192,7 +5298,7 @@ async function pollBell() {
 function paintBell() {
   const ui = creoText().ui;
   $('bell-panel').innerHTML = `<h4>${esc(ui.notifications)}</h4>` + (bell.items.length
-    ? bell.items.map((n) => `<button class="bell-item${n.read ? '' : ' new'}${n.kind === 'mention' ? ' at' : ''}${n.kind === 'warn' ? ' warn' : ''}" data-bell-ticket="${n.ticket || ''}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(hpTime(n.created))}</em></button>`).join('')
+    ? bell.items.map((n) => `<button class="bell-item${n.read ? '' : ' new'}${n.kind === 'mention' ? ' at' : ''}${n.kind === 'warn' ? ' warn' : ''}" data-bell-ticket="${n.ticket || ''}" data-kind="${esc(n.kind)}"><b>${esc(n.title)}</b>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(hpTime(n.created))}</em></button>`).join('')
     : `<p class="fr-empty">${esc(ui.noNotifications)}</p>`);
 }
 $('btn-bell').title = creoText().ui.notifications;
@@ -5218,7 +5324,11 @@ $('bell-panel').addEventListener('click', (e) => {
   showView('help');
   if (id) {
     const mineIds = new Set(hp.tickets.map((x) => x.id));
-    if (hp.staff && !mineIds.has(id)) hp.tab = 'staff';
+    // these two go only to the staff (also about the owner's own ticket)
+    if (['mention', 'ticket_new'].includes(it.dataset.kind)) {
+      hp.staff = true;
+      hp.tab = 'staff';
+    } else hp.tab = hp.staff && !mineIds.has(id) ? 'staff' : 'me';
     openHelpItem(id);
   }
 });
