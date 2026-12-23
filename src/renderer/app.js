@@ -2184,6 +2184,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.55', date: '2026-12-23', cat: 'fixes',
+    text: { pl: 'W ustawieniach zakladka Plakietka znow pokazuje wybor plakietki, a panel nie zaslania juz zakladek.',
+      en: 'In settings, the Badge tab shows the badge picker again and the panel no longer covers the tabs.' } },
   { ver: '0.15.54', date: '2026-12-23', cat: 'social',
     text: { pl: 'Konto Creator Client: po zalogowaniu tym samym kontem Microsoft na innym komputerze wracaja polaczone platformy, ustawienia, szafka i profile z modami.',
       en: 'Creator Client account: sign in with the same Microsoft account on another computer and your linked platforms, settings, wardrobe and profiles with mods come back.' } },
