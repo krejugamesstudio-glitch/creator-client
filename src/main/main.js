@@ -19,6 +19,7 @@ const { getJson } = require('../core/net');
 const { createUpdates } = require('../core/updates');
 const { createShop } = require('../core/shop');
 const msauth = require('../core/msauth');
+const { createCloudSync } = require('../core/cloudsync');
 
 const DIRS = makeDirs();
 let mainWindow = null;
@@ -150,8 +151,8 @@ function defaultMemoryMb() {
   if (totalGb <= 18) return 4096;
   return 6144;
 }
-function readSettings() {
-  const defaults = {
+function defaultSettings() {
+  return {
     language: app.getLocale().toLowerCase().startsWith('pl') ? 'pl' : 'en',
     versionId: null,
     memoryMb: defaultMemoryMb(),
@@ -193,6 +194,9 @@ function readSettings() {
     coinsSpent: 0, // coins spent on cosmetics (the coins badge)
     giftClaims: 0, // free gifts claimed (the gift streak badge)
   };
+}
+function readSettings() {
+  const defaults = defaultSettings();
   let stored = {};
   try {
     stored = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
@@ -222,7 +226,47 @@ function writeSettings(patch) {
   const next = { ...readSettings(), ...patch };
   fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
   fs.writeFileSync(settingsFile(), JSON.stringify(next, null, 2));
+  if (cloud.keys.some((k) => k in patch)) scheduleCloudSync(3000);
   return next;
+}
+
+// ---------- the Creator Client account (the same platforms, settings and profiles on every computer) ----------
+const cloudFile = () => path.join(app.getPath('userData'), 'cloud.json');
+const modsOf = (p) => path.join(profileDir(p), 'mods');
+const cloud = createCloudSync({
+  api: { get: () => social.accountGet(), put: (x) => social.accountPut(x) },
+  getUuid: () => (currentAccount && currentAccount.profile ? currentAccount.profile.id.replace(/-/g, '').toLowerCase() : null),
+  readSettings,
+  writeSettings: (patch) => writeSettings(patch),
+  defaults: defaultSettings,
+  skipKeys: () => (shop.enabled ? ['coins'] : []), // the shop server keeps the real balance
+  readProfiles: () => readProfiles(),
+  writeProfiles: (list) => writeProfiles(list),
+  listMods: (p) => modrinth.listMods(modsOf(p)),
+  installMod: (p, m, gameVersion, replace) => modrinth.installMod({ projectId: m.id, versionId: m.versionId || null, gameVersion, modsDir: modsOf(p), replace }),
+  removeMod: (p, filename) => modrinth.removeMod({ modsDir: modsOf(p), filename }),
+  toggleMod: (p, filename, enabled) => modrinth.toggleMod({ modsDir: modsOf(p), filename, enabled }),
+  canTouchMods: () => !gameProcess,
+  loadState: () => {
+    try {
+      return JSON.parse(fs.readFileSync(cloudFile(), 'utf8'));
+    } catch {
+      return {};
+    }
+  },
+  saveState: (st) => fs.writeFileSync(cloudFile(), JSON.stringify(st)),
+  onSettings: (s) => {
+    send('settings:changed', { ...s, fromCloud: true });
+    scheduleCardSync(1500);
+  },
+  onProfiles: (list) => send('profiles:changed', list),
+});
+let cloudTimer = null;
+function scheduleCloudSync(delay) {
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(() => {
+    if (social.enabled && currentAccount) cloud.sync().catch(() => {}); // offline: the next change or the 5-minute check sends it
+  }, delay);
 }
 
 // ---------- account storage (encrypted with the OS key store) ----------
@@ -253,6 +297,7 @@ function writeAccountStore() {
 // Saves (adds or updates) an account and makes it the active one; null signs the active account out.
 function saveAccount(account) {
   const st = readAccountStore();
+  const before = currentAccount && currentAccount.profile.id;
   if (!account) {
     st.list = st.list.filter((a) => a.profile.id !== st.active);
     st.active = st.list.length ? st.list[0].profile.id : null;
@@ -264,6 +309,7 @@ function saveAccount(account) {
   }
   currentAccount = st.list.find((a) => a.profile.id === st.active) || null;
   writeAccountStore();
+  if (currentAccount && currentAccount.profile.id !== before) scheduleCloudSync(500);
 }
 function loadAccount() {
   const st = readAccountStore();
@@ -645,6 +691,7 @@ function registerIpc() {
     st.active = target.profile.id;
     currentAccount = target;
     writeAccountStore();
+    scheduleCloudSync(500);
     try {
       return { profile: publicProfile(await ensureFreshAccount()) };
     } catch (err) {
@@ -659,6 +706,7 @@ function registerIpc() {
     if (st.active === target.profile.id) st.active = st.list.length ? st.list[0].profile.id : null;
     currentAccount = st.list.find((a) => a.profile.id === st.active) || null;
     writeAccountStore();
+    scheduleCloudSync(500);
     return { profile: publicProfile(currentAccount) };
   });
   ipcMain.handle('account:skin', async () => {
@@ -952,6 +1000,7 @@ function registerIpc() {
   });
   ipcMain.handle('mods:list', async (e, arg) => modrinth.listMods(path.join(resolveTarget(arg).gameDir, 'mods')));
   ipcMain.handle('mods:install', async (e, arg) => {
+    scheduleCloudSync(15000);
     try {
       const { versionId, gameDir } = resolveTarget(arg);
       if (!/^[A-Za-z0-9]{8}$/.test(arg.projectId)) return { error: 'UNKNOWN', detail: 'bad project id' };
@@ -976,6 +1025,7 @@ function registerIpc() {
     }
   });
   ipcMain.handle('mods:setVersion', async (e, arg) => {
+    scheduleCloudSync(15000);
     try {
       const { versionId, gameDir } = resolveTarget(arg);
       if (!/^[A-Za-z0-9]{8}$/.test(arg.projectId) || !/^[A-Za-z0-9]{8}$/.test(arg.versionId)) return { error: 'UNKNOWN', detail: 'bad id' };
@@ -991,9 +1041,9 @@ function registerIpc() {
       return errorPayload(err);
     }
   });
-  ipcMain.handle('mods:remove', async (e, arg) =>
+  ipcMain.handle('mods:remove', async (e, arg) => scheduleCloudSync(5000) ||
     modrinth.removeMod({ modsDir: path.join(resolveTarget(arg).gameDir, 'mods'), filename: String(arg.filename) }));
-  ipcMain.handle('mods:toggle', async (e, arg) =>
+  ipcMain.handle('mods:toggle', async (e, arg) => scheduleCloudSync(5000) ||
     modrinth.toggleMod({ modsDir: path.join(resolveTarget(arg).gameDir, 'mods'), filename: String(arg.filename), enabled: Boolean(arg.enabled) }));
   ipcMain.handle('mods:openFolder', async (e, arg) => {
     const dir = path.join(resolveTarget(arg).gameDir, 'mods');
@@ -1197,6 +1247,7 @@ function registerIpc() {
     writeProfiles([...list, profile]);
     writeSettings({ profileId: id });
     send('profiles:changed', readProfiles());
+    scheduleCloudSync(3000);
     return profile;
   });
   ipcMain.handle('profiles:update', (e, { id, patch }) => {
@@ -1207,6 +1258,7 @@ function registerIpc() {
     if (patch && typeof patch.glyph === 'string') allowed.glyph = PROFILE_GLYPHS.includes(patch.glyph) ? patch.glyph : '';
     const updated = patchProfile(id, allowed);
     send('profiles:changed', readProfiles());
+    scheduleCloudSync(3000);
     return updated;
   });
   // Deleting a profile removes it from the list; its folder (worlds!) is moved to a backup folder, never erased.
@@ -1221,6 +1273,8 @@ function registerIpc() {
       await fsp.rename(dir, path.join(trash, `${path.basename(dir)}-${Date.now()}`)).catch(() => {});
     }
     writeProfiles(list.filter((p) => p.id !== id));
+    cloud.profileDeleted(profile);
+    scheduleCloudSync(3000);
     if (readSettings().profileId === id) writeSettings({ profileId: readProfiles()[0].id });
     send('profiles:changed', readProfiles());
     return { ok: true };
@@ -1337,6 +1391,7 @@ function registerIpc() {
       }
     }
     send('profiles:importProgress', { done: mods.length, total: mods.length });
+    scheduleCloudSync(3000);
     return { profile, installed: mods.length - failed.length, failed, missing: Array.isArray(r.missing) ? r.missing : [] };
   });
   ipcMain.handle('profiles:openFolder', async (e, { id, sub }) => {
@@ -1844,6 +1899,8 @@ function startFriendsPoll() {
   };
   friendsTimer = setInterval(poll, 60000);
   setTimeout(poll, 4000);
+  scheduleCloudSync(2500);
+  setInterval(() => scheduleCloudSync(0), 5 * 60000);
 }
 
 // What the game reads about cosmetics: the worn pet and statrack, the chibi's nick, the Midas kills and the cosmetics server.

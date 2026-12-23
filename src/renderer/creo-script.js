@@ -15,7 +15,7 @@ const pl = {
     claim: 'Przejmij', close: 'Zamknij', reopen: 'Otworz ponownie', reply: 'Napisz odpowiedz...', closedInfo: 'Zgloszenie jest zamkniete.',
     claimFirst: 'Najpierw przejmij zgloszenie, zeby odpisac.', notifications: 'Powiadomienia', noNotifications: 'Brak powiadomien.',
     signIn: 'Zaloguj sie, zeby widziec zgloszenia.', ticketBtn: 'Wyslij zgloszenie', warnLine: 'Ostrzezenie {level}/6: {reason}.', blockedLine: 'Pisanie do Creo i zgloszenia sa zablokowane do {until}.', bannedTitle: 'Konto zablokowane', bannedText: 'Twoje konto dostalo 6. ostrzezenie i ma stala blokade w Creator Client.', bannedReason: 'Ostatni powod: {reason}', warnBtn: 'Ostrzez', warnReason: 'Powod ostrzezenia', warnsOf: 'Ostrzezenia gracza: {n}/6', revoke: 'Cofnij', helped: 'Pomoglo', stillBad: 'Nadal mam problem', topicsBtn: 'Tematy', error: 'Nie udalo sie ({error}).', newChat: 'Nowa rozmowa', back: 'Wroc',
-    topicNames: { bug: 'Blad', collab: 'Wspolpraca', other: 'Inna sprawa' }, contactStaff: 'Napisz do administracji',
+    topicNames: { bug: 'Blad', collab: 'Wspolpraca', player: 'Zgloszenie gracza', idea: 'Pomysl', other: 'Inna sprawa' }, contactStaff: 'Napisz do administracji',
   },
   sub: 'Twoj wirtualny asystent',
   hello: ['Czesc{name}! Jestem Creo, Twoj wirtualny asystent AI w Creator Client.', 'Napisz, w czym moge pomoc: problem z launcherem, pytanie albo sprawa do administracji. Jako AI moge sie czasem pomylic, a w sprawach zamowien i zwrotow zawsze decyduje administracja.'],
@@ -24,6 +24,7 @@ const pl = {
   unknown: ['Hmm, nie jestem pewien, czy dobrze rozumiem.', 'Napisz to innymi slowami albo przekaz sprawe administracji, a ktos sie tym zajmie.'],
   askDetails: ['Opisz dokladnie swoja sprawe. Jesli to blad: kiedy wystepuje, co juz probowales i jaki widzisz komunikat (mozesz go wkleic).', 'Wysle to do administracji razem z Twoim nickiem i wersja launchera.'],
   sent: ['Zgloszenie #{id} wyslane.', 'Administracja je rozpatrzy i odpisze Ci tutaj, w zakladce Pomoc. Gdy przyjdzie odpowiedz, zobaczysz ja pod dzwoneczkiem (Powiadomienia).'],
+  aiLogin: ['Zaloguj sie kontem Microsoft, a odpowie Ci pelne AI. Bez logowania znam tylko gotowe odpowiedzi.'],
   needLogin: ['Zeby wyslac zgloszenie, zaloguj sie kontem Microsoft w launcherze. Wtedy administracja bedzie wiedziala, komu odpisac.'],
   sendFail: ['Nie udalo mi sie wyslac zgloszenia ({error}). Sprawdz internet i sprobuj za chwile.'],
   tooMany: ['Masz juz kilka otwartych zgloszen albo wyslales ich duzo w ostatniej godzinie. Poczekaj na odpowiedz w zakladce "Moje zgloszenia".'],
@@ -50,6 +51,9 @@ const pl = {
     badge: ['plakiet', 'youtube', 'yt', 'tiktok', 'kanal', 'subskryb', 'tworc', 'odznak'],
     friends: ['znajom', 'wizytow', 'czat', 'wiadomos', 'zaprosz', 'zaproszen', 'kolega', 'kolezank', 'dodac kogos'],
     lag: ['lag', 'fps', 'klatk', 'wolno', 'przycina', 'ram', 'tnie', 'zacina', 'scina', 'muli', 'ping', 'spowalnia'],
+    collab: ['wspolprac', 'wspolprace', 'kolabor', 'collab', 'sponsor', 'reklam', 'partner', 'kontakt', 'skontakt', 'dolaczyc do administracji', 'rekrutac'],
+    player: ['wyzywa', 'obraza', 'oszukuj', 'oszust', 'cheat', 'hack', 'czituje', 'nekaj', 'grozi', 'zglosic gracza'],
+    idea: ['pomysl', 'propozyc', 'sugesti', 'dodajcie', 'moglibyscie'],
     report: ['bug', 'zglos', 'administrac', 'admin', 'support', 'czlowiek', 'moderator', 'wlasciciel', 'ticket'],
   },
   // short talk: Creo answers and shows the topics again
@@ -134,6 +138,18 @@ const pl = {
         'Jesli laguje tylko na jednym serwerze, to raczej wina serwera albo internetu, nie launchera.'],
       opts: [['Pomoglo', 'solved'], ['Nadal laguje', 'ticket:lag'], ['Otworz Ustawienia', 'view:settings']],
     },
+    collab: {
+      say: ['Super, ze chcesz wspolpracowac! O tym decyduje administracja, a ja przekaze jej Twoja wiadomosc.', 'Napisz, co proponujesz, i podaj nazwe swojego kanalu albo serwera.'],
+      opts: [['Napisz o wspolpracy', 'ticket:collab'], ['Wroc', 'menu']],
+    },
+    player: {
+      say: ['Przykro mi, ze cos takiego sie dzieje. Takimi sprawami zajmuje sie administracja.', 'W zgloszeniu podaj nick tego gracza, co zrobil i kiedy.'],
+      opts: [['Zglos gracza', 'ticket:other'], ['Wroc', 'menu']],
+    },
+    idea: {
+      say: ['Dzieki za pomysl! Opisz go, a przekaze go administracji.'],
+      opts: [['Opisz pomysl', 'ticket:other'], ['Wroc', 'menu']],
+    },
     report: {
       say: ['Jasne. Co chcesz wyslac?'],
       opts: [['Zglos blad w launcherze lub grze', 'ticket:bug'], ['Inna sprawa do administracji', 'ticket:other'], ['Wroc', 'menu']],
@@ -150,7 +166,7 @@ const en = {
     claim: 'Take over', close: 'Close', reopen: 'Reopen', reply: 'Write a reply...', closedInfo: 'This ticket is closed.',
     claimFirst: 'Take over the ticket first to reply.', notifications: 'Notifications', noNotifications: 'No notifications.',
     signIn: 'Sign in to see your tickets.', ticketBtn: 'Send a ticket', warnLine: 'Warning {level}/6: {reason}.', blockedLine: 'Writing to Creo and tickets are blocked until {until}.', bannedTitle: 'Account banned', bannedText: 'Your account got its 6th warning and is permanently banned from Creator Client.', bannedReason: 'Last reason: {reason}', warnBtn: 'Warn', warnReason: 'Reason for the warning', warnsOf: 'Player warnings: {n}/6', revoke: 'Revoke', helped: 'That helped', stillBad: 'Still a problem', topicsBtn: 'Topics', error: 'Something went wrong ({error}).', newChat: 'New chat', back: 'Back',
-    topicNames: { bug: 'Bug', collab: 'Collaboration', other: 'Other' }, contactStaff: 'Contact the staff',
+    topicNames: { bug: 'Bug', collab: 'Collaboration', player: 'Player report', idea: 'Idea', other: 'Other' }, contactStaff: 'Contact the staff',
   },
   sub: 'Your virtual assistant',
   hello: ['Hi{name}! I am Creo, your virtual AI assistant in Creator Client.', 'Tell me how I can help: a launcher problem, a question or something for the staff. As an AI I can sometimes be wrong, and orders and refunds are always decided by the staff.'],
@@ -159,6 +175,7 @@ const en = {
   unknown: ['Hmm, I am not sure I understand.', 'Say it in other words, or pass it to the staff and someone will look at it.'],
   askDetails: ['Describe your case exactly. If it is a bug: when it happens, what you tried and what message you see (you can paste it).', 'I will send it to the staff with your nick and launcher version.'],
   sent: ['Ticket #{id} sent.', 'The staff will look at it and reply right here, in the Help tab. When they answer, you will see it under the bell (Notifications).'],
+  aiLogin: ['Sign in with your Microsoft account to get answers from the full AI. Without it I only know ready-made answers.'],
   needLogin: ['To send a ticket, sign in with your Microsoft account in the launcher, so the staff know who to answer.'],
   sendFail: ['I could not send the ticket ({error}). Check your internet and try again in a moment.'],
   tooMany: ['You already have several open tickets or sent many in the last hour. Wait for an answer under "My tickets".'],
@@ -184,6 +201,9 @@ const en = {
     badge: ['badge', 'youtube', 'yt', 'tiktok', 'channel', 'subscri', 'creator'],
     friends: ['friend', 'card', 'chat', 'message', 'invite', 'request'],
     lag: ['lag', 'fps', 'slow', 'stutter', 'ram', 'freeze', 'ping', 'choppy'],
+    collab: ['collab', 'cooperat', 'sponsor', 'partner', 'advert', 'contact', 'work with', 'work together', 'join the staff'],
+    player: ['insult', 'cheat', 'hack', 'scam', 'harass', 'bully', 'threat', 'report a player'],
+    idea: ['idea', 'suggest', 'feature', 'you should add'],
     report: ['bug', 'report', 'staff', 'admin', 'support', 'human', 'moderator', 'owner', 'ticket'],
   },
   talk: [
@@ -266,6 +286,18 @@ const en = {
       say: ['What usually helps with lag:\n1. Game memory 4-6 GB (more can slow it down too).\n2. A lower render distance in the in-game video settings.\n3. Turn off shaders and heavy mods in the profile.\n4. Close the browser and other programs in the background.',
         'If it lags on one server only, it is most likely the server or your internet, not the launcher.'],
       opts: [['That helped', 'solved'], ['Still lagging', 'ticket:lag'], ['Open Settings', 'view:settings']],
+    },
+    collab: {
+      say: ['Great that you want to work with us! The staff decides about it, and I will pass your message on.', 'Write what you propose and the name of your channel or server.'],
+      opts: [['Write about it', 'ticket:collab'], ['Back', 'menu']],
+    },
+    player: {
+      say: ['Sorry that this is happening. The staff takes care of such cases.', 'In the ticket give the nick of that player, what they did and when.'],
+      opts: [['Report the player', 'ticket:other'], ['Back', 'menu']],
+    },
+    idea: {
+      say: ['Thanks for the idea! Describe it and I will pass it to the staff.'],
+      opts: [['Describe the idea', 'ticket:other'], ['Back', 'menu']],
     },
     report: {
       say: ['Sure. What would you like to send?'],

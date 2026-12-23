@@ -47,3 +47,6 @@ CREATE INDEX IF NOT EXISTS creo_calls_uuid ON creo_calls (uuid, at);
 CREATE TABLE IF NOT EXISTS warnings (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL, name TEXT NOT NULL, level INTEGER NOT NULL, reason TEXT NOT NULL,
   by_uuid TEXT NOT NULL, by_name TEXT NOT NULL, auto INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, until INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS warnings_uuid ON warnings (uuid, id);
+
+-- the Creator Client account: platforms, settings, wardrobe and profiles on every computer (0.15.54+)
+CREATE TABLE IF NOT EXISTS accounts (uuid TEXT PRIMARY KEY, data TEXT NOT NULL, rev INTEGER NOT NULL DEFAULT 1, updated INTEGER NOT NULL);

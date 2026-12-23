@@ -16,6 +16,8 @@ const STATRACKS = ['midas', 'glitch'];
 
 import { makeCreo } from './creo.js';
 import { makeWarns } from './warns.js';
+import { checkProof } from './proof.js';
+import { makeAccount } from './account.js';
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra } });
@@ -33,7 +35,7 @@ export default {
       if (url.pathname.startsWith('/api/') && SOCIAL[`${request.method} ${url.pathname}`]) {
         return await SOCIAL[`${request.method} ${url.pathname}`](request, url, env, ctx);
       }
-      if (url.pathname === '/api/health') return json({ ok: true });
+      if (url.pathname === '/api/health') return json({ ok: true, now: Date.now() });
       return json({ error: 'NOT_FOUND' }, 404);
     } catch (err) {
       return json({ error: 'SERVER', detail: String(err && err.message || err) }, 500);
@@ -43,6 +45,10 @@ export default {
 
 // the same check a Minecraft server does: did this player really just "join" serverId with their own token?
 async function verifiedUuid(body) {
+  if (body && body.proof) { // 0.15.52+: signed by Mojang, checked here (Mojang answers 403 to Cloudflare below)
+    const p = await checkProof(body.proof);
+    return p.uuid ? p : { error: json({ error: 'UNAUTHORIZED', why: p.why }, 401) };
+  }
   const name = String((body && body.name) || '');
   const serverId = String((body && body.serverId) || '');
   if (!/^[A-Za-z0-9_]{3,16}$/.test(name) || !/^[0-9a-f]{32}$/.test(serverId)) return { error: json({ error: 'BAD_REQUEST' }, 400) };
@@ -51,7 +57,7 @@ async function verifiedUuid(body) {
   const profile = await res.json();
   const uuid = String(profile.id || '').toLowerCase();
   if (!HEX32.test(uuid)) return { error: json({ error: 'UNAUTHORIZED' }, 401) };
-  return { uuid };
+  return { uuid, name };
 }
 
 const clampKills = (n) => Math.max(0, Math.min(10000000, Math.floor(Number(n) || 0)));
@@ -165,6 +171,7 @@ function candidates(text) {
   const tokens = letters(text).split(/[^a-z]+/).filter(Boolean);
   const out = [...tokens];
   for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] === 'ci' && (tokens[i + 1] || '').length > 1) continue; // "ci pomoc", "ci powiem" are ordinary Polish
     let glued = tokens[i];
     for (let j = i + 1; j < tokens.length && (tokens[j - 1].length <= 2 || tokens[j].length <= 2); j++) {
       glued += tokens[j];
@@ -227,7 +234,7 @@ async function login(request, url, env) {
   const body = await request.json().catch(() => null);
   const v = await verifiedUuid(body);
   if (v.error) return v.error;
-  const name = String(body.name);
+  const name = v.name;
   const token = randomToken();
   const now = Date.now();
   await env.DB.batch([
@@ -570,7 +577,11 @@ async function staffChange(request, url, env, ctx, me) {
 const warns = makeWarns({ json, clean, notify, staffOf, OWNER });
 const creoAsk = makeCreo({ json, clean, hasBadWords, warns });
 
+const account = makeAccount({ json });
+
 const SOCIAL = {
+  'GET /api/account': need(account.get),
+  'PUT /api/account': need(account.put),
   'POST /api/creo': need(creoAsk),
   'GET /api/me/status': need(warns.status),
   'POST /api/staff/warn': need(warns.staffWarn),

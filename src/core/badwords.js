@@ -36,6 +36,7 @@ function candidates(text) {
   const tokens = letters(text).split(/[^a-z]+/).filter(Boolean);
   const out = [...tokens];
   for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] === 'ci' && (tokens[i + 1] || '').length > 1) continue; // "ci pomoc", "ci powiem" are ordinary Polish
     let glued = tokens[i];
     for (let j = i + 1; j < tokens.length && (tokens[j - 1].length <= 2 || tokens[j].length <= 2); j++) {
       glued += tokens[j];

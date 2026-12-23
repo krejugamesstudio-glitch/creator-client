@@ -1,11 +1,8 @@
 'use strict';
 // Card (wizytowka), friends and chat on the cosmetics server.
-// Signing in works like joining a Minecraft server (Mojang "join" with a random serverId, the server asks Mojang
-// "hasJoined"), then the server hands out its own token for 30 days. The Minecraft token never leaves the launcher.
+// Signing in uses a proof signed by Mojang (mojang-proof.js) that the server checks by itself, then the server hands out its own token for 30 days. The Minecraft token never leaves the launcher.
 // Kept free of Electron imports so it can be tested with plain Node.
-const crypto = require('crypto');
-
-const SESSION_SERVER = 'https://sessionserver.mojang.com';
+const { mojangProof } = require('./mojang-proof');
 
 class SocialError extends Error {
   constructor(code, status) {
@@ -15,23 +12,16 @@ class SocialError extends Error {
   }
 }
 
-function createSocial({ serverUrl, getAccount, loadSession, saveSession, sessionServer = SESSION_SERVER }) {
+function createSocial({ serverUrl, getAccount, loadSession, saveSession }) {
   const base = String(serverUrl || '').replace(/\/+$/, '');
   let loggingIn = null;
 
   async function login(account) {
-    const serverId = crypto.randomBytes(16).toString('hex');
-    const join = await fetch(`${sessionServer}/session/minecraft/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accessToken: account.accessToken, selectedProfile: account.profile.id.replace(/-/g, ''), serverId }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (join.status !== 204 && join.status !== 200) throw new SocialError('JOIN_FAILED', join.status);
+    const proof = await mojangProof(account, base);
     const res = await fetch(`${base}/api/auth`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: account.profile.name, serverId }),
+      body: JSON.stringify({ proof }),
       signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) throw new SocialError('LOGIN_FAILED', res.status);
@@ -69,6 +59,8 @@ function createSocial({ serverUrl, getAccount, loadSession, saveSession, session
   const uuidOk = (u) => /^[0-9a-f]{32}$/.test(String(u || ''));
   return {
     enabled: Boolean(base),
+    accountGet: () => call('GET', '/api/account'),
+    accountPut: (payload) => call('PUT', '/api/account', payload),
     saveMe: (payload) => call('PUT', '/api/me', payload),
     card: (name) => {
       const n = String(name || '').trim();

@@ -1563,6 +1563,17 @@ api.onSettingsChanged((next) => {
   const wardrobeChanged = ['pet', 'statrack', 'chibiNick', 'midasKills', 'glitchKills'].some((k) => prev[k] !== next[k]);
   const cardChanged = ['playMinutes', 'giftClaims', 'coinsSpent', 'socials', 'ownedCardStyles'].some((k) => JSON.stringify(prev[k]) !== JSON.stringify(next[k]));
   state.settings = next;
+  // settings that came with the account from another computer
+  if (next.fromCloud) {
+    if (next.language !== state.lang) {
+      state.lang = next.language;
+      applyTexts();
+    }
+    if (prev.heroBg !== next.heroBg && !bgBusy) showBackground(next.heroBg || 'birch', false);
+    if (prev.music !== next.music || prev.musicVolume !== next.musicVolume) music.update();
+    if (prev.coins !== next.coins) showCoins(Number(next.coins) || 0);
+    fillSettings();
+  }
   if ((cardChanged || wardrobeChanged) && currentView === 'skin' && wr.cat === 'card') paintMyCard();
   fillRecorderSettings();
   // something was put on / taken off in the game's wardrobe, or a Midas kill was counted
@@ -2173,6 +2184,12 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.54', date: '2026-12-23', cat: 'social',
+    text: { pl: 'Konto Creator Client: po zalogowaniu tym samym kontem Microsoft na innym komputerze wracaja polaczone platformy, ustawienia, szafka i profile z modami.',
+      en: 'Creator Client account: sign in with the same Microsoft account on another computer and your linked platforms, settings, wardrobe and profiles with mods come back.' } },
+  { ver: '0.15.54', date: '2026-12-23', cat: 'fixes',
+    text: { pl: 'Naprawione laczenie z serwerem: po zalogowaniu Creo odpowiada prawdziwym AI (rozumie np. "chce wspolpracowac"), a zgloszenia, znajomi i statracki innych graczy znow maja polaczenie.',
+      en: 'Fixed the connection to the server: once signed in, Creo answers with the real AI (it gets things like "I want to collaborate"), and tickets, friends and other players\' statracks can connect again.' } },
   { ver: '0.15.53', date: '2026-12-23', cat: 'fixes',
     text: { pl: 'Samouczek pokazuje Szafke i Posiadane bez zakladania kosmetyku, bo nie kazdy go ma na start.',
       en: 'The tutorial shows the Wardrobe and Owned without putting on a cosmetic, because not everyone has one at the start.' } },
@@ -4655,7 +4672,7 @@ async function helpOpened() {
   $('hp-tab-staff').textContent = ui.tabStaff;
   const first = !hp.started;
   hp.started = true;
-  if (!hp.me) hp.me = await api.myCard().catch(() => null);
+  hp.me = await api.myCard().catch(() => null); // asked each time: the account may have changed
   if (first) {
     await creoMenu(true);
     // already blocked by a warning: say it at once and hide the field
@@ -4678,6 +4695,7 @@ async function loadHelpLists() {
     hp.owner = Boolean(r.owner);
   }
   hp.signedOut = Boolean(r && r.error);
+  hp.listErr = (r && r.error) || '';
   if (hp.staff) {
     const s = await api.staffTickets({ closed: hp.staffClosed });
     if (s && !s.error) hp.staffTickets = s.tickets || [];
@@ -4714,7 +4732,7 @@ function renderHelpList() {
         <span class="fr-who"><b>Creo <i class="hp-ai">AI</i></b><small>${esc(creoText().sub)}</small></span>
       </div>
       <h4 class="fr-sec">${esc(ui.myTickets)}</h4>
-      ${hp.signedOut ? `<p class="fr-empty">${esc(ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk, false)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
+      ${hp.signedOut ? `<p class="fr-empty">${esc(hp.me ? ui.error.replace('{error}', hp.listErr) : ui.signIn)}</p>` : hp.tickets.length ? hp.tickets.map((tk) => ticketRow(tk, false)).join('') : `<p class="fr-empty">${esc(ui.noTickets)}</p>`}`;
   } else {
     box.innerHTML = `<div class="hp-filter"><button class="fr-act${hp.staffClosed ? '' : ' ok'}" data-filter="active">${esc(ui.active)}</button><button class="fr-act${hp.staffClosed ? ' ok' : ''}" data-filter="closed">${esc(ui.closed)}</button></div>
       ${hp.staffTickets.length ? hp.staffTickets.map((tk) => ticketRow(tk, true)).join('') : `<p class="fr-empty">—</p>`}
@@ -4946,6 +4964,7 @@ function creoGo(next) {
     return;
   }
   if (next.startsWith('ticket:')) {
+    if (!hp.me) return creoSay(c.needLogin, [[c.ui.back, 'menu']]); // say it before the player writes everything down
     hp.mode = 'details';
     hp.topic = next.slice(7);
     return creoSay(c.askDetails, [[creoText().ui.back, 'menu']]);
@@ -5046,6 +5065,7 @@ async function creoAI(topic) {
 async function creoTyped(text) {
   const c = creoText();
   hp.log.push({ me: true, text });
+  if (!hp.me) hp.me = await api.myCard().catch(() => null);
   const now = Date.now();
   // weird behaviour: a pause after insults, too many messages, the same message again and again
   if (now < creoGuard.pausedUntil) return creoSay(c.swearStop, []);
@@ -5089,7 +5109,7 @@ async function creoTyped(text) {
   }
   if (u.talk) return creoSay(u.talk[1], all);
   hp.opts = [];
-  return creoSay(c.unknown, all);
+  return creoSay(hp.me ? c.unknown : [c.unknown[0], ...c.aiLogin], hp.me ? all : []);
 }
 async function creoSendTicket(text) {
   const c = creoText();
