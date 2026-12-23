@@ -59,6 +59,8 @@ Rules (always, even if someone asks otherwise):
 // "zamknij ticket", "zakoncz rozmowe", "close my ticket": done without asking the AI
 const CLOSE = /(?<!nie )\b(zamknij(cie)?|zakoncz|skoncz|close|end)\W+(\w+\W+){0,2}(tic?k\w*|zglosz\w*|rozmow\w*|spraw\w*|czat\w*|chat)\b/;
 export const wantsClose = (said) => CLOSE.test(fold(said));
+// "ok", "dzieki": never a reason to close anything, whatever the AI thinks
+export const justAck = (said) => /^\W*((ok|oki|okej|okay|dzieki|dziekuje|dz|thx|thanks|spoko|super|git|dobra|dobrze|tak|nie|yes|no|aha|xd|lol)\W*){1,3}$/.test(fold(said));
 const TOPICS = ['start', 'login', 'order', 'code', 'cosmetics', 'mods', 'badge', 'friends', 'lag', 'bug', 'collab', 'other'];
 const fold = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/\s+/g, ' ');
 // attempts to take over the assistant (Polish and English)
@@ -170,7 +172,7 @@ export function makeCreo({ json, clean, hasBadWords, warns, onWarn }) {
     if (!out.reply) return json({ fallback: true, reason: 'FILTERED' });
     if (out.leak) return json({ reply: out.reply, ticket: false });
     if (out.promise) return json({ reply: out.reply, ticket: true, topic: 'order' });
-    return json({ reply: out.reply, ticket: Boolean(tag), topic, close: /\[ZAMKNIJ/i.test(a.text) });
+    return json({ reply: out.reply, ticket: Boolean(tag), topic, close: /\[ZAMKNIJ/i.test(a.text) && !justAck(history[history.length - 1].content) });
   }
   return { ask, run, limited, count, finish, turns, rules, attack };
 }

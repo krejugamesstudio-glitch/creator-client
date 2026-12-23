@@ -3,7 +3,7 @@
 //   ticket_orders:   only the owner and staff. Creo reports what the player writes, asks for decisions and takes orders.
 // The player's side of Creo is never shown ticket_orders, so nothing written there can slip out to the player.
 // Orders come only from staff (checked here, not by the AI). A punishment of any length, a ban or taking one back waits for "Potwierdz".
-import { wantsClose } from './creo.js';
+import { wantsClose, justAck } from './creo.js';
 export const ascii = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L');
 const TERMS = ['', '1 godzine', '1 dzien', '1 tydzien', '1 miesiac', '6 miesiecy', 'na stale'];
 // a length of time from the AI ({ n: 6, unit: 'miesiac' }) -> { ms, text: '6 miesiecy' }; null when it makes no sense
@@ -192,7 +192,7 @@ export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf,
       await toPlayer(env, t, reply, false);
       await addOrder(env, t.id, 'sent', reply);
     }
-    if (/\[ZAMKNIJ/i.test(a.text)) return close();
+    if (/\[ZAMKNIJ/i.test(a.text) && !justAck(said)) return close();
     if (ask || out.promise || !reply) {
       const q = (ask && text(ask[1], 300)) || 'Potrzebna jest Twoja decyzja. Co mam odpisac?';
       await addOrder(env, t.id, 'creo', q);
