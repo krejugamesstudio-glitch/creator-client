@@ -84,14 +84,14 @@ export function left(until) {
 
 export function makeConsult({ json, clean, censor, notify, notifyStaff, staffOf, warns, creo, TOPIC_PL, OWNER }) {
   const LIMIT = { DAY_LIMIT: 'Skonczyl sie darmowy limit AI na dzis, wroci po polnocy UTC.', NO_AI: 'AI jest teraz niedostepne.', AI_ERROR: 'AI chwilowo nie odpowiada, sprobuj jeszcze raz.' };
-  const text = (v, max) => censor(clean(ascii(v).replace(/[*#`_]{1,3}/g, ''), max));
+  const text = (v, max) => censor(clean(ascii(v == null ? '' : v).replace(/[*#`_]{1,3}/g, ''), max));
 
   const addOrder = async (env, id, kind, body, { sender = 'creo', name = 'Creo', action = '', state = '' } = {}) =>
     (await env.DB.prepare('INSERT INTO ticket_orders (ticket, sender, name, kind, body, action, state, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
       .bind(id, sender, name, kind, body, action ? JSON.stringify(action) : '', state, Date.now()).run()).meta.last_row_id;
   const orders = async (env, id, me) => ((await env.DB.prepare('SELECT * FROM (SELECT * FROM ticket_orders WHERE ticket = ?1 ORDER BY id DESC LIMIT 200) ORDER BY id').bind(id).all()).results || [])
     .map((o) => ({ id: o.id, kind: o.kind, mine: o.sender === me.uuid && o.kind === 'staff', name: o.name, body: o.body, state: o.state, at: o.created }));
-  const talk = async (env, id) => ((await env.DB.prepare('SELECT * FROM (SELECT id, name, staff, body FROM ticket_messages WHERE ticket = ?1 AND staff != 2 ORDER BY id DESC LIMIT 16) ORDER BY id').bind(id).all()).results || []);
+  const talk = async (env, id) => ((await env.DB.prepare('SELECT * FROM (SELECT id, name, staff, body FROM ticket_messages WHERE ticket = ?1 AND staff NOT IN (2, 4, 5) ORDER BY id DESC LIMIT 16) ORDER BY id').bind(id).all()).results || []);
 
   // Creo writes to the player (tell: also under the bell, when the player is not waiting for it right now)
   async function toPlayer(env, t, body, tell) {

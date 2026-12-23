@@ -501,7 +501,7 @@ async function ticketRoute(request, url, env, ctx, id, action) {
     if (asStaff) await consult.ensureOpen(env, ctx, t);
     await env.DB.prepare(!asStaff ? 'UPDATE tickets SET unread_user = 0 WHERE id = ?1' : 'UPDATE tickets SET unread_staff = 0 WHERE id = ?1').bind(id).run();
     return json({ ticket: ticketJson(t), staff: st.staff, owner: st.owner, ...(asStaff ? { orders: await consult.orders(env, id, me) } : {}),
-      messages: (results || []).map((m) => ({ id: m.id, mine: m.sender === me.uuid, staff: m.staff === 1, system: m.staff === 2, creo: m.staff === 3, name: m.name, body: m.body, at: m.created })) });
+      messages: (results || []).map((m) => ({ id: m.id, mine: m.sender === me.uuid, staff: m.staff === 1, system: [2, 4, 5].includes(m.staff), tone: m.staff === 4 ? 'bad' : m.staff === 5 ? 'good' : '', creo: m.staff === 3, name: m.name, body: m.body, at: m.created })) });
   }
   if (request.method !== 'POST') return json({ error: 'NOT_FOUND' }, 404);
   if (action === 'order' || action === 'confirm') { // the staff's private room with Creo

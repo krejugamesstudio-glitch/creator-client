@@ -2212,6 +2212,9 @@ const NEWS_CATS = {
   fixes: { pl: 'Naprawione bledy', en: 'Bug fixes', img: 'img/ui/i-shirt.png', bg: 'green' },
 };
 const NEWS = [
+  { ver: '0.15.60', date: '2026-12-23', cat: 'social',
+    text: { pl: 'W rozmowie w zgloszeniu widac teraz, kto dal, zmienil albo cofnal kare: kary na czerwono, cofniecia na zielono.',
+      en: 'The ticket chat now shows who gave, changed or took back a punishment: punishments in red, taking back in green.' } },
   { ver: '0.15.59', date: '2026-12-23', cat: 'look',
     text: { pl: 'Administracja ma teraz wlasna zakladke obok Pomocy, widoczna tylko dla administracji, z czytelniejsza lista zgloszen i osobna lista osob.',
       en: 'The staff now have their own tab next to Help, visible only to them, with a clearer ticket list and a separate list of people.' } },
@@ -4928,7 +4931,7 @@ function renderHelpMain() {
   const withAt = (text) => esc(censor(text)).replace(/@([A-Za-z0-9_]{3,16})/g, (all, n) => `<em class="hp-at${n.toLowerCase() === myName ? ' me' : ''}">@${n}</em>`);
   const isMe = (m) => m.mine && Boolean(m.staff) === staffMode; // the owner's own ticket has both sides under one account
   const talkHtml = () => th.messages.map((m) => m.system
-    ? `<div class="fr-day">${esc(m.body)}</div>`
+    ? `<div class="fr-day${m.tone ? ` ${esc(m.tone)}` : ''}">${esc(m.body)}</div>`
     : m.creo
       ? `<div class="fr-msg creo"><span><b class="hp-creo">Creo · ${esc(creoText().sub)}</b>${withAt(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`
       : `<div class="fr-msg${isMe(m) ? ' mine' : ''}${m.staff ? ' staff' : ''}"><span>${m.staff && !isMe(m) ? `<b class="hp-staff">${esc(m.name)} · ${esc(ui.staffBadge)}</b>` : ''}${!m.staff && !isMe(m) ? `<b class="hp-player">${esc(m.name)}</b>` : ''}${withAt(m.body)}</span><small>${esc(hpTime(m.at))}</small></div>`).join('')
